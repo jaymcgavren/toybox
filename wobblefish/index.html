@@ -2,33 +2,540 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>wobblefish</title>
 <style>
   html, body {
     margin: 0;
+    padding: 0;
     height: 100%;
     overflow: hidden;
-    background: #0b3d5c;
-    color: #ffffff;
-    font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
+    background: #04182b;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
-  body {
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  #overlay {
+    position: fixed;
+    inset: 0;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    font-size: 48px;
+    color: #ffffff;
+    background: #04182b;
+    font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
+    font-size: 72px;
+    text-align: center;
+    cursor: pointer;
+    z-index: 10;
+    animation: pulse 1.5s ease-in-out infinite;
   }
-  #emoji {
-    font-size: 200px;
-    line-height: 1.2;
+  #overlay.hidden {
+    display: none;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.4; }
   }
 </style>
 </head>
 <body>
-  <!-- Placeholder: replace with the real activity. -->
-  <div id="emoji">🐟</div>
-  <div>wobblefish</div>
+  <canvas id="tank"></canvas>
+  <div id="overlay">Tap to start</div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var FISH_COUNT        = 4;
+    var MAX_BUBBLES       = 40;
+    var AMBIENT_BUBBLE_MS = 1400;  // average gap between bubbles rising on their own
+    var TAP_BURST         = 6;     // bubbles released by a tap on open water
+    var MAX_VOICES        = 8;     // cap on sounds playing at once
+    var VOLUME            = 0.5;
+
+    var SAMPLE_FILES = [
+      "../sounds/mixkit-access-allowed-tone-2869.mp3",
+      "../sounds/mixkit-atm-cash-machine-key-press-2841.mp3",
+      "../sounds/mixkit-bubble-pop-up-alert-notification-2357.mp3",
+      "../sounds/mixkit-correct-answer-tone-2870.mp3",
+      "../sounds/mixkit-digital-quick-tone-2866.mp3",
+      "../sounds/mixkit-doorbell-single-press-333.mp3",
+      "../sounds/mixkit-dry-pop-up-notification-alert-2356.mp3",
+      "../sounds/mixkit-elevator-tone-2863.mp3",
+      "../sounds/mixkit-game-notification-wave-alarm-987.mp3",
+      "../sounds/mixkit-gaming-lock-2848.mp3",
+      "../sounds/mixkit-guitar-notification-alert-2320.mp3",
+      "../sounds/mixkit-interface-hint-notification-911.mp3",
+      "../sounds/mixkit-interface-option-select-2573.mp3",
+      "../sounds/mixkit-light-button-2580.mp3",
+      "../sounds/mixkit-message-pop-alert-2354.mp3",
+      "../sounds/mixkit-sci-fi-click-900.mp3",
+      "../sounds/mixkit-software-interface-back-2575.mp3"
+    ];
+
+    function rand(min, max) { return Math.random() * (max - min) + min; }
+    function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+    function shuffle(arr) {
+      var a = arr.slice();
+      for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = a[i]; a[i] = a[j]; a[j] = t;
+      }
+      return a;
+    }
+
+    // ----------------------------------------------------------------
+    //  Colors: bright, saturated, re-rolled every load. Each fish gets
+    //  its own hue spread around the color wheel so they never match.
+    // ----------------------------------------------------------------
+    var hueStart = rand(0, 360);
+    function fishColors(i) {
+      var h = (hueStart + i * (360 / FISH_COUNT) + rand(-20, 20)) % 360;
+      return {
+        body:   "hsl(" + h + ", 100%, 58%)",
+        fin:    "hsl(" + ((h + 40) % 360) + ", 100%, 66%)",
+        stripe: "hsl(" + ((h + 180) % 360) + ", 100%, 70%)"
+      };
+    }
+
+    // ----------------------------------------------------------------
+    //  Audio. Same approach as typewriter: one AudioContext, each mp3
+    //  decoded once, a cheap BufferSource per sound. On top of a random
+    //  handful of the mp3 files, each load invents its own synthesized
+    //  voices (random pitch, waveform and shape), so the mix of sounds
+    //  is different every time the page loads.
+    // ----------------------------------------------------------------
+    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+    var audioCtx = null;
+    var master = null;
+    var buffers = {};
+    var liveVoices = 0;
+
+    // First FISH_COUNT samples belong to the fish; the rest season bubble pops.
+    var chosenSamples = shuffle(SAMPLE_FILES).slice(0, FISH_COUNT + 3);
+
+    function makeSynthVoice() {
+      return {
+        kind: pick(["blip", "slideUp", "slideDown", "chirp", "boing"]),
+        wave: pick(["sine", "triangle", "square", "sine", "triangle"]),
+        base: rand(220, 900),
+        len:  rand(0.08, 0.35)
+      };
+    }
+    var bubbleVoices = [makeSynthVoice(), makeSynthVoice(), makeSynthVoice()];
+
+    function loadSample(url) {
+      fetch(url)
+        .then(function (r) { return r.arrayBuffer(); })
+        .then(function (data) {
+          // Callback form for older Safari.
+          audioCtx.decodeAudioData(data, function (buf) { buffers[url] = buf; }, function () {});
+        })
+        .catch(function () {});
+    }
+
+    function voiceStart() {
+      if (!audioCtx || liveVoices >= MAX_VOICES) return false;
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      liveVoices++;
+      return true;
+    }
+    function voiceEnd() { liveVoices = Math.max(0, liveVoices - 1); }
+
+    function playSample(url, rate) {
+      var buf = buffers[url];
+      if (!buf || !voiceStart()) return;
+      var src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = rate || 1;
+      src.connect(master);
+      src.onended = voiceEnd;
+      src.start(0);
+    }
+
+    function playSynth(v, pitchScale) {
+      if (!voiceStart()) return;
+      var t = audioCtx.currentTime;
+      var f = v.base * (pitchScale || 1);
+      var osc = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      osc.type = v.wave;
+      var peak = v.wave === "square" ? 0.25 : 0.6;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + v.len);
+      osc.frequency.setValueAtTime(f, t);
+      if (v.kind === "slideUp")   osc.frequency.exponentialRampToValueAtTime(f * 2.2, t + v.len);
+      if (v.kind === "slideDown") osc.frequency.exponentialRampToValueAtTime(f * 0.45, t + v.len);
+      if (v.kind === "chirp") {
+        osc.frequency.exponentialRampToValueAtTime(f * 1.8, t + v.len * 0.4);
+        osc.frequency.exponentialRampToValueAtTime(f, t + v.len);
+      }
+      if (v.kind === "boing") {
+        var lfo = audioCtx.createOscillator();
+        var lg = audioCtx.createGain();
+        lfo.frequency.value = 18;
+        lg.gain.value = f * 0.15;
+        lfo.connect(lg); lg.connect(osc.frequency);
+        lfo.start(t); lfo.stop(t + v.len + 0.05);
+      }
+      osc.connect(g); g.connect(master);
+      osc.onended = voiceEnd;
+      osc.start(t);
+      osc.stop(t + v.len + 0.05);
+    }
+
+    // A bubble pop: one of this load's synth voices, pitched by bubble
+    // size (small bubbles pop higher), with an occasional mp3 mixed in.
+    function popSound(size) {
+      if (Math.random() < 0.25) {
+        playSample(pick(chosenSamples.slice(FISH_COUNT)), rand(0.9, 1.4));
+      } else {
+        var scale = 60 / Math.max(20, size);
+        playSynth(pick(bubbleVoices), Math.min(2.5, Math.max(0.6, scale)));
+      }
+    }
+
+    // ----------------------------------------------------------------
+    //  Canvas
+    // ----------------------------------------------------------------
+    var canvas = document.getElementById("tank");
+    var ctx = canvas.getContext("2d");
+    var W = 0, H = 0, DPR = 1;
+
+    function resize() {
+      DPR = window.devicePixelRatio || 1;
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.round(W * DPR);
+      canvas.height = Math.round(H * DPR);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // ----------------------------------------------------------------
+    //  Fish
+    // ----------------------------------------------------------------
+    function fishLength() { return Math.max(140, Math.min(W, H) * 0.34); }
+
+    var fish = [];
+    for (var i = 0; i < FISH_COUNT; i++) {
+      var dir = Math.random() < 0.5 ? -1 : 1;
+      fish.push({
+        x: rand(0.15, 0.85) * W,
+        baseY: rand(0.2, 0.8) * H,
+        speed: rand(0.6, 1.3),
+        dir: dir,
+        facing: dir,
+        sizeScale: rand(0.8, 1.1),
+        phase: rand(0, Math.PI * 2),
+        bobPhase: rand(0, Math.PI * 2),
+        colors: fishColors(i),
+        sample: chosenSamples[i],
+        synth: makeSynthVoice(),
+        spin: 0,    // > 0 while doing a loop-the-loop after a tap
+        dash: 0,    // extra speed after a tap, decays
+        squish: 0   // giggle wiggle after a tap, decays
+      });
+    }
+
+    function drawFish(f, t) {
+      var L = fishLength() * f.sizeScale;
+      var wag = Math.sin(t * 0.006 * (1 + f.dash) + f.phase) * (0.35 + f.dash * 0.3);
+      var bob = Math.sin(t * 0.0015 + f.bobPhase) * L * 0.12;
+      var sq = 1 + f.squish * 0.35 * Math.sin(t * 0.04);
+
+      ctx.save();
+      ctx.translate(f.x, f.baseY + bob);
+      if (f.spin > 0) ctx.rotate((1 - f.spin) * Math.PI * 2 * (f.dir));
+      ctx.scale(f.facing * sq, 1 / sq);
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(5, L * 0.035);
+      ctx.strokeStyle = "#ffffff";
+
+      // Tail
+      ctx.save();
+      ctx.translate(-L * 0.38, 0);
+      ctx.rotate(wag);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-L * 0.32, -L * 0.24);
+      ctx.quadraticCurveTo(-L * 0.24, 0, -L * 0.32, L * 0.24);
+      ctx.closePath();
+      ctx.fillStyle = f.colors.fin;
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+
+      // Top fin
+      ctx.beginPath();
+      ctx.moveTo(-L * 0.12, -L * 0.2);
+      ctx.quadraticCurveTo(0, -L * 0.42 - wag * L * 0.05, L * 0.14, -L * 0.2);
+      ctx.closePath();
+      ctx.fillStyle = f.colors.fin;
+      ctx.fill(); ctx.stroke();
+
+      // Body
+      ctx.beginPath();
+      ctx.ellipse(0, 0, L * 0.42, L * 0.24, 0, 0, Math.PI * 2);
+      ctx.fillStyle = f.colors.body;
+      ctx.fill(); ctx.stroke();
+
+      // Stripe
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, L * 0.42, L * 0.24, 0, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = f.colors.stripe;
+      ctx.fillRect(-L * 0.05, -L * 0.3, L * 0.09, L * 0.6);
+      ctx.restore();
+
+      // Eye
+      ctx.beginPath();
+      ctx.arc(L * 0.22, -L * 0.05, L * 0.075, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(L * 0.245, -L * 0.05, L * 0.04, 0, Math.PI * 2);
+      ctx.fillStyle = "#000000";
+      ctx.fill();
+
+      // Smile
+      ctx.beginPath();
+      ctx.lineWidth = Math.max(3, L * 0.02);
+      ctx.arc(L * 0.3, L * 0.06, L * 0.06, 0.2 * Math.PI, 0.7 * Math.PI);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function updateFish(f, dt) {
+      var L = fishLength() * f.sizeScale;
+      f.x += (f.speed + f.dash * 6) * dt * 0.06 * f.dir;
+      if (f.x < L * 0.5)     { f.x = L * 0.5;     f.dir = 1; }
+      if (f.x > W - L * 0.5) { f.x = W - L * 0.5; f.dir = -1; }
+      // Turn smoothly toward the swim direction (the body flips through edge-on).
+      f.facing += (f.dir - f.facing) * Math.min(1, dt * 0.01);
+      if (Math.abs(f.facing) < 0.05) f.facing = f.dir * 0.05;
+      // Stay inside the tank if the iPad rotates.
+      f.baseY = Math.max(L * 0.45, Math.min(H - L * 0.45, f.baseY));
+      f.dash   = Math.max(0, f.dash - dt * 0.0015);
+      f.squish = Math.max(0, f.squish - dt * 0.002);
+      f.spin   = Math.max(0, f.spin - dt * 0.0018);
+    }
+
+    function hitFish(px, py, t) {
+      for (var i = fish.length - 1; i >= 0; i--) {
+        var f = fish[i];
+        var L = fishLength() * f.sizeScale;
+        var bob = Math.sin(t * 0.0015 + f.bobPhase) * L * 0.12;
+        var dx = (px - f.x) / (L * 0.6);
+        var dy = (py - (f.baseY + bob)) / (L * 0.35);
+        if (dx * dx + dy * dy <= 1) return f;
+      }
+      return null;
+    }
+
+    function tickleFish(f) {
+      // Each tap gets one of a few happy reactions, picked at random.
+      var r = Math.random();
+      if (r < 0.4) {
+        f.dash = 1;                                   // zoom off
+        f.dir = Math.random() < 0.5 ? -1 : 1;
+      } else if (r < 0.75) {
+        f.spin = 1;                                   // loop-the-loop
+      } else {
+        f.squish = 1;                                 // giggle wiggle
+      }
+      if (Math.random() < 0.6) playSample(f.sample, rand(0.85, 1.25));
+      else playSynth(f.synth, rand(0.8, 1.4));
+      for (var k = 0; k < 3; k++) addBubble(f.x, f.baseY, true);
+    }
+
+    // ----------------------------------------------------------------
+    //  Bubbles
+    // ----------------------------------------------------------------
+    var bubbles = [];
+    var pops = [];   // short-lived rings left where a bubble popped
+
+    function addBubble(x, y, small) {
+      if (bubbles.length >= MAX_BUBBLES) return;
+      var unit = Math.min(W, H);
+      var r = small ? rand(unit * 0.02, unit * 0.04) : rand(unit * 0.035, unit * 0.08);
+      bubbles.push({
+        x: x + rand(-20, 20),
+        y: y === undefined ? H + r : y + rand(-20, 20),
+        r: r,
+        rise: rand(0.6, 1.2) * (90 / r + 0.6),
+        wobble: rand(0, Math.PI * 2)
+      });
+    }
+
+    function popBubble(i) {
+      var b = bubbles[i];
+      pops.push({ x: b.x, y: b.y, r: b.r, life: 1 });
+      bubbles.splice(i, 1);
+      popSound(b.r);
+    }
+
+    function updateBubbles(dt) {
+      for (var i = bubbles.length - 1; i >= 0; i--) {
+        var b = bubbles[i];
+        b.y -= b.rise * dt * 0.06;
+        b.wobble += dt * 0.004;
+        b.x += Math.sin(b.wobble) * 0.6;
+        if (b.y - b.r <= 0) popBubble(i);
+      }
+      for (var j = pops.length - 1; j >= 0; j--) {
+        pops[j].life -= dt * 0.004;
+        if (pops[j].life <= 0) pops.splice(j, 1);
+      }
+    }
+
+    function drawBubbles() {
+      bubbles.forEach(function (b) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(150, 230, 255, 0.25)";
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#bff4ff";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.22, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+      });
+      pops.forEach(function (p) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * (1 + (1 - p.life) * 1.2), 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(255, 255, 255, " + p.life + ")";
+        ctx.lineWidth = 5 * p.life + 1;
+        ctx.stroke();
+      });
+    }
+
+    function hitBubble(px, py) {
+      for (var i = bubbles.length - 1; i >= 0; i--) {
+        var b = bubbles[i];
+        var dx = px - b.x, dy = py - b.y;
+        var reach = Math.max(b.r, 30); // generous target for small fingers
+        if (dx * dx + dy * dy <= reach * reach) return i;
+      }
+      return -1;
+    }
+
+    // ----------------------------------------------------------------
+    //  Background: deep water, slow light rays, sandy floor.
+    // ----------------------------------------------------------------
+    function drawWater(t) {
+      var g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, "#0a3a63");
+      g.addColorStop(1, "#021020");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.04)";
+      for (var k = 0; k < 4; k++) {
+        var cx = (W * (k + 0.5) / 4) + Math.sin(t * 0.0003 + k) * W * 0.05;
+        ctx.beginPath();
+        ctx.moveTo(cx - W * 0.04, 0);
+        ctx.lineTo(cx + W * 0.04, 0);
+        ctx.lineTo(cx + W * 0.12, H);
+        ctx.lineTo(cx - W * 0.02, H);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#3a2c14";
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      for (var x = 0; x <= W; x += 20) {
+        ctx.lineTo(x, H - H * 0.04 - Math.sin(x * 0.01) * H * 0.012);
+      }
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // ----------------------------------------------------------------
+    //  Main loop
+    // ----------------------------------------------------------------
+    var last = performance.now();
+    var nextAmbient = 0;
+    var running = false;
+
+    function frame(t) {
+      var dt = Math.min(50, t - last);
+      last = t;
+
+      if (running && t >= nextAmbient) {
+        addBubble(rand(0.05, 0.95) * W);
+        nextAmbient = t + rand(0.5, 1.5) * AMBIENT_BUBBLE_MS;
+      }
+
+      fish.forEach(function (f) { updateFish(f, dt); });
+      updateBubbles(dt);
+
+      drawWater(t);
+      fish.forEach(function (f) { drawFish(f, t); });
+      drawBubbles();
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    // ----------------------------------------------------------------
+    //  Touch: a bubble pops, a fish reacts, open water makes bubbles.
+    //  Every finger of a multi-touch counts.
+    // ----------------------------------------------------------------
+    canvas.addEventListener("pointerdown", function (e) {
+      if (!running) return;
+      e.preventDefault();
+      var px = e.clientX, py = e.clientY;
+
+      var bi = hitBubble(px, py);
+      if (bi >= 0) { popBubble(bi); return; }
+
+      var f = hitFish(px, py, performance.now());
+      if (f) { tickleFish(f); return; }
+
+      for (var k = 0; k < TAP_BURST; k++) addBubble(px, py, k % 2 === 0);
+      playSynth(pick(bubbleVoices), rand(0.7, 1.3));
+    });
+
+    // ----------------------------------------------------------------
+    //  Tap-to-start overlay: the tap unlocks audio under Safari's rules.
+    // ----------------------------------------------------------------
+    var overlay = document.getElementById("overlay");
+
+    function start(e) {
+      if (e) e.preventDefault();
+      overlay.removeEventListener("click", start);
+      overlay.removeEventListener("touchstart", start);
+      overlay.classList.add("hidden");
+
+      if (AudioCtx) {
+        audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        master = audioCtx.createGain();
+        master.gain.value = VOLUME;
+        master.connect(audioCtx.destination);
+        chosenSamples.forEach(loadSample);
+      }
+      running = true;
+    }
+
+    overlay.addEventListener("click", start);
+    overlay.addEventListener("touchstart", start);
+  })();
+  </script>
 </body>
 </html>
