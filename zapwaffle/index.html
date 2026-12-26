@@ -970,9 +970,7 @@
         c.strokeStyle = q[0]; c.lineWidth = Math.max(1, s * q[1]); c.beginPath();
         for (k = -1; k <= 1; k += 2) {
           var gx = x + k * s * 0.52;
-          if (o.kind % 3 === 0) circ(gx, y, s * 0.42)(c);
-          else if (o.kind % 3 === 1) rrect(gx - s * 0.44, y - s * 0.36, s * 0.88, s * 0.74, s * 0.12)(c);
-          else starPath(gx, y, s * 0.66, s * 0.4, 5, 0)(c);
+          circ(gx, y, s * 0.42)(c);
           c.moveTo(x + k * s * 0.94, y - s * 0.06); c.lineTo(x + k * s * 1.12, y - s * 0.14);
         }
         c.stroke();
