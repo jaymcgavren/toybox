@@ -872,6 +872,24 @@
         c.save(); c.translate(o * 0.7, o); path(c, build); c.restore(); c.lineWidth = w; c.strokeStyle = shade(h, 0.45); c.stroke();
         plainLine(c, build, h, w);
       }
+    },
+    chalk: {  // dusty lines on a blackboard
+      ink: "#ffffff",
+      paint: function (c, build, h, x, y, r) {
+        var base = c.globalAlpha, o = S * 0.003;
+        path(c, build); c.fillStyle = color(h); c.globalAlpha = base * 0.28; c.fill();
+        STYLES.chalk.dust(c, build, h, clamp(r * 0.1, S * 0.006, S * 0.014), o, base);
+      },
+      line: function (c, build, h, w) { STYLES.chalk.dust(c, build, h, Math.max(S * 0.006, w * 0.8), w * 0.12, c.globalAlpha); },
+      dust: function (c, build, h, w, o, base) {  // broken strokes over each other
+        c.lineCap = "butt";
+        [[0, 0, 1, 0.55, []], [o, -o, 0.7, 0.8, [3, 2, 7, 1, 2, 3]], [-o, o, 0.6, 0.8, [5, 3, 1, 2]]].forEach(function (d) {
+          c.save(); c.translate(d[0], d[1]); path(c, build); c.restore();
+          c.setLineDash(d[4].map(function (v) { return v * S * 0.0022; }));
+          c.globalAlpha = base * d[3]; c.lineWidth = Math.max(1, w * d[2]); c.strokeStyle = tint(h, 0.45); c.stroke();
+        });
+        c.setLineDash([]); c.lineCap = "round"; c.globalAlpha = base;
+      }
     }
   };
   var style = STYLES.flat;  // set before drawing each scene
