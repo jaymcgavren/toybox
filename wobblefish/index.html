@@ -118,8 +118,8 @@
     var buffers = {};
     var liveVoices = 0;
 
-    // First FISH_COUNT samples belong to the fish; the rest season bubble pops.
-    var chosenSamples = shuffle(SAMPLE_FILES).slice(0, FISH_COUNT + 3);
+    // One mp3 per fish, re-picked every load. Bubbles use only synth voices.
+    var chosenSamples = shuffle(SAMPLE_FILES).slice(0, FISH_COUNT);
 
     function makeSynthVoice() {
       return {
@@ -193,14 +193,10 @@
     }
 
     // A bubble pop: one of this load's synth voices, pitched by bubble
-    // size (small bubbles pop higher), with an occasional mp3 mixed in.
+    // size (small bubbles pop higher).
     function popSound(size) {
-      if (Math.random() < 0.25) {
-        playSample(pick(chosenSamples.slice(FISH_COUNT)), rand(0.9, 1.4));
-      } else {
-        var scale = 60 / Math.max(20, size);
-        playSynth(pick(bubbleVoices), Math.min(2.5, Math.max(0.6, scale)));
-      }
+      var scale = 60 / Math.max(20, size);
+      playSynth(pick(bubbleVoices), Math.min(2.5, Math.max(0.6, scale)));
     }
 
     // ----------------------------------------------------------------
