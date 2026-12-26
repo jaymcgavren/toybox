@@ -69,8 +69,9 @@
   //  SOUNDS
   //  Each recipe returns { len: seconds, fn: function (t) -> sample }
   //  with its own random settings. Recipes are sorted into four very
-  //  different groups. Each page load uses a different recipe for every
-  //  effect, ordered so neighbors never come from the same group.
+  //  different groups. Every turn generates a brand new sound from the
+  //  next recipe in a shuffled lineup, ordered so neighbors never come
+  //  from the same group.
   // ==================================================================
   /* SOUNDS-BEGIN */
   function decay(t, attack, d) {
@@ -286,16 +287,18 @@
     return out;
   }
 
-  function chooseRecipes(count) {
+  // All the recipes, shuffled so no two neighbors (or the last and first)
+  // share a group.
+  function recipeLineup() {
     var all = [], list, clash;
     Object.keys(RECIPES).forEach(function (group) {
       Object.keys(RECIPES[group]).forEach(function (name) {
         all.push({ name: name, group: group, recipe: RECIPES[group][name] });
       });
     });
-    for (var tries = 0; tries < 2000; tries++) {
-      list = shuffle(all).slice(0, count);
-      clash = list.some(function (c, i) { return c.group === list[(i + 1) % count].group; });
+    for (var tries = 0; tries < 5000; tries++) {
+      list = shuffle(all);
+      clash = list.some(function (c, i) { return c.group === list[(i + 1) % list.length].group; });
       if (!clash) break;
     }
     return list;
@@ -303,7 +306,9 @@
   /* SOUNDS-END */
 
   var AudioCtx = window.AudioContext || window.webkitAudioContext;
-  var audioCtx = null, master = null, sounds = [], voices = 0;
+  var audioCtx = null, master = null, voices = 0;
+  var SAMPLE_RATE = 44100;  // fixed, so sounds can be made before audio starts
+  var recipes = recipeLineup(), sounds = {};  // sounds by turn number
 
   function initAudio() {
     if (!AudioCtx || audioCtx) return;
@@ -315,14 +320,21 @@
     squash.connect(audioCtx.destination);
     wakeAudio();
   }
-  // Sounds are rendered the first time they're needed, then reused.
-  function getSound(i) {
-    if (!sounds[i]) {
-      var data = renderSound(recipes[i].recipe, audioCtx.sampleRate);
-      sounds[i] = audioCtx.createBuffer(1, data.length, audioCtx.sampleRate);
-      sounds[i].getChannelData(0).set(data);
+  // Generate the sound for a turn, and forget those of turns gone by.
+  function prepareSound(turn) {
+    if (sounds[turn]) return;
+    Object.keys(sounds).forEach(function (t) { if (+t < turnNumber()) delete sounds[t]; });
+    sounds[turn] = { samples: renderSound(recipes[turn % recipes.length].recipe, SAMPLE_RATE) };
+  }
+  function getSound(turn) {
+    prepareSound(turn);  // normally done already; see frame()
+    var s = sounds[turn];
+    if (!s.buffer) {
+      s.buffer = audioCtx.createBuffer(1, s.samples.length, SAMPLE_RATE);
+      s.buffer.getChannelData(0).set(s.samples);
+      s.samples = null;
     }
-    return sounds[i];
+    return s.buffer;
   }
   // iPad Safari suspends or interrupts audio when the app is left, and only
   // reliably allows a resume at the end of a touch.
@@ -332,19 +344,19 @@
     if (p && p.catch) p.catch(function () {});
     return p;
   }
-  function playSound(i, y) {
+  function playSound(turn, y) {
     if (!audioCtx || voices >= MAX_VOICES) return;
     if (audioCtx.state !== "running") {
       // Still waking up (always true for the first tap): play once it's
       // ready, unless that takes so long the sound would seem random.
       var asked = performance.now(), p = wakeAudio();
       if (p && p.then) p.then(function () {
-        if (audioCtx.state === "running" && performance.now() - asked < 500) playSound(i, y);
+        if (audioCtx.state === "running" && performance.now() - asked < 500) playSound(turn, y);
       }, function () {});
       return;
     }
     var src = audioCtx.createBufferSource();
-    src.buffer = getSound(i);
+    src.buffer = getSound(turn);
     src.playbackRate.value = 1.15 - 0.3 * (y / H);  // a touch higher near the top
     src.connect(master);
     voices++;
@@ -599,8 +611,8 @@
   };
 
   // The effects take turns in a random order that loops until the page is
-  // reloaded. Each has its own sound, used for taps and attract mode alike.
-  var names = shuffle(Object.keys(EFFECTS)), recipes = chooseRecipes(names.length);
+  // reloaded. Every turn has a new sound, used for taps and attract mode alike.
+  var names = shuffle(Object.keys(EFFECTS));
   var live = [];
 
   // Color schemes take turns too, in their own shuffled order. They last as
@@ -609,10 +621,10 @@
   // effects, so an effect returns in new colors each loop.
   var schemeNames = shuffle(Object.keys(SCHEMES));
 
-  function effectTurn() { return Math.floor(performance.now() / TURN_MS) % names.length; }
+  function turnNumber() { return Math.floor(performance.now() / TURN_MS); }
   function schemeTurn() { return Math.floor(performance.now() / TURN_MS + 0.5) % schemeNames.length; }
   function spawn(x, y) {
-    var turn = effectTurn(), name = names[turn], fx = EFFECTS[name](x, y);
+    var turn = turnNumber(), name = names[turn % names.length], fx = EFFECTS[name](x, y);
     fx.x = x; fx.y = y; fx.age = 0;
     fx.scheme = SCHEMES[schemeNames[schemeTurn()]];
     live.push(fx);
@@ -637,6 +649,11 @@
     ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = "lighter";  // overlapping colors add up
     live = live.filter(function (fx) { fx.age += dt; return fx.age < fx.life; });
+    // Get the next turn's sound ready in the second half of this turn, while
+    // the screen is empty so a dropped frame can't be seen. If it never
+    // empties, do it near the end regardless.
+    var done = performance.now() / TURN_MS % 1;
+    if (done > 0.9 || (done > 0.5 && !live.length)) prepareSound(turnNumber() + 1);
     live.forEach(function (fx) {
       ctx.save();
       ctx.translate(fx.x, fx.y);
@@ -645,6 +662,7 @@
       ctx.restore();
     });
   }
+  prepareSound(turnNumber());  // ready before the first tap
   requestAnimationFrame(frame);
 
   // ---- Input ----
