@@ -1065,6 +1065,64 @@
     }
   });
 
+  // ---- Bee: loops from flower to flower ----
+  addVoice("buzz", 0.7, function (v, f, t) {
+    var b = near(f, 210), w = through(v, "lowpass", 1000), o = cry(w, "sawtooth", t, 0.6, 0.4, [b * 0.95, b * 1.1, b, b * 1.12]);
+    var lfo = audioCtx.createOscillator(), depth = audioCtx.createGain();
+    lfo.frequency.value = 13; depth.gain.value = b * 0.05;
+    lfo.connect(depth); depth.connect(o.frequency);
+    lfo.start(t); lfo.stop(t + 0.62);
+  });
+  var FLOWERS = ["🌸", "🌼", "🌻", "🌷", "🌺", "🌹", "💐"];
+  function isFlower(o) { return FLOWERS.indexOf(ALL[o.i].e) >= 0; }
+  act("bee", "🐝", {
+    voice: "buzz",
+    start: function (o) {
+      o.size *= 0.7;
+      o.flowers = shuffle(FLOWERS).slice(0, 3).map(function (e) {
+        var p = spot(o, 0.3, 0.55), q = bring(o, e, p.x, p.y, S * 0.13);
+        if (q) q.also = function (q, t) { if (!q.toss) q.rot = 0.08 * Math.sin(t * 2 + q.born * 5); };
+        return q;
+      });
+    },
+    step: function (o, u, dt, t) {
+      var f, k;
+      o.lift = Math.sin(t * 34) * o.size * 0.02;  // wings going
+      switch (o.mode) {
+        case "hello":
+          o.rot = 0.1 * Math.sin(u * 30);
+          if (u > 0.5) does(o, "choose");
+          break;
+        case "choose":  // any flower but the last one, big ones too
+          f = o.flowers.filter(there).concat(others(o).filter(isFlower)).filter(function (x) { return x !== o.flower; });
+          o.flower = f.length ? pick(f) : null;
+          o.to = spot(o, 0.3, 0.6);
+          does(o, "fly");
+          break;
+        case "fly":
+          f = o.flower;
+          if (f && (f.gone || f.end)) { does(o, "choose"); break; }
+          if (f) o.to = { x: f.x, y: f.y - f.size * 0.5 - o.size * 0.2 };
+          k = Math.min(1, u / 0.4, Math.hypot(o.to.x - o.x, o.to.y - o.y) / (S * 0.15));  // loops fade as it lands
+          o.dx = Math.sin(u * 7) * S * 0.07 * k;
+          o.lift += (1 - Math.cos(u * 7)) * S * 0.05 * k;
+          o.rot = 0.25 * Math.sin(u * 7) * k;
+          if (counts(o, Math.floor(u / 0.6))) say(o, "buzz", 0.4);
+          if (go(o, o.to.x, o.to.y, 0.36, dt)) does(o, f ? "sip" : "choose");
+          break;
+        case "sip":
+          if (counts(o, 0) && o.flower) {
+            poke(o.flower);
+            say(o, "glass", 0.5);
+            sparkle(o.flower.x, o.flower.y, "#ffe04a", 8);
+          }
+          o.rot = 0.12 * Math.sin(u * 16);
+          if (u > 0.8) does(o, "choose");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
