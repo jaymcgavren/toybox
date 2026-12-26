@@ -1386,6 +1386,30 @@
     ctx.restore();
     al(1);
   }
+  function drawWeather(sc) {
+    if (!WEATHER[sc.weather]) return;
+    ctx.save();
+    WEATHER[sc.weather](sc.h, sc.g, sc);
+    ctx.restore();
+    al(1);
+  }
+
+  // ---- Weather and light: add, remove or edit freely ----
+  // Drawn between the backdrop and the scene, in some scenes.
+  // falling(i, speed, drift): where the i-th falling thing is now.
+  function falling(i, speed, drift) {
+    var y = frac(hash(i + 0.6) + T * speed * (0.7 + 0.6 * hash(i + 0.9))) * (H + S * 0.1) - S * 0.05;
+    return [frac(hash(i) + y / S * drift / 10) * W + Math.sin(T + i) * S * 0.03, y];
+  }
+  var WEATHER = {
+    petals: function (h) {
+      for (var i = 0; i < 26; i++) {
+        var q = falling(i, 0.07, 2), r = S * (0.012 + 0.01 * hash(i + 2));
+        ctx.fillStyle = color(step(h, i % 3)); al(0.55);
+        ctx.beginPath(); ctx.ellipse(q[0], q[1], r, r * (0.25 + 0.4 * Math.abs(Math.sin(T * 1.5 + i))), T * 0.7 + i, 0, TAU); ctx.fill();
+      }
+    }
+  };
 
   // ==================================================================
   //  SCENES
@@ -3832,6 +3856,7 @@
   var leaveNames = shuffle(Object.keys(LEAVES));
   var enterNames = shuffle(Object.keys(ENTERS));
   var growNames = shuffle(Object.keys(GROWS));
+  var weatherNames = shuffle(Object.keys(WEATHER));
   var backdropNames = shuffle(Object.keys(BACKDROPS));
   var cur = null, prev = null, upcoming = null, count = 0, T = performance.now() / 1000;
 
@@ -3849,6 +3874,8 @@
       h: rand(0, 360), x: W / 2, g: H / 2 + S * 0.38, inst: inst, figure: FIGURES[pick(inst.def.figures)], scale: SCALES[pick(Object.keys(SCALES))]
     };
     sc.fx = sc.x; sc.fy = H / 2;
+    // Every other scene has weather, except under water or in snow.
+    if (i % 2 && ["underwater", "snowfall"].indexOf(sc.backdrop) < 0) sc.weather = weatherNames[Math.floor(i / 2) % weatherNames.length];
     // The lowest note, kept low enough that the finale's top notes fit.
     var top = sc.n + 4, L = sc.scale.length, span = 12 * Math.floor(top / L) + sc.scale[top % L];
     sc.m0 = clamp(randInt(55, 64) + inst.reg, LOWEST + 7, HIGHEST - span);
@@ -3965,6 +3992,7 @@
       sc.g = H / 2 + S * 0.38;
       scheme = SCHEMES[sc.schemeName];
       drawBackdrop(sc);
+      drawWeather(sc);
     });
     [prev, cur].forEach(function (sc) {
       if (!sc) return;
