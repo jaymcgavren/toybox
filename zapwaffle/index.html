@@ -2621,6 +2621,40 @@
           if (f > back && once(sc, "back")) { effect(sc, "boing", 0, 1); for (i = 0; i < 14; i++) toss(sc, { k: "petal", x: rand(-0.1, 0.35), y: rand(-0.5, -0.35), vx: rand(-0.3, 0.3), vy: rand(-0.4, 0), g: 0.7, s: 0.022, c: color(step(h, 3)), life: 1.8, vr: 4 }); }
           aim(sc, tip[0], tip[1]);
         })
+      },
+      turnip: {
+        steps: [5, 7], endings: ["tumble", "ride"], sfx: "thud", fin: "boing",
+        make: function (sc) { sc.stones = []; for (var i = 0; i < 14; i++) sc.stones.push([rand(-0.7, 0.7), rand(-0.13, 0.08), rand(0.005, 0.013), randInt(3, 5)]); },
+        draw: local(function (sc, p, f, h) {
+          var top = -0.22, r = 0.045 + 0.105 * p, tx = -0.3, e = edges(sc), n = sc.n, gap = Math.min(0.13, 0.66 / n), z = Math.min(0.24, gap * 2.1), i, heave = f > 0 ? 0 : Math.sin(T * 3.4) * 0.5 + 0.5, out = f < 0 ? 0 : popUp((f - 0.1) / 0.5), hop = f > 0.7 ? Math.abs(Math.sin(f * 5)) * 0.05 : 0;
+          sc.stones.forEach(function (s) { ball(s[0], s[1], s[2], step(h, s[3]), 0.6); });
+          var ty = top + r * 0.8 - out * r * 1.85 - hop - heave * 0.01;
+          function helper(i, x, y, tilt, arms) {
+            turned(x, y, tilt, 1, 1, function () {
+              if (i === 0) person(0, 0, z * 1.15, step(h, 1), { hat: step(h, 2), arms: arms, look: -1 });
+              else if (i === 1) person(0, 0, z * 1.1, step(h, 2), { hair: step(h, 3), dress: true, arms: arms, look: -1 });
+              else animal(0, 0, z * [1, 0.95, 0.85, 0.75, 0.62][Math.min(i - 2, 4)], step(h, i + 1), ["round", "point", "long", "point", "round"][(i - 2) % 5], { snout: i % 2 === 0, arms: arms, look: -1 });
+            });
+          }
+          turned(tx, ty, f > 0.7 ? Math.sin(f * 5) * 0.12 : -heave * 0.05, 1, 1, function () {
+            for (i = -2; i <= 2; i++) leaf(i * r * 0.18, -r * 0.8, 0.1 + 0.13 * p, -Math.PI / 2 + i * 0.36 + (f < 0 ? 0.3 : 0), step(h, 3), 0.24);
+            blob([[-r * 0.7, -r * 1.05], [r * 0.7, -r * 1.05], [r * 1.35, -r * 0.1], [r * 0.45, r * 0.95], [0, r * 1.5], [-r * 0.45, r * 0.95], [-r * 1.35, -r * 0.1]], h);
+            mark([[-r * 0.7, r * 0.45], [-r * 0.3, r * 0.52]], 0.005, null, 0.6); mark([[r * 0.3, r * 0.6], [r * 0.65, r * 0.4]], 0.005, null, 0.6);
+            smile(0, -r * 0.15, r * 0.7, 1);
+          });
+          curve([[e.l, top], [tx - r * 1.2 * (1 - out) - 0.01, top]], step(h, 4), 0.018); curve([[tx + r * 1.2 * (1 - out) - 0.01, top], [0.2, top + 0.006], [e.r, top]], step(h, 4), 0.018);
+          var count = f >= 0 ? n : Math.min(n, sc.k + 1);
+          for (i = count - 1; i >= 0; i--) {
+            var q = f >= 0 || i === 0 ? 1 : clamp(sc.lv - i + 1, 0, 1), x = tx + r + 0.1 + i * gap + heave * 0.02 + (1 - easeOut(q)) * 0.5, y = top - (q < 1 ? Math.abs(Math.sin(q * 9)) * 0.03 : 0);
+            if (f < 0) helper(i, x, y, 0.16 + heave * 0.12, 0.35);
+            else if (sc.ending === "tumble" || i > 2) {  // over they go, then up and dancing
+              var g = clamp((f - 0.1 - i * 0.06) / 0.8, 0, 1), b = f > 1.6 ? Math.abs(Math.sin(f * 5 + i)) * 0.04 : 0, lift = f < 1.6 ? jump(g) * 0.24 : 0;
+              turned(x + g * 0.03, y - lift - b - z * 0.4, g < 1 ? easeInOut(g) * TAU : Math.sin(f * 5 + i) * 0.12, 1, 1, function () { helper(i, 0, z * 0.4, 0, 1); });
+            } else { var k = easeOut(clamp((f - 0.7 - i * 0.2) / 0.6, 0, 1)); helper(i, lerp(x, tx + (i - 1) * r * 0.75, k), lerp(y, ty - r * 0.95, k) - jump(k) * 0.2, Math.sin(f * 5 + i) * 0.08, 1); }  // up for a ride on it
+          }
+          if (f > 0 && once(sc, "out")) for (i = 0; i < 24; i++) toss(sc, { k: "dot", x: tx + rand(-0.1, 0.1), y: top, vx: rand(-0.6, 0.6), vy: rand(-1, -0.3), g: 2, s: rand(0.008, 0.018), c: color(step(h, 4)), life: 1.2 });
+          aim(sc, tx, ty);
+        })
       }
     },
     nature: {
