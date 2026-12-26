@@ -2197,7 +2197,7 @@
           }
           curve([[-0.42, 0], [-0.3, -0.05], [-0.2, 0.01], [-0.08, -r * 0.6], [0, -r * 1.7]], step(h, 3), 0.014);
           [[-0.36, -0.03, -2.2], [-0.25, -0.03, -1], [-0.15, -0.05, -2]].forEach(function (l, j) { leaf(l[0], l[1], 0.07 + 0.05 * clamp(p * 2 - j * 0.3, 0, 1), l[2] + Math.sin(T * 1.5 + j) * 0.1, step(h, 3)); });
-          turned(0, 0, f > 0 ? Math.sin(f * 5) * 0.05 : 0, 1 + w, 1 - w, function () { pumpkin(0, 0, r, h, f < 0 ? -1 : lit); });
+          turned(0, 0, f > 0 ? Math.sin(f * 5) * 0.05 : 0, 1 + w, 1 - w, function () { pumpkin(0, 0, r, h, lit); });  // no face until it lights up
           if (f > 0.5 && f < 4 && Math.random() < 0.2) toss(sc, { k: "star", x: rand(-r, r), y: -r * 1.4, vy: -0.25, s: 0.014, c: color(step(h, 1)), life: 1.2, vr: 3 });
           aim(sc, 0, -r);
         })
