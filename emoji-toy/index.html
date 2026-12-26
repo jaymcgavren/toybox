@@ -522,7 +522,10 @@
   var actorTurns = [];
   function nextActor() {
     for (var tries = 0; tries < 20; tries++) {
-      if (!actorTurns.length) actorTurns = shuffle(Object.keys(ACTS));
+      if (!actorTurns.length) {
+        actorTurns = shuffle(Object.keys(ACTS)).filter(function (n) { return n !== "cat"; });
+        actorTurns.splice(actorTurns.indexOf("dog"), 0, "cat");  // the turn after the dog's, so they often meet
+      }
       var i = pick(ACTS[actorTurns.pop()].items);
       if (drawable(i)) { shown.add(i); return i; }
     }
@@ -680,6 +683,94 @@
           if (there(b)) toss(b, b.x + o.face * S * 0.04, o.y + o.size * 0.4, 0.25, 0.03);
           say(o, "woof", 0.6);
           does(o, "wag");
+          break;
+        case "chase":  // see meetDog
+          trot(o, u, 15, 0.13);
+          if (o.friend.end || o.friend.gone || u > 6) { does(o, "fetch"); break; }
+          if (Math.hypot(o.friend.x - o.x, o.friend.y - o.y) > o.size * 0.8) go(o, o.friend.x, o.friend.y, 0.68, dt);
+          break;
+        case "cuddle":
+          if (cuddle(o, u, dt)) does(o, "fetch");
+          break;
+      }
+    }
+  });
+
+  // ---- Cat: stalks and pounces on yarn, then curls up and purrs ----
+  addVoice("meow", 0.8, function (v, f, t) {
+    var b = near(f, 520), w = through(v, "lowpass", 1700);
+    cry(w, "sawtooth", t, 0.5, 0.4, [b * 0.85, b * 1.25, b * 1.15, b * 0.75]);
+    cry(v, "sine", t, 0.5, 0.5, [b * 0.85, b * 1.25, b * 1.15, b * 0.75]);
+  });
+  // A dog and a cat that meet play chase, and it always ends in a cuddle.
+  function meetDog(cat) {
+    var dog = nearest(cat, others(cat, "dog").filter(function (d) { return !d.friend; }));
+    if (!dog || cat.friend) return false;
+    dog.friend = cat; cat.friend = dog;
+    if (there(dog.ball)) dog.ball.heldBy = null;
+    [dog, cat].forEach(function (o) { o.life = Math.max(o.life, clock() - o.born + 8); });
+    cat.to = spot(cat, 0.4, 0.8);
+    does(dog, "chase"); does(cat, "run");
+    say(dog, "woof", 0.7);
+    return true;
+  }
+  function cuddle(o, u, dt) {  // side by side, leaning in
+    var f = o.friend, side = o.x < f.x || (o.x === f.x && o.act.name === "dog") ? -1 : 1;
+    if (o.act.name === "dog") go(o, insideX(f.x + side * (f.size + o.size) * 0.4, o.size * 0.5), f.y, 0.5, dt);
+    o.face = -side;
+    o.rot = -side * (0.12 + 0.05 * Math.sin(u * 4));
+    if (counts(o, Math.floor(u / 0.9)) && o.act.name === "cat") { say(o, "purr", 0.8); puff(o, "💕", 1); }
+    return u > 2.8 || f.end || f.gone;
+  }
+  act("cat", "🐱 🐈 🐈~⬛", {
+    voice: "meow",
+    start: function (o) {
+      var p = spot(o, 0.3, 0.45);
+      o.yarn = bring(o, "🧶", p.x, p.y);
+      o.pounces = 0;
+    },
+    step: function (o, u, dt, t) {
+      var y = o.yarn, k;
+      if (o.mode !== "run" && o.mode !== "cuddle" && o.mode !== "hello" && meetDog(o)) return;
+      switch (o.mode) {
+        case "hello":  // a good stretch
+          k = Math.sin(clamp(u / 0.7, 0, 1) * Math.PI);
+          o.sx = 1 + 0.15 * k; o.sy = 1 - 0.12 * k;
+          if (u > 0.7) does(o, "stalk");
+          break;
+        case "stalk":  // low and wiggling
+          if (!there(y) || o.pounces >= 3) { does(o, "nap"); break; }
+          o.sy = 0.85; o.sx = 1.06;
+          if (u > 0.5) o.rot = 0.06 * Math.sin(u * 40);
+          if (u < 0.5) go(o, y.x, y.y, 0.12, dt);
+          if (u > 1) { o.to = { x: y.x, y: y.y - o.size * 0.15 }; does(o, "pounce"); }
+          break;
+        case "pounce":
+          if (!leap(o, o.to.x, o.to.y, u, 0.4, 0.18)) break;
+          o.pounces++;
+          say(o, "hop", 0.6);
+          if (there(y)) { k = spot(o, 0.3, 0.5); toss(y, k.x, k.y, 1.1, 0.02, 14); }  // bats it away
+          does(o, "sit");
+          break;
+        case "sit":
+          o.rot = 0.05 * Math.sin(u * 5);
+          if (u > 0.9) does(o, "stalk");
+          break;
+        case "nap":  // beside another cat, if there is one
+          k = nearest(o, others(o, "cat"));
+          if (k && !go(o, k.x + (o.x < k.x ? -1 : 1) * o.size * 0.75, k.y, 0.3, dt)) { trot(o, u, 9, 0.05); break; }
+          o.sx = 1.05 + 0.03 * Math.sin(u * 3); o.sy = 0.92 + 0.04 * Math.sin(u * 3);
+          if (counts(o, Math.floor(u / 1.3))) { say(o, "purr", 0.8); puff(o, k ? "💕" : "💤", 1); }
+          break;
+        case "run":
+          trot(o, u, 16, 0.12);
+          if (o.friend.end || o.friend.gone) { does(o, "stalk"); break; }
+          if (Math.hypot(o.to.x - o.x, o.to.y - o.y) < S * 0.05) o.to = spot(o, 0.4, 0.8);
+          go(o, o.to.x, o.to.y, 0.75, dt);
+          if (u > 3.2) { does(o, "cuddle"); does(o.friend, "cuddle"); }
+          break;
+        case "cuddle":
+          if (cuddle(o, u, dt)) does(o, "stalk");
           break;
       }
     }
