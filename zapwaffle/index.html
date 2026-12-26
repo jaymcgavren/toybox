@@ -2798,6 +2798,56 @@
           }
           aim(sc, 0, y);
         })
+      },
+      threepigs: {
+        steps: [6, 8], endings: ["straw", "bricks"], sfx: "thud", fin: "fwoosh",
+        make: function () {},
+        draw: local(function (sc, p, f, h) {
+          var straw = sc.ending === "straw", rows = sc.n - 2, hx = 0.14, w = 0.4, rh = 0.3 / rows, i, j, blow = f > 0.8 && f < 2.4 ? 1 : 0, gone = straw ? Math.max(0, f - 1.7) : 0, dance = f > (straw ? 2.8 : 2.6);
+          curve([[edges(sc).l, 0.012], [edges(sc).r, 0.012]], step(h, 3), 0.018);
+          function away(k) { return gone ? [gone * gone * (0.5 + 0.5 * hash(k)) + gone * 0.3, -gone * (0.35 + 0.5 * hash(k + 7)), gone * (3 + 4 * hash(k + 3))] : [0, 0, 0]; }
+          var shake = blow ? Math.sin(T * 45) * (straw ? 0.007 : 0.002) : 0;
+          function pig(x, y, s, i) { animal(x, y, s, step(h, i === 1 ? 1 : 0), "pig", { arms: dance ? 1 : 0.2 + 0.2 * Math.sin(T * 4 + i), look: f > 0 && !dance ? -1 : Math.sin(T + i) }); }
+          // While they build, the pigs work beside it; when the wolf comes they peep out over the top.
+          var hide = f < 0 ? 0 : easeInOut(fp(sc, 0.2, 0.7)), out = dance ? easeOut(clamp((f - (straw ? 2.8 : 2.6)) / 0.6, 0, 1)) : 0;
+          function pigs(front) {
+            for (i = 0; i < 3; i++) {
+              var bx = [-0.4, -0.25, 0.44][i], ins = hx + (i - 1) * 0.12, x = lerp(lerp(bx, ins, hide), [-0.07, 0.14, 0.35][i], out), inside = hide > 0.5 && !out && !gone;
+              if (inside === front) continue;
+              pig(x, (inside ? -0.05 : 0.02) - jump(hide) * 0.25 - (dance ? Math.abs(Math.sin(f * 6 + i)) * 0.06 : f < 0 ? Math.abs(Math.sin(T * 4 + i)) * 0.012 : 0) + (front ? 0.03 : 0), 0.2, i);
+            }
+          }
+          pigs(false);
+          for (j = 0; j < rows; j++) {  // the walls, a row for each step
+            var q = f >= 0 ? 1 : got(sc, j);
+            if (q <= 0) continue;
+            for (i = 0; i < 5; i++) {
+              if (j < rows * 0.5 && i === 2) continue;  // the door
+              var a = away(j * 5 + i), bx2 = hx + (i - 2) * w / 5 + (j % 2 ? 0.007 : -0.007) + a[0] + shake, by = -j * rh - rh / 2 + a[1] - (1 - easeOut(Math.min(1, q))) * 0.4;
+              if (gone > 3.2) continue;
+              turned(bx2, by, a[2], 1, 1, function () {
+                if (straw) { box(0, rh * 0.46, w / 5 * 0.96, rh * 0.94, 0.01, step(h, 1)); for (var k = -1; k <= 1; k++) mark([[k * w * 0.05, rh * 0.32], [k * w * 0.05 + 0.006, -rh * 0.36]], 0.005, null, 0.5); }
+                else box(0, rh * 0.46, w / 5 * 0.95, rh * 0.9, 0.004, step(h, (i + j) % 2 ? 1 : 2));
+              });
+            }
+          }
+          [0, 1].forEach(function (s) {  // two halves of the roof
+            var q = f >= 0 ? 1 : got(sc, rows + s), a = away(90 + s), k = s ? 1 : -1;
+            if (q <= 0 || gone > 3.2) return;
+            turned(hx + a[0] + shake, -0.3 + a[1] - (1 - easeOut(Math.min(1, q))) * 0.4, a[2] * 0.6, 1, 1, function () { shape([[0, 0], [k * 0.26, 0], [0, -0.2]], step(h, straw ? 2 : 3)); });
+          });
+          if (!straw && p > 0.95) box(hx + 0.12, -0.37, 0.05, 0.1, 0.004, step(h, 1));
+          pigs(true);
+          if (f > 0) {  // the wolf
+            var in1 = easeOut(fp(sc, 0, 0.6)), wx = lerp(edges(sc).l - 0.2, -0.36, in1), breath = f > 0.6 && f < 0.95 ? (f - 0.6) / 0.35 : blow ? 1 - (f - 0.95) / 1.45 : 0, tired = f > 2.5;
+            turned(wx, 0.02 - (tired ? Math.abs(Math.sin(f * 6)) * (straw ? 0.05 : 0.03) : 0), tired ? Math.sin(f * 6) * 0.1 : breath * -0.08, 1 + breath * 0.22, 1 + breath * 0.06, function () { animal(0, 0, 0.38, step(h, 4), "wolf", { snout: true, arms: tired ? 1 : 0.3, look: 1 }); });
+            if (blow) for (i = 0; i < 2; i++) toss(sc, { k: i ? "puff" : "ring", x: wx + 0.08, y: -0.24, vx: rand(0.6, 1.1), vy: rand(-0.12, 0.12), s: rand(0.02, 0.05), c: i ? "#ffffff" : color(step(h, 2)), life: 0.7, a: 0.6 });
+            if (f > 0.8 && once(sc, "huff")) effect(sc, "fwoosh", 0, 1); if (f > 1.6 && once(sc, "puff")) effect(sc, "fwoosh", 0, 1);
+            if (dance && Math.random() < 0.12) toss(sc, { k: pick(["heart", "star"]), x: rand(-0.4, 0.45), y: -0.25, vy: -0.25, s: 0.02, c: color(step(h, randInt(0, 5))), life: 1.4, vr: 2 });
+          }
+          var nr = Math.min(sc.k, sc.n - 1);
+          aim(sc, hx, nr < rows ? -nr * rh : -0.36);
+        })
       }
     },
     nature: {
