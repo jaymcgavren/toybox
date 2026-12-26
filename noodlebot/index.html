@@ -45,11 +45,12 @@
 (function () {
   "use strict";
 
-  // Music garden. A gentle beat always plays. Every tap plants a shape that
-  // sounds at once, then plays again on its spot in the loop and dances
-  // when it does. Old shapes fade away, so it never gets crowded. Every
-  // note comes from the song's scale, so random taps still make music.
-  // Higher on the screen is higher in pitch.
+  // Music garden. A gentle beat always plays, and a line of light sweeps
+  // across the screen once a bar. Every tap plants a shape that sounds at
+  // once, then plays again and dances each time the line crosses it. Old
+  // shapes fade away, so it never gets crowded. Every note comes from the
+  // song's scale, so random taps still make music. Higher on the screen is
+  // higher in pitch.
 
   // ---- Tunables ----
   var SONG_MS       = 60000; // tempo, key, scale and beat change at the first bar after this
@@ -70,6 +71,7 @@
   var REST_MS       = 700;   // a touch held this long is a resting hand
   var ROWS          = 9;     // pitch steps from the bottom of the screen to the top
   var LOWEST = 43, HIGHEST = 86;  // note range (MIDI numbers), so nothing is boomy or shrill
+  var EDGE          = 0.09;  // the line's first and last steps are this far in from the sides (x S)
   var LOOKAHEAD     = 0.12;  // seconds of music scheduled ahead, so the beat never stumbles
 
   var TAU = Math.PI * 2;
@@ -164,8 +166,9 @@
   // Two vowel resonances over a buzzy tone, for singing.
   var VOWELS = { a: [800, 1250], e: [480, 2000], i: [310, 2300], o: [480, 850], u: [330, 700] };
 
-  // Rhythms an instrument can play each time its plant comes round:
-  // [steps after the plant's own step, scale steps up, which shape plays it].
+  // Rhythms an instrument plays when it's planted:
+  // [steps after the first note, scale steps up, which shape plays it].
+  // After that the line plays each shape as it crosses it.
   // Each shape in a plant has its own note, so a plant with three notes
   // is three shapes that light up in turn.
   var FIGURES = {
@@ -1069,16 +1072,28 @@
   var plants = [], beatsSeen = [], bars = [];
   var current = song(songTurn()), bar = -1, stepNo = 0, nextAt = 0, stepDur = 0.15;
 
-  // Plant at x, y at clock time at. Its shapes sound now and then each
-  // time the loop comes round to its step, for LIFE_BARS bars.
+  // The line's place at a step of the bar (parts of steps too), and the
+  // step it's nearest to at x.
+  function stepWidth(steps) { return (W - 2 * EDGE * S) / (steps - 1); }
+  function lineX(step, steps) { return EDGE * S + step * stepWidth(steps); }
+  // The steps on which the line plays shape o of plant p: one as it crosses
+  // the middle, or a few in a row for a shape that repeats its note.
+  function playsOn(p, o, stepNo) {
+    var w = stepWidth(current.steps), times = Math.min(o.times, 1 + Math.floor(1.6 * o.r / w));
+    var from = clamp(Math.round((p.x + o.x - EDGE * S) / w - (times - 1) / 2), 0, current.steps - times);
+    return stepNo >= from && stepNo < from + times;
+  }
+
+  // Plant at x, y at clock time at. A tapped plant sounds now. One the garden
+  // makes itself has its first shape at x, on the line, which plays it.
   function plant(x, y, at, idle) {
     var inst = instrument(instrumentTurn()), look = looks(), fig = inst.figure;
-    var where = position(at), row = clamp(Math.floor((1 - y / H) * ROWS), 0, ROWS - 1), deg = row - 2;
+    var born = barAt(at), row = clamp(Math.floor((1 - y / H) * ROWS), 0, ROWS - 1), deg = row - 2;
     var count = 0, offs = [], ds = [];
     fig.forEach(function (n) { if (offs[n[2]] === undefined) { offs[n[2]] = n[0]; ds[n[2]] = n[1]; count++; } });
     var r = look.size * S * (count > 1 ? 0.72 : 1), fam = families[look.family], h0 = rand(0, 360);
     var meanO = offs.reduce(function (a, b) { return a + b; }, 0) / count, meanD = ds.reduce(function (a, b) { return a + b; }, 0) / count;
-    var p = { inst: inst, born: at, bar0: where.bar, endBar: where.bar + LIFE_BARS, level: idle ? IDLE_LEVEL : 1, idle: idle,
+    var p = { inst: inst, born: at, endBar: born + LIFE_BARS, level: idle ? IDLE_LEVEL : 1, idle: idle,
               dance: look.dance, flash: look.flash, scheme: SCHEMES[look.scheme], deg: deg, shapes: [], notes: [] };
     scheme = p.scheme;
     // A plant with several notes is a little group of shapes: later notes
@@ -1086,20 +1101,19 @@
     for (var k = 0; k < count; k++) {
       var pts = fit(fam.make());
       p.shapes.push({ pts: pts, r: r, h: step(h0, k), seed: rand(0, TAU), x: (offs[k] - meanO) * r * 1.9, y: -(ds[k] - meanD) * r * 1.05,
-                      turn: fam.upright ? rand(-0.15, 0.15) : rand(0, TAU), sides: pick([2, 3, 4, 6]), count: 0, beats: 0, hits: [] });
+                      turn: fam.upright ? rand(-0.15, 0.15) : rand(0, TAU), sides: pick([2, 3, 4, 6]), count: 0, beats: 0, hits: [],
+                      d: ds[k], times: fig.filter(function (n) { return n[2] === k; }).length, restUntil: 0 });
       p.shapes[k].img = bake(pts, look.style, p.shapes[k].h, r);
     }
     // Keep the whole group on the screen.
     var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     p.shapes.forEach(function (s) { x0 = Math.min(x0, s.x - r); x1 = Math.max(x1, s.x + r); y0 = Math.min(y0, s.y - r); y1 = Math.max(y1, s.y + r); });
+    if (idle) x -= Math.min.apply(null, p.shapes.map(function (s) { return s.x; }));
     p.x = clamp(x, -x0 + S * 0.02, W - x1 - S * 0.02);
     p.y = clamp(y, -y0 + S * 0.02, H - y1 - S * 0.02);
     if (x1 - x0 > W) p.x = W / 2;
     if (y1 - y0 > H) p.y = H / 2;
-    fig.forEach(function (n) {
-      var at = where.step + n[0];
-      p.notes.push({ slot: at % current.steps, bar0: where.bar + Math.floor(at / current.steps), off: n[0], d: n[1], shape: p.shapes[n[2]] });
-    });
+    p.notes = fig.map(function (n) { return { off: n[0], d: n[1], shape: p.shapes[n[2]] }; });
     plants.push(p);
     // Too many: the oldest go quiet and fade away quickly.
     var most = idle ? IDLE_PLANTS : MAX_PLANTS, staying = plants.filter(function (q) { return !q.cut; }), shapes = 0;
@@ -1111,25 +1125,25 @@
       shapes -= old.shapes.length;
     }
     prepareInstrument(inst, current);
-    sing(p, at, p.level);
+    if (!idle) sing(p, at, p.level);
     return p;
   }
-  // The plant's notes, starting now, without waiting for the loop.
+  // The plant's notes, starting now, without waiting for the line.
   function sing(p, at, loudness) {
     if (audioCtx && audioCtx.state !== "running") { waiting = { plant: p, at: performance.now() }; wakeAudio(); }
     p.notes.forEach(function (n) {
       var t = at + n.off * stepDur;
       play(makeNote(p.inst, midiOf(current, p.inst, p.deg + n.d)), t, 0.8 * loudness, pan(p, n.shape));
       n.shape.hits.push(t);
+      n.shape.restUntil = t + stepDur * 1.5;  // the line doesn't repeat a note that has only just played
     });
   }
   function pan(p, s) { return (p.x + s.x) / W * 2 - 1; }
 
-  // Where the music is at clock time t: bar, and the nearest step.
-  function position(t) {
-    var stepsAgo = (nextAt - t) / stepDur, abs = bar * current.steps + stepNo - stepsAgo, s = Math.round(abs);
-    if (bar < 0) s = 0;
-    return { bar: Math.floor(s / current.steps), step: ((s % current.steps) + current.steps) % current.steps };
+  // Which bar the music is in at clock time t.
+  function barAt(t) {
+    var b = bars[bars.length - 1];
+    return b ? b.bar + Math.floor((t - b.at) / b.dur + 0.001) : 0;
   }
 
   // ---- The beat keeper ----
@@ -1149,13 +1163,7 @@
   function startBar(at) {
     bar++;
     var want = songTurn();
-    if (want !== current.n) {
-      var old = current;
-      current = song(want);
-      if (current.steps !== old.steps) plants.forEach(function (p) {
-        p.notes.forEach(function (n) { n.slot = Math.round(n.slot * current.steps / old.steps) % current.steps; });
-      });
-    }
+    if (want !== current.n) current = song(want);
     stepDur = 60 / current.bpm / current.spb;
     bars.push({ bar: bar, at: at, dur: stepDur * current.steps, steps: current.steps, spb: current.spb });
     if (bars.length > 4) bars.shift();
@@ -1169,33 +1177,38 @@
       beatsSeen.push({ at: at, strong: stepNo === 0 });
       if (beatsSeen.length > 8) beatsSeen.shift();
     }
+    // With no taps, the garden plants by itself, right where the line is, for
+    // as long as the page is open. Also runs, silently, before the start. A
+    // resting hand doesn't count as a tap, so it never stops the show.
+    var pnow = performance.now();
+    if (pnow > idleAt && (current.spb === 3 || stepNo % 2 === 0)) {
+      var spot = openSpot(lineX(stepNo, current.steps));
+      if (spot.room > S * 0.2 || pnow > idleAt + 3000) {  // waits a little for an open place
+        var made = plant(spot.x, spot.y, at, true);
+        // Moved off the line to fit on the screen: sound now anyway.
+        if (!made.shapes.some(function (o) { return playsOn(made, o, stepNo); })) sing(made, at, made.level);
+        idleAt = pnow + stepDur * current.steps * 1000 * rand(0.8, 1.4);
+      }
+    }
     plants.forEach(function (p) {
       if (bar > p.endBar) return;
       var fadeOut = Math.min(1, (p.endBar - bar + 1) / 3);
-      p.notes.forEach(function (n) {
-        if (n.slot !== stepNo || bar <= n.bar0) return;
-        play(makeNote(p.inst, midiOf(current, p.inst, p.deg + n.d)), at, 0.8 * p.level * fadeOut, pan(p, n.shape));
-        n.shape.hits.push(at);
+      p.shapes.forEach(function (o) {
+        if (at < o.restUntil || !playsOn(p, o, stepNo)) return;
+        play(makeNote(p.inst, midiOf(current, p.inst, p.deg + o.d)), at, 0.8 * p.level * fadeOut, pan(p, o));
+        o.hits.push(at);
       });
     });
-    // With no taps, the garden plants by itself, on a beat, for as long as
-    // the page is open. Also runs, silently, before the start. A resting
-    // hand doesn't count as a tap, so it never stops the show.
-    if (stepNo % current.spb === 0 && performance.now() > idleAt) {
-      var spot = openSpot();
-      plant(spot.x, spot.y, at, true);
-      idleAt = performance.now() + stepDur * current.steps * 1000 * rand(1, 1.8);
-    }
   }
   setInterval(tick, 25);
 
-  // A place for a plant that arrives by itself: away from hands and others.
-  function openSpot() {
+  // A place at x for a plant that arrives by itself: away from hands and others.
+  function openSpot(x) {
     var best = null, most = -1;
     for (var i = 0; i < 14; i++) {
-      var p = { x: rand(0.1, 0.9) * W, y: rand(0.12, 0.88) * H }, room = 1e9;
+      var p = { x: x, y: rand(0.12, 0.88) * H }, room = 1e9;
       plants.concat(Array.from(touches.values())).forEach(function (o) { room = Math.min(room, Math.hypot(o.x - p.x, o.y - p.y)); });
-      if (room > most) { most = room; best = p; }
+      if (room > most) { most = room; best = p; best.room = room; }
     }
     return best;
   }
@@ -1237,6 +1250,8 @@
     scheme = SCHEMES[schemeNames[schemeTurn() % schemeNames.length]];
     BACKDROPS[current.backdrop](beat, lastBeat.strong, b ? b.bar : 0, Math.floor(beatPos) + (b ? b.bar * 4 : 0), barPos);
 
+    if (b) drawLine(barPos * steps, steps, beat);
+
     plants.forEach(function (p) {
       // Fades in quickly, out over the last bars.
       var age = t - p.born, a = clamp((p.endBar + 1 - curBar) / 2, 0, 1);
@@ -1274,6 +1289,18 @@
     });
     ctx.globalAlpha = 1;
   }
+  // The line of light that plays what it crosses, with a glow trailing
+  // behind it. It fades out at the end of a bar and in at the start.
+  function drawLine(at, steps, beat) {
+    if (at > steps - 0.5) at -= steps;  // already coming in for the next bar
+    var x = lineX(at, steps), a = clamp(Math.min(at + 0.5, steps - 0.5 - at) / 0.5, 0, 1), tail = S * 0.22;
+    var g = ctx.createLinearGradient(x - tail, 0, x, 0);
+    g.addColorStop(0, color(0, 0)); g.addColorStop(1, color(0, 0.3 * a));
+    ctx.fillStyle = g; ctx.fillRect(x - tail, 0, tail, H);
+    ctx.fillStyle = color(0, 0.6 * a); ctx.fillRect(x - S * 0.006, 0, S * 0.012, H);
+    ctx.fillStyle = "rgba(255,255,255," + (0.75 + 0.2 * Math.exp(-beat * 4)) * a + ")"; ctx.fillRect(x - S * 0.0025, 0, S * 0.005, H);
+  }
+
   // Let go of sounds no plant can play any more.
   var forgotAt = 0;
   function forget() {
