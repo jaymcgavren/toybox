@@ -3694,6 +3694,10 @@
     twirl: function (s) {  // once round, like a dancer
       var k = s < 0.65 ? Math.cos(easeInOut(s / 0.65) * TAU) : 1;
       return { kx: Math.abs(k) < 0.04 ? 0.04 : k };
+    },
+    bounce: function (s) {
+      var land = s > 0.4 ? squash((s - 0.4) * 1.3) : 0;
+      return { y: -0.12 * jump(s / 0.4) - 0.03 * jump((s - 0.4) / 0.25), ky: 1 - land, kx: 1 + land };
     }
   };
   // Scenes that fill the screen or go below the ground. They don't twirl.
