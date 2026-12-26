@@ -2809,6 +2809,50 @@
           if (f > 0 && sc.ending === "dance") for (i = 0; i < 6; i++) { var b = popUp((f - 0.2 - i * 0.12) / 0.4), bx = (i - 2.5) * 0.17; if (b > 0) { var by = -0.36 - Math.abs(Math.sin(f * 4.5 + i * 0.8)) * 0.22; ball(bx, by, 0.05 * b, step(h, i + 2)); smile(bx, by, 0.045 * b, 0); } }
           aim(sc, tip ? tip[0] : 0, tip ? tip[1] : -0.2);
         })
+      },
+      moon: {
+        steps: [6, 9], endings: ["wink", "jump"], fin: "shimmer",
+        make: function (sc) { sc.sky = []; for (var i = 0; i < 45; i++) sc.sky.push([rand(0, 1), rand(0, 1), rand(0, TAU), rand(0.002, 0.005)]); },
+        draw: local(function (sc, p, f, h) {
+          var e = edges(sc), r = 0.3, cy = -0.4, k = 1 - 2 * clamp(0.07 + 0.93 * p, 0, 1), awake = f > 0.3, i, tilt = Math.sin(T * 0.8) * 0.04 + (f > 0 ? Math.sin(f * 4) * 0.06 : 0);
+          sc.sky.forEach(function (s) { spot(e.l + s[0] * (e.r - e.l), e.t + s[1] * (e.b - e.t), s[3], "#ffffff", 0.35 + 0.35 * Math.sin(T * 2 + s[2]) * (f > 0 ? 1.4 : 1)); });
+          halo(0, cy, r * (1.2 + 0.7 * p) + (f > 0 ? 0.1 * Math.sin(f * 4) : 0), h, 0.25 + 0.45 * p);
+          turned(0, cy, tilt, 1 + wob(sc, 14, 5) * 0.03, 1 - wob(sc, 14, 5) * 0.03, function () {
+            var R = r * S;
+            al(0.13); ctx.fillStyle = "#ffffff"; dot(ctx, 0, 0, R); al(1);
+            if (k <= -0.97) ball(0, 0, r, h);
+            else paint(function (c) { c.moveTo(0, -R); c.arc(0, 0, R, -Math.PI / 2, Math.PI / 2); c.ellipse(0, 0, Math.max(0.1, Math.abs(k) * R), R, 0, Math.PI / 2, -Math.PI / 2, k > 0); c.closePath(); }, h, R * 0.3, 0, R);
+            [[0.45, -0.55, 0.13], [0.7, 0.1, 0.09], [0.3, 0.68, 0.11], [-0.55, -0.5, 0.1], [-0.72, 0.15, 0.12], [-0.35, 0.7, 0.08]].forEach(function (c) { if (c[0] > k * Math.sqrt(1 - c[1] * c[1]) + 0.1) spot(c[0] * r, c[1] * r, c[2] * r, "#ffffff", 0.35); });
+            if (awake) {
+              smile(0, -0.03, r * 0.72, Math.sin(f * 1.5));
+              var wink = sc.ending === "wink" && ((f > 1.2 && f < 1.6) || (f > 2.6 && f < 3) || (f > 4 && f < 4.4));
+              if (wink) { ball(r * 0.36, -0.03, r * 0.24, h); mark([[r * 0.18, -0.03], [r * 0.36, 0.01], [r * 0.54, -0.03]], 0.014); }
+            } else {  // asleep
+              [-1, 1].forEach(function (s) { mark([[s * r * 0.36 - 0.045, -0.03], [s * r * 0.36, 0.0], [s * r * 0.36 + 0.045, -0.03]], 0.01, "#ffffff", 0.9); });
+              mark([[-0.035, 0.09], [0, 0.105], [0.035, 0.09]], 0.01, "#ffffff", 0.9);
+            }
+            shape([[-r * 0.72, -r * 0.72], [r * 0.6, -r * 0.83], [-r * 0.2, -r * 1.24], [-r * 1.12, -r * 0.8]], step(h, 1));  // a nightcap
+            curve([[-r * 0.76, -r * 0.7], [0, -r * 1.02], [r * 0.64, -r * 0.8]], step(h, 2), 0.04); ball(-r * 1.14, -r * 0.76, 0.035, step(h, 2));
+          });
+          if (!awake && Math.random() < 0.02) toss(sc, { k: "star", x: 0.1, y: cy, vx: 0.08, vy: -0.12, s: 0.013, c: color(step(h, 2)), life: 2, vr: 1 });
+          if (sc.ending === "wink" && awake && [1.25, 2.65, 4.05].some(function (t, i) { return f > t && once(sc, "w" + i); })) { effect(sc, "bloop", 0, 0.8); for (i = 0; i < 10; i++) toss(sc, { k: "star", x: 0.12, y: cy - 0.03, vx: rand(-0.4, 0.6), vy: rand(-0.6, 0.2), s: 0.018, c: color(step(h, i)), life: 1.1, vr: 4, drag: 1 }); }
+          if (sc.ending === "jump" && f > 0.6) for (i = 0; i < 3; i++) {  // a cow and her friends jump over it
+            var q = fp(sc, 0.6 + i * 0.7, 3.4 + i * 0.7), z = i ? 0.09 : 0.13;
+            if (q <= 0 || q >= 1) continue;
+            var cx = lerp(e.l - 0.15, e.r + 0.15, q), jy = 0.02 - Math.sin(q * Math.PI) * 0.72, hue = step(h, i + 1);
+            turned(cx, jy, (q - 0.5) * 1.6, 1, 1, function () {
+              var full = S;
+              S *= z;
+              [-0.6, -0.35, 0.35, 0.6].forEach(function (x) { curve([[x, 0.2], [x + (x > 0 ? 0.25 : -0.25), 0.7]], step(hue, 1), 0.16); });
+              curve([[-0.8, -0.1], [-1.1, -0.3], [-1.2, 0.05]], hue, 0.08);
+              oval(0, 0, 0.85, 0.48, hue); oval(-0.25, -0.12, 0.25, 0.18, step(hue, 2)); oval(0.3, 0.12, 0.18, 0.14, step(hue, 2));
+              [-1, 1].forEach(function (s) { oval(0.95 + s * 0.42, -0.42, 0.18, 0.09, step(hue, 1), s * 0.4); });
+              ball(0.95, -0.3, 0.36, hue); oval(0.95, -0.12, 0.26, 0.17, step(hue, 1)); smile(0.95, -0.38, 0.34, 0);
+              S = full;
+            });
+          }
+          aim(sc, r * k, cy);
+        })
       }
     }
   };
