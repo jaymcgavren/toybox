@@ -2093,17 +2093,22 @@
             var arrive = i < 3 ? 1 : easeOut(clamp((T - born) / 0.6, 0, 1));
             fx = lerp(x, fx, arrive); fy = lerp(top - S * 0.02, fy, arrive);
             var big = 1;
-            if (sc.ending === "release" && fin > 0) {
-              var e = easeOut(clamp((fin - 0.4 - i * 0.03) / 1.5, 0, 1));
-              fx = lerp(fx, W / 2 + Math.sin(T * 0.7 * f[0] + f[2]) * W * 0.45, e);
-              fy = lerp(fy, H / 2 + Math.sin(T * 0.6 * f[1] + f[3]) * H * 0.4 - fp(sc, 4, 6) * H * 0.3, e);
-              big = 1 + e * 0.8;
-            }
-            if (sc.ending === "heart" && fin > 0) {  // they gather into a heart
-              var s = i / count * TAU, hx = 16 * Math.pow(Math.sin(s), 3), hy = -(13 * Math.cos(s) - 5 * Math.cos(2 * s) - 2 * Math.cos(3 * s) - Math.cos(4 * s));
-              var pul = (1 + 0.08 * Math.sin(T * 6)) * S * 0.018, e2 = easeInOut(fp(sc, 0.4 + i * 0.01, 1.9 + i * 0.01));
-              fx = lerp(fx, x + hx * pul, e2); fy = lerp(fy, H / 2 - S * 0.12 + hy * pul, e2);
-              big = 1 + e2 * 0.5;
+            var out = fin - 0.5 - i / count * 1.3;
+            if (out > 0) {  // gather under the open top, rise through it, then spread out above the jar
+              var up = easeInOut(clamp(out / 0.5, 0, 1)), e = easeInOut(clamp((out - 0.8) / 1.1, 0, 1)), tx, ty;
+              fx = lerp(fx, x + Math.sin(f[2]) * jw * 0.25, up);
+              fy = lerp(lerp(fy, top + jh * 0.1, up), top - S * 0.08, clamp((out - 0.5) / 0.3, 0, 1));
+              if (sc.ending === "release") {
+                tx = W / 2 + Math.sin(T * 0.7 * f[0] + f[2]) * W * 0.46;
+                ty = lerp(H * 0.05, top - S * 0.06, 0.5 + 0.5 * Math.sin(T * 0.6 * f[1] + f[3])) - fp(sc, 4, 6) * H * 0.3;
+                big = 1 + e * 0.8;
+              } else {  // they make a heart
+                var s = i / count * TAU, pul = (1 + 0.05 * Math.sin(T * 6)) * S * 0.0125;
+                tx = x + 16 * Math.pow(Math.sin(s), 3) * pul;
+                ty = top - S * 0.26 - (13 * Math.cos(s) - 5 * Math.cos(2 * s) - 2 * Math.cos(3 * s) - Math.cos(4 * s)) * pul;
+                big = 1 + e * 0.5;
+              }
+              fx = lerp(fx, tx, e); fy = lerp(fy, ty, e);
             }
             var fc = step(sc.h, f[4] + 1), tw = 0.75 + 0.25 * Math.sin(T * 5 + f[2] * 3);
             glow(fx, fy, S * 0.035 * big * tw, fc, 0.6);
