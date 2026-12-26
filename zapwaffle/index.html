@@ -2588,40 +2588,6 @@
           aim(sc, tip[0], tip[1]);
         })
       },
-      pinocchio: {
-        steps: [6, 9], endings: ["bird", "flock"], sfx: "boing", fin: "chirp",
-        make: function () {},
-        draw: local(function (sc, p, f, h) {
-          var hx = -0.27, hy = -0.36, r = 0.17, many = sc.ending === "flock", back = many ? 3.6 : 2.7, i, q = f > back ? popUp((f - back) / 0.35) : 0;
-          var len = lerp(0.05 + 0.5 * p, 0.05, q), wob1 = wob(sc, 20, 5) * 0.05, sit = many ? 4 : 1, landed = 0;
-          for (i = 0; i < sit; i++) if (f > 0.9 + i * 0.4 && f < back) landed++;
-          var bend = wob1 + landed * 0.022 + (f > 0 && f < back ? Math.sin(f * 7) * 0.012 * landed : 0);
-          function on(u) { return [hx + r * 0.5 + len * u, hy + 0.01 - len * u * 0.22 + bend * u * u]; }  // a place along the nose
-          box(hx, -0.16, 0.05, 0.1, 0.02, step(h, 3));  // body, collar and head
-          blob([[hx - 0.16, 0.06], [hx - 0.12, -0.18], [hx + 0.12, -0.18], [hx + 0.16, 0.06]], step(h, 1));
-          [-1, 1].forEach(function (k) { shape([[hx, -0.18], [hx + k * 0.12, -0.23], [hx + k * 0.12, -0.13]], step(h, 2)); });
-          ball(hx, -0.18, 0.025, step(h, 4));
-          ball(hx - 0.03, hy - 0.03, r * 1.05, step(h, 4)); ball(hx, hy, r, h);
-          [-1, 1].forEach(function (k) { ball(hx + k * r * 0.62, hy + r * 0.4, 0.026, step(h, 1), 0.6); });
-          smile(hx, hy - 0.035, 0.15, 1);
-          shape([[hx - 0.19, hy - 0.09], [hx + 0.17, hy - 0.12], [hx - 0.04, hy - 0.36]], step(h, 2)); curve([[hx - 0.2, hy - 0.085], [hx + 0.18, hy - 0.115]], step(h, 3), 0.025);
-          leaf(hx - 0.05, hy - 0.2, 0.13, -2.3, step(h, 1), 0.2);
-          var pts = [];
-          for (i = 0; i <= 8; i++) pts.push(on(i / 8));
-          if (q < 0.5) for (i = 1; i < 6; i++) { var g = clamp((p * 6.5 - i) * 0.8, 0, 1), t = on(i / 6); if (g > 0) { leaf(t[0], t[1], 0.075 * g, (i % 2 ? -1 : 1) * 1.2 + Math.sin(T * 2 + i) * 0.12, step(h, 3)); } }
-          curve(pts, h, 0.042); var tip = on(1); ball(tip[0], tip[1], 0.025, h);
-          for (i = 0; i < sit && f > 0; i++) {  // birds fly in, sit, and flutter up when it springs back
-            var come = easeOut(fp(sc, 0.05 + i * 0.4, 0.9 + i * 0.4)), spot1 = on(1 - i * 0.24), up = Math.max(0, f - back), bx = lerp(0.75, spot1[0], come) - (sit === 1 ? 0 : 0), by = lerp(-0.85, spot1[1] - 0.06, come), z = many ? 0.055 : 0.08;
-            if (up > 0) {  // to the hat, or away
-              var s = easeInOut(clamp(up / 1, 0, 1)); by = lerp(-0.42 - i * 0.02, i ? -1.1 : hy - 0.4, s); bx = lerp(0.3 - i * 0.1, i ? 0.2 - i * 0.2 : hx - 0.02, s);
-            }
-            bird(bx, by, z, step(h, i + 1), come < 1 || (up > 0 && up < 1) || i && up > 0 ? T * 18 : 0.2 + Math.sin(T * 5 + i) * 0.3, -1);
-            if (come >= 1 && !up && Math.random() < 0.05) toss(sc, { k: "heart", x: bx, y: by - 0.08, vy: -0.15, vx: rand(-0.1, 0.1), s: 0.018, c: color(step(h, i + 1)), life: 1.2 });
-          }
-          if (f > back && once(sc, "back")) { effect(sc, "boing", 0, 1); for (i = 0; i < 14; i++) toss(sc, { k: "petal", x: rand(-0.1, 0.35), y: rand(-0.5, -0.35), vx: rand(-0.3, 0.3), vy: rand(-0.4, 0), g: 0.7, s: 0.022, c: color(step(h, 3)), life: 1.8, vr: 4 }); }
-          aim(sc, tip[0], tip[1]);
-        })
-      },
       turnip: {
         steps: [5, 7], endings: ["tumble", "ride"], sfx: "thud", fin: "boing",
         make: function (sc) { sc.stones = []; for (var i = 0; i < 14; i++) sc.stones.push([rand(-0.7, 0.7), rand(-0.13, 0.08), rand(0.005, 0.013), randInt(3, 5)]); },
