@@ -1588,6 +1588,7 @@
   function got(sc, i) { return clamp(sc.lv - i, 0, 1.15); }  // how far in the thing added by step i + 1 is
   function popUp(q) { return q <= 0 ? 0 : q < 1 ? easeOut(q) : 1 + squash(q - 1); }  // 0 to 1, with a wobble
   function edges(sc) {  // the screen's edges
+    if (place && place.tight) return { l: -0.5, r: 0.5, t: -0.9, b: 0.03 };  // on a wagon
     if (!place) return { l: -sc.x / S, r: (W - sc.x) / S, t: -sc.g / S, b: (H - sc.g) / S };
     var z = S * place.k, l = -place.x / z, r = (W - place.x) / z;
     return { l: place.dir < 0 ? -r : l, r: place.dir < 0 ? -l : r, t: -place.y / z, b: (H - place.y) / z };
@@ -3932,12 +3933,33 @@
           });
         }
       }
+    },
+    wagon: {  // a scene from before, small and finished
+      time: 12, wide: 0.45,
+      draw: function (h, t, who) {
+        var sc = who.old, k = 0.27, mine = [scheme, style], jolt = Math.abs(Math.sin(t * 7)) * 0.004;
+        curve([[0.13, -0.045], [0.24, -0.06]], step(h, 2), 0.01);
+        animal(0.28, -jolt * 3, 0.13, step(h, 3), "long", { look: 1, arms: 0.2 });
+        if (sc) {
+          scheme = SCHEMES[sc.schemeName]; style = sc.style; outfit = sc.outfit;
+          ctx.save(); ctx.translate(0, (-0.055 - jolt) * S); ctx.scale(k, k); ctx.translate(-sc.x, -sc.g);
+          place = { x: 0, y: 0, k: k, dir: 1, tight: true }; copying = true;
+          sc.lv = sc.n; sc.fin = -1; sc.since = 9;
+          sc.def.draw(sc);
+          place = null; copying = false;
+          ctx.restore();
+          scheme = mine[0]; style = mine[1]; outfit = null;
+        }
+        box(0, -0.03 - jolt, 0.29, 0.028, 0.006, step(h, 1));
+        [-0.09, 0.09].forEach(function (x) { ball(x, -0.022, 0.024, h); mark([[x + Math.cos(t * 7) * 0.02, -0.022 + Math.sin(t * 7) * 0.02], [x - Math.cos(t * 7) * 0.02, -0.022 - Math.sin(t * 7) * 0.02]], 0.004, "#ffffff", 0.8); });
+      }
     }
   };
+  var seen = [];  // a few of the last scenes, oldest first
   var visitorNames = shuffle(Object.keys(VISITORS)), guest = null, guests = 0, guestAt = performance.now() / 1000 + 9;
   function drawVisitor() {
     if (!guest && T > guestAt) {
-      guest = { def: VISITORS[visitorNames[guests % visitorNames.length]], born: T, dir: pick([-1, 1]), h: rand(0, 360), scheme: SCHEMES[cur.schemeName], style: cur.style, sway: rand(0, TAU) };
+      guest = { def: VISITORS[visitorNames[guests % visitorNames.length]], born: T, dir: pick([-1, 1]), h: rand(0, 360), scheme: SCHEMES[cur.schemeName], style: cur.style, old: seen[0] };
       guests++;
     }
     if (!guest) return;
@@ -3991,7 +4013,11 @@
     return sc;
   }
   function begin() {
-    if (cur) { prev = cur; prev.goneAt = T; }
+    if (cur) {
+      if (prev && WIDE.indexOf(prev.name) < 0) seen.push(prev);
+      if (seen.length > 3) seen.shift();
+      prev = cur; prev.goneAt = T;
+    }
     cur = upcoming || makeScene(count);
     cur.born = T;
     count = cur.i + 1;
