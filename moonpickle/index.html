@@ -441,12 +441,16 @@
 
   var EFFECTS = {
     rings: function () {
-      var h = rand(0, 360), n = randInt(5, 8);
+      var h = rand(0, 360), n = randInt(5, 8), sides = pick([0, 3, 4]);  // 0: circle
       return { life: 1.8, draw: function (p) {
         for (var i = 0; i < n; i++) {
           var q = p * 1.6 - i * 0.09;
           if (q <= 0 || q >= 1) continue;
-          ctx.beginPath(); ctx.arc(0, 0, easeOut(q) * S * 0.75, 0, TAU);
+          var r = easeOut(q) * S * 0.75;
+          // Upright, and scaled so all three shapes look about as big.
+          if (sides === 3) polygon(3, r * 1.4, -TAU / 4);
+          else if (sides === 4) polygon(4, r * 1.2, TAU / 8);
+          else { ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); }
           glow(h + i * 360 / n, 1 - q, S * 0.016);
         }
       } };
