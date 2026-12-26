@@ -1136,6 +1136,20 @@
         ctx.moveTo(x, y - t * 0.35); ctx.lineTo(x - t * 0.35, y - t * 0.35); ctx.lineTo(x - t * 0.35, y - t * 0.7);
         ctx.moveTo(x, y - t * 0.5); ctx.lineTo(x + t * 0.33, y - t * 0.5); ctx.lineTo(x + t * 0.33, y - t * 0.8); ctx.stroke();
       });
+    },
+    party: function (h, g) {
+      [0, 1, 2].forEach(function (row) {
+        var y = H * (0.02 + 0.09 * row), sag = S * (0.1 + 0.02 * row), n = 13, at = function (u) { return y + Math.sin(u * Math.PI * 2 % Math.PI) * sag; };
+        for (var i = 0; i < n; i++) {
+          var u = (i + 0.5 * (row % 2)) / n, x = u * W, fy = at(u), sw = Math.sin(T * 1.5 + i + row) * S * 0.008, w = S * 0.026;
+          if (row === 1) { ctx.fillStyle = color(step(h, i)); al(0.22 + 0.2 * Math.max(0, Math.sin(T * 2 + i * 1.7))); dot(ctx, x, fy + S * 0.012, S * 0.014); }
+          else { dim(step(h, i), 0.36); path(ctx, poly([[x - w, fy], [x + w, fy], [x + sw, fy + w * 2.4]])); ctx.fill(); }
+        }
+        al(1); ctx.strokeStyle = shade(step(h, row), 0.35); ctx.lineWidth = Math.max(1, S * 0.004); ctx.beginPath();
+        for (i = 0; i <= 40; i++) { if (i) ctx.lineTo(W * i / 40, at(i / 40)); else ctx.moveTo(0, at(0)); }
+        ctx.stroke();
+      });
+      for (var gy = 0; gy < 3; gy++) for (var q = 0; q < 12; q++) { dim(step(h, q + gy), 0.17); ctx.beginPath(); ctx.ellipse(W * (q + 0.5 * (gy % 2)) / 11, g + S * (0.03 + 0.045 * gy), S * 0.05, S * 0.014, 0, 0, TAU); ctx.fill(); }  // a spotted floor
     }
   };
   // Backdrops that suit certain scenes; the rest take turns.
@@ -1143,7 +1157,8 @@
     rocket: "stars", moon: "none", stars: "none", crystals: "none",
     puffer: "underwater", reef: "underwater", octopus: "underwater",
     snowball: "snowfall",
-    cactus: "desert"
+    cactus: "desert",
+    cake: "party", gift: "party"
   };
   function drawBackdrop(sc) {
     var draw = BACKDROPS[sc.backdrop];
