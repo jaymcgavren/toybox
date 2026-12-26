@@ -116,19 +116,40 @@
       "Amarillo!\nNaranja!\nAzul!"
     ];
 
+    // Keystroke sounds, made in the page: one for each phrase, in turn. Add,
+    // remove or edit freely. Each gives the wave at t seconds, for a key of
+    // pitch f; they are short, since keys come about 14 times a second.
+    // len: seconds; f: usual pitch in Hz. Loudness is evened out later.
+    var TAU = Math.PI * 2;
+    function noise() { return Math.random() * 2 - 1; }
+    function sine(f, t) { return Math.sin(TAU * f * t); }
+    function fade(t, s) { return Math.exp(-t / s); }
     var SOUNDS = [
-      "../sounds/mixkit-atm-cash-machine-key-press-2841.mp3",
-      "../sounds/mixkit-bubble-pop-up-alert-notification-2357.mp3",
-      "../sounds/mixkit-correct-answer-tone-2870.mp3",
-      "../sounds/mixkit-digital-quick-tone-2866.mp3",
-      "../sounds/mixkit-dry-pop-up-notification-alert-2356.mp3",
-      "../sounds/mixkit-elevator-tone-2863.mp3",
-      "../sounds/mixkit-gaming-lock-2848.mp3",
-      "../sounds/mixkit-interface-option-select-2573.mp3",
-      "../sounds/mixkit-light-button-2580.mp3",
-      "../sounds/mixkit-message-pop-alert-2354.mp3",
-      "../sounds/mixkit-sci-fi-click-900.mp3"
+      // typewriter: a clack, then the thump of the key
+      { len: 0.09, f: 1900, wave: function (f, t) { return noise() * fade(t, 0.004) + 0.5 * sine(f, t) * fade(t, 0.008) + 0.7 * sine(f / 11, t) * fade(t, 0.02); } },
+      // bubble: a rising blip
+      { len: 0.12, f: 420, wave: function (f, t) { return Math.sin(TAU * f * (t + 5 * t * t)) * fade(t, 0.03); } },
+      // marimba
+      { len: 0.2, f: 523, wave: function (f, t) { return sine(f, t) * fade(t, 0.05) + 0.3 * sine(f * 3.9, t) * fade(t, 0.012); } },
+      // old computer: a soft square beep
+      { len: 0.06, f: 660, wave: function (f, t) { return (sine(f, t) + sine(f * 3, t) / 3 + sine(f * 5, t) / 5) * Math.min(1, (0.06 - t) / 0.02); } },
+      // pop: a quick drop in pitch
+      { len: 0.09, f: 330, wave: function (f, t) { return Math.sin(TAU * (f * t + f * 0.02 * (1 - fade(t, 0.01)))) * fade(t, 0.022); } },
+      // little bell
+      { len: 0.3, f: 1047, wave: function (f, t) { return sine(f, t) * fade(t, 0.07) + 0.35 * sine(f * 2.76, t) * fade(t, 0.03); } },
+      // latch: two clicks close together
+      { len: 0.09, f: 1300, wave: function (f, t) { var u = t < 0.03 ? t : t - 0.03; return (0.6 * noise() * fade(u, 0.002) + sine(f, u) * fade(u, 0.005)) * (t < 0.03 ? 0.7 : 1); } },
+      // wood block
+      { len: 0.1, f: 880, wave: function (f, t) { return sine(f, t) * fade(t, 0.014) + 0.5 * sine(f * 1.51, t) * fade(t, 0.008); } },
+      // light switch: a small dry tick
+      { len: 0.04, f: 2300, wave: function (f, t) { return sine(f, t) * fade(t, 0.004) + 0.4 * noise() * fade(t, 0.0015) + 0.4 * sine(f / 6, t) * fade(t, 0.01); } },
+      // water drop
+      { len: 0.14, f: 900, wave: function (f, t) { return Math.sin(TAU * f * (t + 3 * t * t)) * fade(t, 0.025) * (1 - fade(t, 0.002)); } },
+      // spaceship: a tiny falling zap
+      { len: 0.12, f: 500, wave: function (f, t) { return Math.sin(TAU * (f * t + f * 0.05 * (1 - fade(t, 0.025)))) * fade(t, 0.035) + 0.2 * sine(f * 2, t) * fade(t, 0.02); } }
     ];
+    var PITCHES = [1, 0.94, 1.06, 1.12]; // each key press is one of these, so a run isn't all the same
+    var LEVEL   = 0.12; // how loud a sound is on average while keys are being typed
 
     var TYPE_DELAY_MS    = 10;   // base delay between characters
     var TYPE_JITTER_MS   = 5;    // random extra delay (0..this) per char
@@ -147,26 +168,29 @@
 
     // ----------------------------------------------------------------
     //  Audio via the Web Audio API.
-    //  We deliberately do NOT use a fresh `new Audio()` per keystroke:
-    //  browsers cap the number of live HTMLMediaElements, and once that
-    //  ceiling is hit play() silently fails and the sound "deactivates".
-    //  Instead we decode each clip once into a buffer and fire a cheap,
-    //  disposable BufferSource node for every key press.
+    //  Each sound is worked out once into buffers, one per pitch, and every
+    //  key press fires a cheap, disposable BufferSource node.
     // ----------------------------------------------------------------
     var AudioCtx = window.AudioContext || window.webkitAudioContext;
     var audioCtx = null;
-    var buffers = new Array(SOUNDS.length); // decoded AudioBuffers, by index
+    var buffers = []; // for each sound, a list of AudioBuffers, one per pitch
 
-    function loadBuffer(i) {
-      fetch(SOUNDS[i])
-        .then(function (resp) { return resp.arrayBuffer(); })
-        .then(function (data) {
-          // Callback form for Safari, which lacks the promise-based API.
-          audioCtx.decodeAudioData(data, function (buf) {
-            buffers[i] = buf;
-          }, function () {});
-        })
-        .catch(function () {}); // ignore fetch/decode failures
+    function makeBuffers(sound) {
+      return PITCHES.map(function (pitch) {
+        var rate = audioCtx.sampleRate, n = Math.round(sound.len * rate);
+        var buf = audioCtx.createBuffer(1, n, rate), data = buf.getChannelData(0);
+        var i, t, power = 0, peak = 0;
+        for (i = 0; i < n; i++) {
+          t = i / rate;
+          // Eased in and out, so it never starts or stops with a snap.
+          data[i] = sound.wave(sound.f * pitch, t) * Math.min(1, t / 0.001, (sound.len - t) / 0.008);
+          power += data[i] * data[i];
+          peak = Math.max(peak, Math.abs(data[i]));
+        }
+        var gain = Math.min(LEVEL / Math.sqrt(power / (rate * 0.07)), 0.6 / peak);  // sharp clicks are held down
+        for (i = 0; i < n; i++) data[i] *= gain;
+        return buf;
+      });
     }
 
     function pickSound() {
@@ -177,15 +201,11 @@
       if (!audioCtx) return;
       // Browsers can suspend the context (tab backgrounded, etc.); nudge it.
       if (audioCtx.state === "suspended") audioCtx.resume();
-      var buf = buffers[soundIndex];
-      if (!buf) return; // not decoded yet — just skip this click
+      if (!buffers[soundIndex]) buffers[soundIndex] = makeBuffers(SOUNDS[soundIndex]);
 
       var source = audioCtx.createBufferSource();
-      source.buffer = buf;
-      var gain = audioCtx.createGain();
-      gain.gain.value = 0.5; // half volume
-      source.connect(gain);
-      gain.connect(audioCtx.destination);
+      source.buffer = buffers[soundIndex][Math.floor(Math.random() * PITCHES.length)];
+      source.connect(audioCtx.destination);
       source.start(0);
     }
 
@@ -222,7 +242,7 @@
 
     // Wait for a tap before starting. The tap is a user gesture, which
     // unlocks audio playback under browser autoplay policies. We create the
-    // AudioContext here (inside the gesture) and start decoding every clip.
+    // AudioContext here, inside the gesture.
     var overlay = document.getElementById("overlay");
 
     function start() {
@@ -233,7 +253,6 @@
       if (AudioCtx) {
         audioCtx = new AudioCtx();
         if (audioCtx.state === "suspended") audioCtx.resume();
-        for (var i = 0; i < SOUNDS.length; i++) loadBuffer(i);
       }
 
       step();
