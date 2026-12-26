@@ -54,6 +54,8 @@
   var MAX_CREATURES = 8;    // when more arrive, the oldest leaves
   var MAX_VOICES   = 6;     // sounds playing at once
   var VOLUME       = 0.75;  // overall loudness, 0 to 1
+  var IDLE_MS      = 4000;  // after this long without a tap, the party goes on by itself
+  var IDLE_CREATURES = 6;   // how many stay when the party goes on by itself
   var LAND_MS      = 400;   // a hand may take this long to settle on the screen
   var REST_MS      = 700;   // a touch held this long is a resting hand
 
@@ -643,7 +645,7 @@
   }
 
   // ---- Main loop ----
-  var running = false, last = 0;
+  var running = false, last = 0, idleAt = 0;
 
   function frame(now) {
     requestAnimationFrame(frame);
@@ -651,6 +653,20 @@
     last = now;
     var t = performance.now();
     touches.forEach(function (h) { h.resting = t - h.since > REST_MS; });
+    // With no taps, the party carries on for as long as the page is open:
+    // newcomers keep arriving, so families, colors and voices keep changing.
+    // Also runs, silently, before the start. A resting hand doesn't count as
+    // a tap, so it never stops the show.
+    if (t > idleAt) {
+      var staying = here();
+      if (staying.length < 4 || Math.random() < 0.6) {
+        var spot = openSpot(), c = arrive(spot.x, spot.y);
+        burst(c.x, c.y, c.colors);
+        if (staying.length >= IDLE_CREATURES) staying[0].leaving = staying[0].leaving || 0.001;
+        if (staying.length > 1 && Math.random() < 0.5) react(pick(staying.slice(1)), rand(0.5, 0.9), 0.5);  // someone answers
+      } else react(pick(staying), 0.01, 0.8);
+      idleAt = t + rand(2400, 3600);
+    }
     party = party.filter(function (c) { update(c, dt); return c.leaving < 0.8; });
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, W, H);
@@ -665,6 +681,16 @@
     party.forEach(draw);
     party.sort(function (a, b) { return b.age - a.age; });  // oldest first
     if (!next) next = makeCreature();
+  }
+  // A place for a creature that arrives by itself: away from hands and others.
+  function openSpot() {
+    var best = null, most = -1;
+    for (var i = 0; i < 12; i++) {
+      var p = { x: rand(0.12, 0.88) * W, y: rand(0.15, 0.85) * H }, room = 1e9;
+      party.concat(Array.from(touches.values())).forEach(function (o) { room = Math.min(room, Math.hypot(o.x - p.x, o.y - p.y)); });
+      if (room > most) { most = room; best = p; }
+    }
+    return best;
   }
 
   // ---- Input ----
@@ -681,6 +707,7 @@
     });
     touches.set(e.pointerId, { x: x, y: y, since: now, resting: false });
     if (same) return;
+    idleAt = now + IDLE_MS;
     if (!running) {  // starts on touching, so a hand that stays down can start it too
       running = true;
       document.getElementById("overlay").className = "hidden";
