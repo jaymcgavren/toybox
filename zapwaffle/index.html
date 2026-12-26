@@ -3716,12 +3716,30 @@
     ctx.restore();
   }
 
+  // ---- Ways for a scene to come in: add, remove or edit freely ----
+  // { time: seconds, move(u): moves the drawing, with (0, 0) at the middle
+  // of the ground; u goes from 0 to 1. over(u, sc): draws on top, optional }.
+  var ENTERS = {
+    fade: { time: 0.7, move: function () {} },
+    drop: { time: 0.9, move: function (u) { ctx.translate(0, u < 0.6 ? -H * (1 - u * u / 0.36) : -S * 0.06 * jump((u - 0.6) / 0.25)); } }
+  };
+  function comeOrGo(sc, draw) {
+    var way = ENTERS[sc.enter], u = clamp((T - sc.born) / way.time, 0, 1);
+    if (u >= 1) return draw();
+    ctx.save();
+    ctx.translate(W / 2, sc.g);
+    ctx.save(); way.move(u, sc); ctx.translate(-W / 2, -sc.g); draw(); ctx.restore();
+    if (way.over) way.over(u, sc);
+    ctx.restore();
+  }
+
   // ==================================================================
   //  THE SHOW
   // ==================================================================
   var sceneNames = lineup(SCENES), sceneDefs = flatten(SCENES);
   var styleNames = shuffle(Object.keys(STYLES)), schemeNames = shuffle(Object.keys(SCHEMES));
   var partyNames = shuffle(Object.keys(PARTIES)), flourishNames = shuffle(Object.keys(FLOURISHES));
+  var enterNames = shuffle(Object.keys(ENTERS));
   var growNames = shuffle(Object.keys(GROWS));
   var backdropNames = shuffle(Object.keys(BACKDROPS));
   var cur = null, prev = null, upcoming = null, count = 0, T = performance.now() / 1000;
@@ -3733,6 +3751,7 @@
       i: i, name: name, def: def, n: randInt(def.steps[0], def.steps[1]), k: 0, lv: 0, vel: 0, hit: -99, since: 99, fin: -1, finAt: 0, hurry: 0, flags: {},
       ending: pick(def.endings), party: partyNames[i % partyNames.length], flourish: flourishNames[i % flourishNames.length],
       style: STYLES[styleNames[Math.floor(i / STYLE_EVERY) % styleNames.length]], schemeName: schemeNames[i % schemeNames.length],
+      enter: enterNames[i % enterNames.length],
       growth: growNames[i % growNames.length] === "twirl" && WIDE.indexOf(name) >= 0 ? "stretch" : growNames[i % growNames.length],
       backdrop: SUITS[name] || backdropNames[i % backdropNames.length],
       h: rand(0, 360), x: W / 2, g: H / 2 + S * 0.38, inst: inst, figure: FIGURES[pick(inst.def.figures)], scale: SCALES[pick(Object.keys(SCALES))]
@@ -3868,8 +3887,8 @@
       outfit = sc.outfit;
       c.lineCap = "round"; c.lineJoin = "round";
       c.globalAlpha = A;
-      if (style.blocks) inBlocks(style.blocks, function () { drawScene(sc); });
-      else drawScene(sc);
+      if (style.blocks) inBlocks(style.blocks, function () { comeOrGo(sc, function () { drawScene(sc); }); });
+      else comeOrGo(sc, function () { drawScene(sc); });
       c.setTransform(DPR, 0, 0, DPR, 0, 0);
       if (sc.fin >= 0) PARTIES[sc.party](sc, sc.fin, dt);
     });
