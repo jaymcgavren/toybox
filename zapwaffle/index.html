@@ -2585,6 +2585,58 @@
           turned(cx, gy, f > 0 ? Math.sin(f * 4) * 0.2 : 0, 1, 1, function () { shape([[-r * 0.62, -r * 0.75], [r * 0.62, -r * 0.75], [r * 1.1, -r * 0.2], [0, r * 1.15], [-r * 1.1, -r * 0.2]], step(h, 1)); mark([[-r * 1.05, -r * 0.24], [r * 1.05, -r * 0.24]], 0.003, "#ffffff", 0.4); smile(0, -r * 0.05, r * 0.7, Math.sin(T)); });
           aim(sc, next[0], next[1]);
         })
+      },
+      reef: {
+        steps: [6, 9], endings: ["school", "whale"], sfx: "bloop", fin: "fwoosh",
+        make: function (sc) {
+          sc.coral = [];
+          for (var i = 0; i < sc.n; i++) sc.coral.push({ i: i, x: ((i * 0.618034 + 0.45) % 1 - 0.5) * 0.92, y: 0.03 + 0.05 * (i % 3), kind: i % 4, s: rand(0.85, 1.2), seed: rand(0, 9) });
+          sc.coral.sort(function (a, b) { return a.y - b.y; });
+        },
+        onStep: function (sc) { for (var i = 0; i < 4; i++) toss(sc, { k: "bubble", x: rand(-0.4, 0.4), y: 0, vy: -rand(0.25, 0.45), s: rand(0.008, 0.018), c: color(step(sc.h, 2)), life: 2, fl: 4 }); },
+        draw: local(function (sc, p, f, h) {
+          var e = edges(sc), i, j;
+          function swim(late) {
+            for (i = 0; i < 16; i++) {  // out of the coral and all over the screen
+              if (i % 2 === late) continue;
+              var g = f - 0.2 - i * 0.13, dir = i % 4 < 2 ? 1 : -1;
+              if (g < 0) continue;
+              fish((((i * 0.618) % 1 - 0.5) * 0.6 + dir * (g * 0.2 + g * g * 0.05)) * S, (-0.1 - easeOut(Math.min(1, g / 1.4)) * (0.12 + 0.6 * ((i * 0.37) % 1)) + Math.sin(g * 4 + i) * 0.02) * S, (0.028 + 0.012 * (i % 3)) * S * Math.min(1, g * 4), 0, dir, step(h, i), Math.sin(g * 9 + i) * 0.12, 0.4);
+            }
+          }
+          if (f > 0 && sc.ending === "school") swim(0);
+          if (f > 0 && sc.ending === "whale") {
+            var x = lerp(e.l - 0.45, e.r + 0.45, fp(sc, 0.1, 5.4)), y = -0.52 + Math.sin(f * 1.8) * 0.03, tail = Math.sin(f * 4) * 0.05;
+            blob([[x - 0.42, y - 0.12 + tail], [x - 0.3, y - 0.02 + tail], [x - 0.4, y + 0.08 + tail], [x - 0.24, y + 0.03]], step(h, 1));
+            blob([[x - 0.32, y + 0.0], [x - 0.12, y - 0.16], [x + 0.16, y - 0.19], [x + 0.3, y - 0.04], [x + 0.22, y + 0.15], [x - 0.08, y + 0.14]], h);
+            blob([[x - 0.02, y + 0.08], [x + 0.26, y + 0.03], [x + 0.2, y + 0.14], [x + 0.02, y + 0.14]], step(h, 2));
+            leaf(x + 0.02, y + 0.05, 0.13, 2 + Math.sin(f * 4) * 0.3, step(h, 1));
+            eye((x + 0.17) * S, (y - 0.04) * S, 0.024 * S); mark([[x + 0.18, y + 0.025], [x + 0.22, y + 0.035], [x + 0.255, y + 0.015]], 0.006);
+            if (Math.random() < 0.4) toss(sc, { k: "bubble", x: x + 0.1, y: y - 0.17, vx: rand(-0.1, 0.1), vy: -0.35, s: rand(0.008, 0.02), c: color(step(h, 2)), life: 1.2 });
+            for (i = 0; i < 5; i++) fish((x - 0.5 - 0.09 * i) * S, (y + 0.1 * Math.sin(i * 2.2) + 0.02 * Math.sin(f * 5 + i)) * S, 0.026 * S, 0, 1, step(h, i + 1), Math.sin(f * 9 + i) * 0.1, 0);
+          }
+          sc.coral.forEach(function (c) {
+            var q = popUp(f >= 0 ? 1 : got(sc, c.i)), sway = Math.sin(T * 1.4 + c.seed) * 0.05 * (f > 0 ? 2 : 1), hue = step(h, c.i), s = c.s * q;
+            if (s <= 0.01) return;
+            if (c.kind === 0) line(function (g) {  // branching coral
+              (function grow(x, y, a, l, deep) {
+                var x1 = x + Math.cos(a) * l * s, y1 = y + Math.sin(a) * l * s;
+                g.moveTo(x * S, y * S); g.lineTo(x1 * S, y1 * S);
+                if (deep) { grow(x1, y1, a - 0.45 + sway, l * 0.76, deep - 1); grow(x1, y1, a + 0.4 + sway, l * 0.8, deep - 1); }
+              })(c.x, c.y, -Math.PI / 2 + sway, 0.095, 4);
+            }, hue, 0.02 * S);
+            else if (c.kind === 1) for (j = 0; j < 4; j++) {  // tubes
+              var tx = c.x + (j - 1.5) * 0.045 * s, tt = [0.17, 0.27, 0.21, 0.13][j] * s; curve([[tx, c.y], [tx + sway * 0.1, c.y - tt * 0.5], [tx + sway * 0.4, c.y - tt]], hue, 0.038); oval(tx + sway * 0.4, c.y - tt, 0.024, 0.011, step(hue, 2));
+            } else if (c.kind === 2) {  // a brain coral
+              ball(c.x, c.y - 0.05 * s, 0.095 * s, hue);
+              for (j = -1; j <= 1; j++) mark([[c.x - 0.06 * s, c.y - (0.05 + j * 0.035) * s], [c.x - 0.02 * s, c.y - (0.075 + j * 0.035) * s], [c.x + 0.02 * s, c.y - (0.03 + j * 0.035) * s], [c.x + 0.06 * s, c.y - (0.055 + j * 0.035) * s]], 0.005, null, 0.6);
+            } else for (j = -3; j <= 3; j++) { var b = j * 0.24 + sway, k = []; for (i = 0; i < 6; i++) k.push([c.x + Math.sin(b) * 0.048 * i * s + Math.sin(i * 1.4 + T * 2 + j) * 0.008, c.y - Math.cos(b) * 0.058 * i * s]); curve(k, hue, 0.017); }  // waving weed
+          });
+          curve([[e.l, 0.1], [-0.3, 0.07], [0.1, 0.1], [e.r, 0.08]], step(h, 4), 0.04);
+          if (f > 0 && sc.ending === "school") swim(1);
+          var n = sc.coral.filter(function (c) { return c.i === Math.min(sc.k, sc.n - 1); })[0];
+          aim(sc, n.x, n.y - 0.1);
+        })
       }
     }
   };
