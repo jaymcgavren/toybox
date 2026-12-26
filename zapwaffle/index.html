@@ -2688,6 +2688,37 @@
           if (sc.ending === "roses" && f > 0.6 && Math.random() < 0.4) toss(sc, { k: "petal", x: rand(-0.6, 0.6), y: -0.85, vy: 0.2, s: 0.018, c: color(step(h, randInt(1, 2))), life: 3.5, vr: 2, fl: 3 });
           aim(sc, tip[0], tip[1]);
         })
+      },
+      alice: {
+        steps: [6, 9], endings: ["hat", "shrink"], sfx: "bloop", fin: "pop",
+        make: function () {},
+        draw: local(function (sc, p, f, h) {
+          var tall = 0.1 + 0.36 * p, w = 0.27, wall = 0.36, small = sc.ending === "shrink" ? easeInOut(fp(sc, 2.4, 3.1)) : 0, off = f < 0 ? 0 : popUp(f / 0.5) * (1 - small), i;
+          tall = lerp(tall + 0.2 * off, 0.13, small);
+          var squeeze = clamp((p - 0.55) / 0.35, 0, 1) * (1 - small), bulge = f < 0 ? squeeze * (0.02 + 0.006 * Math.sin(T * 9)) : 0, head = tall * 0.98;
+          curve([[edges(sc).l, 0.012], [edges(sc).r, 0.012]], step(h, 3), 0.018);
+          box(0, 0, w * 2, wall, 0.01, step(h, 2), 0.35);  // the inside of the house, open to see
+          person(0, 0, tall, step(h, 4), { hair: step(h, 1), long: true, dress: true, arms: squeeze > 0 ? -1 : f > 0 ? 1 : 0, look: Math.sin(T) });
+          [-1, 1].forEach(function (k) {
+            box(k * w, 0, 0.055, wall, 0.008, h);
+            box(k * w, -0.15, 0.075, 0.11, 0.008, step(h, 3));
+            if (squeeze > 0) {  // an arm out of each window
+              var reach = squeeze * 0.15, up = f > 0 ? Math.sin(f * 8 + k) * 0.05 + 0.04 : Math.sin(T * 2 + k) * 0.02;
+              curve([[k * 0.1, -tall * 0.5], [k * (w - 0.01), -0.2], [k * (w + reach * 0.6), -0.2], [k * (w + reach), -0.2 - reach * 0.4 - up]], step(h, 4), 0.045);
+              ball(k * (w + reach), -0.2 - reach * 0.4 - up, 0.032, step(h, 4));
+            }
+          });
+          var ry = lerp(-wall - bulge, -head + 0.035, clamp(off, 0, 1.1)) - (f > 0 ? jump(clamp(f / 0.7, 0, 1)) * 0.12 : 0), tilt = off > 0 ? Math.sin(f * 4) * 0.12 * off : bulge ? Math.sin(T * 9) * 0.012 * squeeze : 0, z = lerp(1, 0.62, clamp(off, 0, 1));
+          turned(0, ry, tilt, z, z, function () {
+            box(0.17, -0.06, 0.07, 0.17, 0.005, step(h, 2));
+            shape([[-w - 0.07, 0.01], [w + 0.07, 0.01], [w * 0.62, -0.17], [-w * 0.62, -0.17]], step(h, 1));
+            curve([[-w - 0.07, 0.01], [w + 0.07, 0.01]], step(h, 0), 0.022);
+          });
+          if (f > 0 && once(sc, "pop")) spray(sc, 0, -wall, 26, 0.8);
+          if (f > 0.8 && !small && Math.random() < 0.15) toss(sc, { k: pick(["heart", "star"]), x: rand(-0.2, 0.2), y: -0.7, vx: rand(-0.3, 0.3), vy: -0.15, s: 0.02, c: color(step(h, randInt(0, 5))), life: 1.4, vr: 2 });
+          if (small && once(sc, "small")) { effect(sc, "slurp", 0, 0.7); for (i = 0; i < 20; i++) toss(sc, { k: "star", x: rand(-0.15, 0.15), y: rand(-0.6, -0.1), vx: rand(-0.3, 0.3), vy: rand(-0.2, 0.3), s: 0.018, c: color(step(h, i)), life: 1.2, vr: 3 }); }
+          aim(sc, 0, -tall * 0.75);
+        })
       }
     },
     nature: {
