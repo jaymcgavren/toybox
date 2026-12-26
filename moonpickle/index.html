@@ -68,7 +68,7 @@
   // ==================================================================
   //  SOUNDS
   //  Each recipe returns { len: seconds, fn: function (t) -> sample }
-  //  with its own random settings. Recipes are sorted into four very
+  //  with its own random settings. Recipes are sorted into very
   //  different groups. Every turn generates a brand new sound from the
   //  next recipe in a shuffled lineup, ordered so neighbors never come
   //  from the same group.
@@ -147,10 +147,41 @@
           }
           return s;
         } };
+      },
+      musicBox: function () {
+        var n = randInt(4, 7), step = rand(0.1, 0.17), root = rand(550, 950), scale = pick(SCALES), f = [];
+        for (var i = 0; i < n; i++) f.push(root * semis(pick(scale)));
+        return { len: n * step + 0.7, fn: function (t) {
+          var s = 0;
+          for (var i = 0; i < n; i++) {
+            var u = t - i * step;
+            if (u > 0) s += (Math.sin(TAU * f[i] * u) + 0.4 * Math.sin(TAU * f[i] * 3.98 * u) * Math.exp(-u / 0.05)) * decay(u, 0.002, 0.2);
+          }
+          return s;
+        } };
+      },
+      gong: function () {
+        var f = rand(110, 210), parts = [1, 1.51, 2.03, 2.66, 3.43, 4.31], beat = rand(1.004, 1.012), d = rand(0.5, 0.9);
+        return { len: 2.2, fn: function (t) {
+          var s = 0;
+          for (var i = 0; i < parts.length; i++) {
+            var bloom = i ? Math.min(1, t / (0.02 * i)) : 1;
+            s += (Math.sin(TAU * f * parts[i] * t) + Math.sin(TAU * f * parts[i] * beat * t)) * bloom * Math.exp(-t * (1 + i * 0.3) / d);
+          }
+          return s * Math.min(1, t / 0.003);
+        } };
+      },
+      glassHarp: function () {
+        var f = rand(420, 900), g = f * semis(pick([3, 4, 5, 7, 12])), wob = rand(4, 7), len = rand(1, 1.5);
+        return { len: len, fn: function (t) {
+          var v = 0.004 * Math.sin(TAU * wob * t) / wob * 6;
+          return (Math.sin(TAU * f * (t + v)) + 0.7 * Math.sin(TAU * g * (t + v)) + 0.2 * Math.sin(TAU * f * 3 * t)) *
+                 (0.75 + 0.25 * Math.sin(TAU * wob * t)) * Math.min(1, t / 0.07, (len - t) / 0.5);
+        } };
       }
     },
 
-    rough: {
+    drummy: {
       drums: function (sr) {
         var n = randInt(1, 4), gap = rand(0.1, 0.2), top = rand(150, 420), low = rand(45, 80), snap = rand(0.1, 0.7);
         var o = osc("sine", sr);
@@ -160,6 +191,44 @@
                  noise() * snap * decay(u, 0.001, 0.03);
         } };
       },
+      tabla: function (sr) {
+        var n = randInt(3, 6), at = [], f = [], bend = [], end = 0, o = osc("sine", sr), tones = [rand(130, 200), rand(230, 320), rand(380, 560)];
+        for (var i = 0; i < n; i++) { at.push(end); f.push(pick(tones)); bend.push(pick([0, 2.5, 5, -1.2])); end += pick([0.1, 0.15, 0.22]); }
+        var k = 0;
+        return { len: end + 0.3, fn: function (t) {
+          while (k < n - 1 && t >= at[k + 1]) k++;
+          var u = t - at[k];
+          return o(f[k] * Math.max(0.4, 1 + bend[k] * u)) * decay(u, 0.002, 0.11) + noise() * 0.4 * decay(u, 0.001, 0.006);
+        } };
+      },
+      woodblocks: function () {
+        var n = randInt(5, 9), step = rand(0.075, 0.13), hi = rand(900, 1700), lo = hi * rand(0.6, 0.8), pat = [];
+        for (var i = 0; i < n; i++) pat.push(i === 0 ? 1 : pick([0, 1, 1, 2]));
+        return { len: n * step + 0.1, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step, f = pat[i] === 2 ? lo : hi;
+          return pat[i] ? (Math.sin(TAU * f * u) + 0.6 * Math.sin(TAU * f * 2.63 * u)) * decay(u, 0.001, 0.018) : 0;
+        } };
+      },
+      claps: function (sr) {
+        var n = randInt(2, 5), gap = rand(0.14, 0.24), fc = rand(1000, 2000), flt = filter(sr);
+        return { len: n * gap + 0.2, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / gap)), u = t - i * gap;
+          var e = u < 0.03 ? Math.exp(-(u % 0.01) / 0.004) : Math.exp(-(u - 0.03) / 0.045);
+          return flt(noise() * e, fc, 0.35).band;
+        } };
+      },
+      bouncingBall: function (sr) {
+        var at = [0], gap = rand(0.26, 0.4), shrink = rand(0.72, 0.82), f = rand(220, 520), o = osc(pick(["sine", "triangle"]), sr), k = 0;
+        while (gap > 0.025) { at.push(at[at.length - 1] + gap); gap *= shrink; }
+        return { len: at[at.length - 1] + 0.15, fn: function (t) {
+          while (k < at.length - 1 && t >= at[k + 1]) k++;
+          var u = t - at[k];
+          return o(f * (1 + k * 0.05) * (1 + 1.2 * Math.exp(-u / 0.012))) * decay(u, 0.001, 0.045) * Math.pow(0.93, k);
+        } };
+      }
+    },
+
+    noisy: {
       whoosh: function (sr) {
         var len = rand(0.6, 1.2), a = rand(200, 600), b = rand(2500, 5000), shape = pick(["up", "down", "pass"]);
         var flt = filter(sr), q = rand(0.08, 0.3);
@@ -168,13 +237,38 @@
           return flt(noise(), a * Math.pow(b / a, x), q).band * Math.sin(Math.PI * p);
         } };
       },
-      raspberry: function (sr) {
-        var len = rand(0.4, 0.9), f = rand(55, 110), bend = rand(-0.4, 0.5), flap = rand(18, 34);
-        var o = osc("saw", sr), flt = filter(sr), jitter = 0;
+      train: function (sr) {
+        var n = randInt(5, 8), at = [0], gap = rand(0.2, 0.28), flt = filter(sr), k = 0, f = rand(480, 700);
+        for (var i = 1; i < n; i++) { at.push(at[i - 1] + gap); gap *= 0.88; }
+        var toot = at[n - 1] + 0.12;
+        return { len: toot + 0.45, fn: function (t) {
+          while (k < n - 1 && t >= at[k + 1]) k++;
+          var puff = flt(noise() * decay(t - at[k], 0.01, 0.05), k % 2 ? 900 : 1500, 0.5).band, u = t - toot, s = 0;
+          if (u > 0) s = (Math.sin(TAU * f * u) + Math.sin(TAU * f * 1.19 * u) + Math.sin(TAU * f * 1.5 * u)) * 0.12 * Math.min(1, u / 0.04, (0.45 - u) / 0.12);
+          return puff + s;
+        } };
+      },
+      crackle: function (sr) {
+        var len = rand(0.7, 1.1), rate = rand(25, 70), flt = filter(sr), fc = 1500, lo = rand(500, 900), hi = rand(2500, 5000);
         return { len: len, fn: function (t) {
-          jitter += (noise() * 0.6 - jitter) * 0.004;
-          var x = o(f * (1 + bend * t / len + jitter * 4)) * (0.55 + 0.45 * wave("square", t * flap));
-          return flt(x, 750, 0.5).low * Math.min(1, t / 0.02, (len - t) / 0.08);
+          var x = 0;
+          if (t === 0 || Math.random() < rate / sr) { x = rand(0.4, 1) * pick([-1, 1]); fc = rand(lo, hi); }
+          return flt(x, fc, 0.09).band;
+        } };
+      },
+      thunder: function (sr) {
+        var len = rand(1.3, 1.9), flt = filter(sr), flt2 = filter(sr), roll = rand(5, 9), ph = rand(0, 6), top = rand(700, 1300);
+        return { len: len, fn: function (t) {
+          var e = Math.exp(-t / 0.5) * (0.6 + 0.4 * Math.sin(roll * t + ph) * Math.sin(roll * 2.3 * t));
+          return flt2(flt(noise(), 220 + top * Math.exp(-t / 0.15), 0.8).low, 900, 0.9).low * e * Math.min(1, t / 0.005);
+        } };
+      },
+      scratch: function (sr) {
+        var n = randInt(4, 8), step = rand(0.09, 0.17), f = rand(500, 1100), o = osc("saw", sr), flt = filter(sr), pow = [];
+        for (var i = 0; i < n; i++) pow.push(rand(0.45, 1.2));
+        return { len: n * step, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / step)), speed = Math.sin(Math.PI * (t / step - i)) * pow[i];
+          return flt(noise() * 0.8 + o(f * speed) * 0.7, 300 + 3500 * speed, 0.35).band * speed;
         } };
       }
     },
@@ -215,6 +309,22 @@
           var i = Math.min(n - 1, Math.floor(t / gap)), u = t - i * gap;
           return o(f[i] * (1 + u * 14)) * decay(u, 0.004, 0.035);
         } };
+      },
+      siren: function (sr) {
+        var a = rand(450, 700), b = a * rand(1.3, 1.9), rate = rand(1.8, 4), hilo = Math.random() < 0.5, o = osc(pick(["triangle", "square"]), sr);
+        var len = Math.max(1, 2 / rate);
+        return { len: len, fn: function (t) {
+          var x = 0.5 - 0.5 * Math.cos(TAU * rate * t);
+          if (hilo) x = x > 0.5 ? 1 : 0;
+          return o(a + (b - a) * x) * Math.min(1, t / 0.02, (len - t) / 0.08);
+        } };
+      },
+      ufo: function (sr) {
+        var rate = rand(7, 16), base = rand(280, 700), sweep = rand(1.5, 4), drift = rand(-0.5, 1), down = Math.random() < 0.5, len = rand(0.9, 1.3), o = osc("sine", sr);
+        return { len: len, fn: function (t) {
+          var x = (t * rate) % 1;
+          return o(base * (1 + drift * t / len) * (1 + sweep * (down ? 1 - x : x))) * Math.min(1, t / 0.03, (len - t) / 0.2);
+        } };
       }
     },
 
@@ -229,26 +339,6 @@
         return { len: n * step + 0.2, fn: function (t) {
           var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step;
           return o(root * semis(notes[i])) * decay(u, 0.003, i === n - 1 ? 0.12 : 0.08);
-        } };
-      },
-      robot: function (sr) {
-        var n = randInt(5, 11), step = rand(0.05, 0.1), ring = rand(40, 180), f = [], o = osc("square", sr);
-        for (var i = 0; i < n; i++) f.push(Math.random() < 0.15 ? 0 : rand(120, 900));
-        return { len: n * step, fn: function (t) {
-          var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step;
-          if (!f[i]) return 0;
-          return o(f[i]) * Math.sin(TAU * ring * t) * Math.min(1, u / 0.003, (step - u) / 0.006);
-        } };
-      },
-      yow: function (sr) {
-        var len = rand(0.45, 0.9), f = rand(100, 280), bend = rand(-0.3, 0.6), flip = Math.random() < 0.5;
-        var o = osc("saw", sr), f1 = filter(sr), f2 = filter(sr);
-        return { len: len, fn: function (t) {
-          var p = t / len, m = Math.sin(Math.PI * p);
-          if (flip) m = 1 - m;
-          var x = o(f * (1 + bend * Math.sin(Math.PI * p)));
-          return (f1(x, 280 + 520 * m, 0.12).band + 0.7 * f2(x, 2300 - 1200 * m, 0.1).band) *
-                 Math.min(1, t / 0.03, (len - t) / 0.1);
         } };
       },
       synthChord: function (sr) {
@@ -267,17 +357,159 @@
           var ix = index * (0.5 + 0.5 * Math.sin(TAU * wob * t));
           return Math.sin(TAU * f * t + ix * Math.sin(TAU * f * ratio * t)) * Math.min(1, t / 0.02) * (1 - t / len);
         } };
+      },
+      powerUp: function (sr) {
+        var len = rand(0.8, 1.2), a = rand(110, 200), b = a * rand(5, 9), o = osc(pick(["saw", "square"]), sr), ph = 0, down = Math.random() < 0.35;
+        return { len: len, fn: function (t) {
+          var p = t / len, x = down ? 1 - p : p;
+          ph += (7 + 30 * x) / sr;
+          return o(a * Math.pow(b / a, x)) * (ph % 1 < 0.55 ? 1 : 0.1) * Math.min(1, t / 0.01);
+        } };
+      },
+      wub: function (sr) {
+        var f = rand(70, 115), beats = randInt(2, 4), step = rand(0.24, 0.36), rates = [], o = osc("saw", sr), o2 = osc("square", sr), flt = filter(sr);
+        for (var i = 0; i < beats; i++) rates.push(pick([1, 2, 3, 4]));
+        return { len: beats * step, fn: function (t) {
+          var i = Math.min(beats - 1, Math.floor(t / step)), x = 0.5 - 0.5 * Math.cos(TAU * rates[i] * (t / step - i));
+          return flt(o(f) + 0.6 * o2(f * 2.01), 220 + 2400 * x * x, 0.18).low * (0.35 + 0.65 * x);
+        } };
+      }
+    },
+
+    creature: {
+      raspberry: function (sr) {
+        var len = rand(0.4, 0.9), f = rand(55, 110), bend = rand(-0.4, 0.5), flap = rand(18, 34);
+        var o = osc("saw", sr), flt = filter(sr), jitter = 0;
+        return { len: len, fn: function (t) {
+          jitter += (noise() * 0.6 - jitter) * 0.004;
+          var x = o(f * (1 + bend * t / len + jitter * 4)) * (0.55 + 0.45 * wave("square", t * flap));
+          return flt(x, 750, 0.5).low * Math.min(1, t / 0.02, (len - t) / 0.08);
+        } };
+      },
+      yow: function (sr) {
+        var len = rand(0.45, 0.9), f = rand(100, 280), bend = rand(-0.3, 0.6), flip = Math.random() < 0.5;
+        var o = osc("saw", sr), f1 = filter(sr), f2 = filter(sr);
+        return { len: len, fn: function (t) {
+          var p = t / len, m = Math.sin(Math.PI * p);
+          if (flip) m = 1 - m;
+          var x = o(f * (1 + bend * Math.sin(Math.PI * p)));
+          return (f1(x, 280 + 520 * m, 0.12).band + 0.7 * f2(x, 2300 - 1200 * m, 0.1).band) *
+                 Math.min(1, t / 0.03, (len - t) / 0.1);
+        } };
+      },
+      frog: function (sr) {
+        var n = randInt(1, 3), f = rand(380, 700), pulse = rand(38, 60), each = 0.38, flt = filter(sr), o = osc("saw", sr);
+        return { len: n * each, fn: function (t) {
+          var u = t % each, second = u > 0.13, v = second ? u - 0.13 : u, d = second ? 0.17 : 0.09;
+          if (v > d) return flt(0, f, 0.12).band;
+          return flt(o(pulse * (second ? 1.5 : 1)) * Math.sin(Math.PI * v / d), f * (second ? 1.35 + v : 1), 0.12).band;
+        } };
+      },
+      duck: function (sr) {
+        var n = randInt(2, 4), step = rand(0.19, 0.27), f = rand(190, 300), o = osc("saw", sr), a = filter(sr), b = filter(sr);
+        return { len: n * step, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step, x = u < 0.15 ? o(f * (1.15 - u * 2.2)) * Math.min(1, u / 0.008, (0.15 - u) / 0.04) : 0;
+          return a(x, 1250 - u * 1500, 0.1).band + 0.8 * b(x, 2500, 0.1).band;
+        } };
+      },
+      bird: function (sr) {
+        var n = randInt(3, 7), step = rand(0.1, 0.18), calls = [], o = osc("sine", sr);
+        for (var i = 0; i < n; i++) calls.push(i && Math.random() < 0.5 ? calls[i - 1] : { f: rand(1900, 3600), slide: rand(-0.5, 0.5), trill: pick([0, 0, 28, 42]) });
+        return { len: n * step, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step, c = calls[i], d = step * 0.75;
+          return u > d ? 0 : o(c.f * (1 + c.slide * u / d + (c.trill ? 0.12 * Math.sin(TAU * c.trill * u) : 0))) * Math.sin(Math.PI * u / d);
+        } };
+      },
+      giggle: function (sr) {
+        var n = randInt(4, 8), step = rand(0.11, 0.16), f = rand(250, 480), fall = rand(-0.05, 0.03), o = osc("saw", sr), a = filter(sr), b = filter(sr), vowel = pick([[850, 1300], [450, 2200], [500, 950]]);
+        return { len: n * step, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step, d = step * 0.7;
+          var x = u < d ? o(f * (1 + fall * i) * (1.12 - u)) * Math.sin(Math.PI * u / d) + noise() * 0.25 * Math.exp(-u / 0.015) : 0;
+          return a(x, vowel[0], 0.13).band + 0.7 * b(x, vowel[1], 0.12).band;
+        } };
+      }
+    },
+
+    musical: {
+      fanfare: function (sr) {
+        var root = rand(230, 390), tune = pick([[0, 0, 0, 7], [0, 4, 7, 12], [7, 7, 12], [0, 7, 4, 12], [12, 7, 12]]), step = rand(0.1, 0.16);
+        var o = osc("saw", sr), o2 = osc("saw", sr), flt = filter(sr), n = tune.length;
+        return { len: n * step + 0.4, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step, d = i === n - 1 ? step + 0.4 : step * 0.85, f = root * semis(tune[i]);
+          var e = Math.max(0, Math.min(1, u / 0.02, (d - u) / 0.05));
+          return flt(o(f) + o2(f * 1.004), 500 + 3200 * e * Math.exp(-u / 0.5), 0.5).low * e;
+        } };
+      },
+      flute: function (sr) {
+        var n = randInt(3, 5), step = rand(0.16, 0.25), root = rand(480, 820), scale = pick(SCALES), f = [], o = osc("sine", sr), flt = filter(sr), glide = 0;
+        for (var i = 0; i < n; i++) f.push(root * semis(pick(scale)));
+        return { len: n * step + 0.2, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step, d = i === n - 1 ? step + 0.2 : step;
+          glide = glide ? glide + (f[i] - glide) * 0.004 : f[i];
+          var e = Math.min(1, u / 0.03, (d - u) / 0.04);
+          return (o(glide * (1 + 0.006 * Math.sin(TAU * 5.5 * t))) + flt(noise(), glide * 2, 0.3).band * 0.25) * e;
+        } };
+      },
+      organ: function () {
+        var root = rand(150, 290), chords = shuffle([[0, 4, 7], [5, 9, 12], [7, 11, 14], [-3, 0, 4]]), n = randInt(2, 3), step = rand(0.3, 0.45), bars = [1, pick([0, 0.8]), pick([0.3, 0.8]), pick([0, 0.6])], spin = rand(5, 8);
+        return { len: n * step, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step, s = 0;
+          for (var c = 0; c < 3; c++) for (var h = 0; h < 4; h++) if (bars[h]) s += bars[h] * Math.sin(TAU * root * semis(chords[i][c]) * [1, 2, 3, 6][h] * t);
+          return s * (0.8 + 0.2 * Math.sin(TAU * spin * t)) * Math.min(1, u / 0.008, (step - u) / 0.03);
+        } };
+      },
+      harp: function () {
+        var n = randInt(12, 20), step = rand(0.035, 0.06), root = rand(200, 330), scale = pick(SCALES).slice(0, 5), up = Math.random() < 0.6, f = [];
+        for (var i = 0; i < n; i++) f.push(root * semis(scale[i % 5] + 12 * Math.floor(i / 5)));
+        if (!up) f.reverse();
+        return { len: n * step + 0.6, fn: function (t) {
+          var s = 0, now = Math.min(n - 1, Math.floor(t / step));
+          for (var i = Math.max(0, now - 9); i <= now; i++) {
+            var u = t - i * step, a = TAU * f[i] * u;
+            s += (Math.sin(a) + 0.4 * Math.sin(2 * a) + 0.2 * Math.sin(3 * a)) * decay(u, 0.002, 0.13);
+          }
+          return s;
+        } };
       }
     }
   };
+
+  // About half the sounds also get a random treatment on top.
+  var TREATMENTS = {
+    echo: function (x, sr) {
+      var d = Math.round(rand(0.11, 0.24) * sr), out = new Float32Array(x.length + d * 3), fb = rand(0.35, 0.55);
+      for (var i = 0; i < out.length; i++) out[i] = (x[i] || 0) + (i >= d ? fb * out[i - d] : 0);
+      return out;
+    },
+    tremolo: function (x, sr) {
+      var rate = rand(7, 16), depth = rand(0.35, 0.5);
+      return x.map(function (v, i) { return v * (1 - depth + depth * Math.cos(TAU * rate * i / sr)); });
+    },
+    crunch: function (x) {  // like an old video game
+      var hold = randInt(7, 15);
+      return x.map(function (v, i) { return x[i - i % hold]; });
+    },
+    harmony: function (x) {  // a second copy at another pitch
+      var ratio = pick([0.5, 0.75, 1.25, 1.5, 2]);
+      return x.map(function (v, i) { return v + 0.7 * (x[Math.floor(i * ratio)] || 0); });
+    },
+    chorus: function (x, sr) {
+      var rate = rand(0.8, 3);
+      return x.map(function (v, i) { return v + (x[i - Math.round(sr * (0.018 + 0.005 * Math.sin(TAU * rate * i / sr)))] || 0); });
+    }
+  };
+
+  var TREAT_CHANCE = 0.5;
 
   // Render a recipe to samples, evening out loudness between recipes.
   function renderSound(recipe, sr) {
     var r = recipe(sr), n = Math.floor(r.len * sr), out = new Float32Array(n);
     var peak = 1e-6, loud = 1e-6, sum = 0, win = Math.floor(sr * 0.05), i;
+    for (i = 0; i < n; i++) out[i] = r.fn(i / sr) * Math.min(1, (n - i) / (sr * 0.03));
+    if (Math.random() < TREAT_CHANCE) out = TREATMENTS[pick(Object.keys(TREATMENTS))](out, sr);
+    n = out.length;
     for (i = 0; i < n; i++) {
-      var v = r.fn(i / sr) * Math.min(1, (n - i) / (sr * 0.03));
-      out[i] = v;
+      var v = out[i] *= Math.min(1, (n - i) / (sr * 0.03));
       peak = Math.max(peak, Math.abs(v));
       sum += v * v;
       if (i % win === win - 1) { loud = Math.max(loud, Math.sqrt(sum / win)); sum = 0; }
