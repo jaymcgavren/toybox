@@ -2743,6 +2743,42 @@
           });
           aim(sc, 0, cy + 0.2 + 0.5 * p);
         })
+      },
+      bubblegum: {
+        steps: [6, 9], endings: ["pop", "float"], sfx: "puff", fin: { pop: "pop", float: "fwoosh" },
+        make: function (sc) { sc.splats = []; for (var i = 0; i < 16; i++) sc.splats.push([(i * 0.618034) % 1, (i * 0.7548777 + 0.2) % 1, rand(0.05, 0.1), rand(0, 9)]); },
+        draw: local(function (sc, p, f, h) {
+          var e = edges(sc), r = 0.03 + 0.25 * p, x = 0, y = 0, w = wob(sc, 18, 5) * 0.08, i, tilt = 0, popped = f > 0.35 && sc.ending === "pop";
+          if (f > 0 && sc.ending === "float") { var q = fp(sc, 0.2, 4.8); y = -Math.sin(q * Math.PI) * 0.3 * (1 - q * 0.2); x = Math.sin(q * TAU) * 0.28; tilt = Math.sin(q * TAU * 1.5) * 0.35; }
+          function splat(sx, sy, z, seed, t) {  // a splash of gum, sliding down
+            if (z <= 0) return;
+            var pts = [];
+            for (var j = 0; j < 30; j++) {  // round lobes, and a couple of drips
+              var a = j / 30 * TAU, d = z * (0.8 + (0.12 + 0.1 * hash(seed + Math.floor(j / 6))) * Math.cos(a * 5 + seed)), drip = Math.pow(Math.max(0, Math.cos((a - 1.35) * 1.5)), 12) + 0.6 * Math.pow(Math.max(0, Math.cos((a - 2.1) * 1.5)), 14);
+              pts.push([sx + Math.cos(a) * d, sy + Math.sin(a) * d + (a < Math.PI ? drip * t * 0.02 : 0)]);
+            }
+            blob(pts, h); shine((sx - z * 0.3) * S, (sy - z * 0.3) * S, z * 0.16 * S, z * 0.08 * S, -0.6);
+          }
+          if (popped) {
+            if (once(sc, "pop")) { spray(sc, 0, -0.3, 40, 1); effect(sc, "pop", 0, 1); }
+            sc.splats.forEach(function (s, i) { splat(e.l + 0.05 + s[0] * (e.r - e.l - 0.1), e.t + 0.05 + s[1] * (e.b - e.t - 0.1) + (f - 0.4) * 0.012, s[2] * popUp((f - 0.35 - i * 0.015) / 0.25), s[3], f); });
+          }
+          turned(x, y - 0.33, tilt, 1, 1, function () {
+            box(0, 0.5, 0.34, 0.33, 0.12, step(h, 3));
+            ball(0, -0.05, 0.215, step(h, 4));
+            for (i = -2; i <= 2; i++) ball(i * 0.075, -0.2 - 0.02 * (2 - Math.abs(i)), 0.06, step(h, 4));
+            ball(0, 0, 0.2, step(h, 2));
+            [-1, 1].forEach(function (k) { ball(k * 0.2, 0.0, 0.04, step(h, 2)); ball(k * 0.11, 0.075, 0.045 + (f < 0 ? 0.02 * p : 0), step(h, 1), 0.6); });
+            smile(0, -0.03, 0.17, Math.sin(T));
+            if (popped) { splat(-0.08, 0.1, 0.07, 3, 0); splat(0.1, 0.06, 0.055, 5, 0); splat(0.02, -0.17, 0.06, 7, 0); if (f > 2.6) { var nb = 0.02 + 0.04 * fp(sc, 2.6, 5); ball(0, 0.08 + nb * 0.4, nb, h); } }
+            else {
+              var rr = r * (1 + w + (f > 0 && sc.ending === "pop" ? f * 0.5 : 0));
+              oval(0, 0.055 + rr * 0.55, rr, rr * (1 - 2 * w), h, 0, 0.8);
+              shine(-rr * 0.4 * S, (0.055 + rr * 0.15) * S, rr * 0.16 * S, rr * 0.26 * S, 0.6);
+            }
+          });
+          aim(sc, x, y - 0.2);
+        })
       }
     }
   };
