@@ -56,6 +56,7 @@
   var FINALE_S      = 6;     // seconds a finale lasts before the next scene comes in
   var FINALE_MIN_S  = 1.5;   // this much of a finale always plays; taps after it bring the end closer
   var HURRY_S       = 1;     // seconds each of those taps takes off
+  var LAYOUT_EVERY  = 3;     // one scene in this many comes as a pair or the like
   var FADE_S        = 0.7;   // seconds one scene takes to fade into the next
   var MAX_VOICES    = 8;     // sounds playing at once; the oldest makes way
   var MAX_PARTS     = 450;   // sparkles, confetti and the like on the screen at once
@@ -1066,7 +1067,15 @@
   // life: seconds, and optionally g: fall, drag, rot, vr: spin, fl:
   // flutter, delay, end: function run when it ends }.
   var parts = [];
+  // While a scene draws itself smaller, or again as a copy: its place, and
+  // whether to skip sparkles and sounds, since the first one makes them.
+  var place = null, copying = false;
   function emit(o) {
+    if (copying) return;
+    if (place) {
+      o.x = place.x + (o.x - place.ox) * place.k * place.dir; o.y = place.y + (o.y - place.oy) * place.k;
+      o.vx = (o.vx || 0) * place.k * place.dir; o.vy = (o.vy || 0) * place.k; o.g = (o.g || 0) * place.k; o.s *= place.k;
+    }
     o.age = -(o.delay || 0);
     o.vx = o.vx || 0; o.vy = o.vy || 0; o.rot = o.rot || 0; o.life = o.life || 2;
     o.ph = o.ph === undefined ? rand(0, TAU) : o.ph;
@@ -1213,9 +1222,10 @@
       effect(sc, "fwoosh", 0.2, 0.5);
     }
   };
-  function once(sc, key) { if (sc.flags[key]) return false; sc.flags[key] = true; return true; }
+  function once(sc, key) { if (copying || sc.flags[key]) return false; sc.flags[key] = true; return true; }
   function panOf(x) { return x === undefined ? 0 : (x / W * 2 - 1); }
   function effect(sc, name, delay, k, x) {
+    if (copying) return;
     sound(function () { play(effects[name], delay, (sc.loud || 0) * k, panOf(x === undefined ? sc.fx : x)); });
   }
 
@@ -1528,7 +1538,11 @@
   function spray(sc, x, y, count, speed) { burst(sc.x + x * S, sc.g + y * S, sc.h, count, speed); }
   function got(sc, i) { return clamp(sc.lv - i, 0, 1.15); }  // how far in the thing added by step i + 1 is
   function popUp(q) { return q <= 0 ? 0 : q < 1 ? easeOut(q) : 1 + squash(q - 1); }  // 0 to 1, with a wobble
-  function edges(sc) { return { l: -sc.x / S, r: (W - sc.x) / S, t: -sc.g / S, b: (H - sc.g) / S }; }  // the screen's edges
+  function edges(sc) {  // the screen's edges
+    if (!place) return { l: -sc.x / S, r: (W - sc.x) / S, t: -sc.g / S, b: (H - sc.g) / S };
+    var z = S * place.k, l = -place.x / z, r = (W - place.x) / z;
+    return { l: place.dir < 0 ? -r : l, r: place.dir < 0 ? -l : r, t: -place.y / z, b: (H - place.y) / z };
+  }
 
   function cloud(x, y, s, h, a) {
     paint(function (c) { circ((x - s) * S, y * S, s * 0.7 * S)(c); circ(x * S, (y - s * 0.4) * S, s * S)(c); circ((x + s) * S, y * S, s * 0.7 * S)(c); }, h, x * S, y * S, s * 1.6 * S, a);
@@ -3701,19 +3715,41 @@
     },
     wobble: function (s) { return { lean: 0.22 * Math.exp(-s * 3.5) * Math.sin(s * 15) }; }
   };
-  // Scenes that fill the screen or go below the ground. They don't twirl.
+  // Scenes that fill the screen or go below the ground, or take
+  // long to draw. They don't twirl, and there's only one at a time.
   var WIDE = ["vine", "crystals", "reef", "beard", "moon", "noodle", "porridge", "sleepingbeauty", "carrot", "turnip", "stars", "beanstalk", "train", "jar"];
   function growing(sc) {
     if (sc.since > 2) return;
     var m = GROWS[sc.growth](sc.since);
     ctx.transform(m.kx || 1, 0, m.lean || 0, m.ky || 1, 0, (m.y || 0) * S);
   }
-  // Draws a scene with its movement, around its foot.
+  // ---- Layouts: add, remove or edit freely ----
+  // Each is a list of places to draw the scene: { x, y: its foot, k: size,
+  // dir: -1 to face the other way, up: height, below 0 for upside down,
+  // a: how solid }. Sparks fly to the first; the rest are copies.
+  var LAYOUTS = {
+    pair: function () {
+      var k = Math.min(0.8, W / S * 0.5), y = H / 2 + S * 0.36;
+      return [{ x: W * 0.26, y: y, k: k }, { x: W * 0.74, y: y, k: k, dir: -1 }];
+    }
+  };
+  // Draws a scene with its movement, in each of its places.
   function drawScene(sc) {
-    ctx.save();
-    ctx.translate(sc.x, sc.g); growing(sc); ctx.translate(-sc.x, -sc.g);
-    sc.def.draw(sc);
-    ctx.restore();
+    var layout = LAYOUTS[sc.layout], list = layout ? layout(sc) : [{ x: W / 2, y: sc.g, k: 1 }], full = A, fx, fy;
+    list.forEach(function (at, i) {
+      ctx.save();
+      at.x += sc.x - W / 2; at.dir = at.dir || 1; at.ox = sc.x; at.oy = sc.g;
+      ctx.translate(at.x, at.y); ctx.scale(at.k * at.dir, at.k * (at.up || 1)); growing(sc); ctx.translate(-sc.x, -sc.g);
+      if (layout) place = at;
+      if (!i) sc.at0 = place;
+      copying = i > 0;
+      A = full * (at.a || 1); al(1);
+      sc.def.draw(sc);
+      ctx.restore();
+      if (!i) { fx = at.x + (sc.fx - sc.x) * at.k * at.dir; fy = at.y + (sc.fy - sc.g) * at.k; }
+    });
+    place = null; copying = false; A = full;
+    sc.fx = fx; sc.fy = fy;
   }
 
   // ---- Ways for a scene to come in: add, remove or edit freely ----
@@ -3779,6 +3815,7 @@
   var sceneNames = lineup(SCENES), sceneDefs = flatten(SCENES);
   var styleNames = shuffle(Object.keys(STYLES)), schemeNames = shuffle(Object.keys(SCHEMES));
   var partyNames = shuffle(Object.keys(PARTIES)), flourishNames = shuffle(Object.keys(FLOURISHES));
+  var layoutNames = shuffle(Object.keys(LAYOUTS));
   var leaveNames = shuffle(Object.keys(LEAVES));
   var enterNames = shuffle(Object.keys(ENTERS));
   var growNames = shuffle(Object.keys(GROWS));
@@ -3792,6 +3829,7 @@
       i: i, name: name, def: def, n: randInt(def.steps[0], def.steps[1]), k: 0, lv: 0, vel: 0, hit: -99, since: 99, fin: -1, finAt: 0, hurry: 0, flags: {},
       ending: pick(def.endings), party: partyNames[i % partyNames.length], flourish: flourishNames[i % flourishNames.length],
       style: STYLES[styleNames[Math.floor(i / STYLE_EVERY) % styleNames.length]], schemeName: schemeNames[i % schemeNames.length],
+      layout: i % LAYOUT_EVERY === LAYOUT_EVERY - 1 && WIDE.indexOf(name) < 0 ? layoutNames[Math.floor(i / LAYOUT_EVERY) % layoutNames.length] : "",
       enter: enterNames[i % enterNames.length], leave: leaveNames[i % leaveNames.length],
       growth: growNames[i % growNames.length] === "twirl" && WIDE.indexOf(name) >= 0 ? "stretch" : growNames[i % growNames.length],
       backdrop: SUITS[name] || backdropNames[i % backdropNames.length],
@@ -3835,7 +3873,11 @@
     if (x === undefined) emit({ k: "ring", x: sc.fx, y: sc.fy, s: S * 0.16, c: color(step(h, 2)), life: 0.5 });
     sc.k++;
     sc.hit = T;
-    if (sc.def.onStep) sc.def.onStep(sc);
+    if (sc.def.onStep) {
+      place = sc.at0;
+      sc.def.onStep(sc);
+      place = null;
+    }
     var k = sc.k;
     sound(function () { stepSound(sc, k, loud, pan); });
     if (sc.k >= sc.n) finale(sc, loud);
