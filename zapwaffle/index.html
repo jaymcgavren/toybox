@@ -1094,6 +1094,18 @@
         ctx.moveTo(fx + r, fy); ctx.arc(fx, fy, r, 0, TAU);
       }
       ctx.fill();
+    },
+    northern: function (h, g) {
+      BACKDROPS.stars(h);
+      for (var n = 0; n < 3; n++) for (var k = 0; k < 4; k++) {  // curtains, brightest at the bottom
+        var y = H * (0.2 + 0.13 * n), tall = S * 0.3 * (1 - k * 0.24), a = [], b = [];
+        for (var i = 0; i <= 28; i++) {
+          var u = i / 28, wy = y + Math.sin(u * 7 + T * 0.35 + n * 2) * S * 0.07 + Math.sin(u * 17 - T * 0.5 + n) * S * 0.02;
+          a.push([u * W, wy]); b.unshift([u * W, wy - tall * (0.75 + 0.25 * Math.sin(u * 40 + T + n))]);
+        }
+        dim(step(h, n), 0.9, 0.075); path(ctx, poly(a.concat(b))); ctx.fill();
+      }
+      dim(step(h, 1), 0.14); path(ctx, hillPath(g + S * 0.03, 0.03, 8, 4)); ctx.fill();
     }
   };
   // Backdrops that suit certain scenes; the rest take turns.
