@@ -2547,6 +2547,46 @@
           for (i = -3; i <= 3; i++) cloud(i * 0.19 + Math.sin(T * 0.5 + i) * 0.015, sky + 0.03 + 0.02 * (i % 2), 0.075, step(h, 4), Math.max(p * 0.6, f > 0 ? 1 : 0));
           aim(sc, 0, -tall);
         })
+      },
+      rapunzel: {
+        steps: [6, 9], endings: ["lanterns", "climb"], fin: "shimmer",
+        make: function () {},
+        draw: local(function (sc, p, f, h) {
+          var i, sill = -0.54, n = 30, shown = n * clamp(0.08 + 0.92 * p, 0, 1), c = [];
+          for (i = 0; i <= n; i++) {  // out of the window, down the wall, and off along the ground
+            var u = i / n, sway = Math.sin(T * 1.5 - u * 5) * 0.012 * (f > 0 ? 2 : 1), q = clamp((u - 0.6) / 0.4, 0, 1);
+            c.push(u < 0.6 ? [0.02 + 0.07 * Math.sin(u / 0.6 * Math.PI / 2) + sway, lerp(sill, -0.02, u / 0.6)] : [0.09 + q * 0.38, 0.01 + Math.sin(q * 9) * 0.022]);
+          }
+          curve([[edges(sc).l, 0.05], [-0.2, 0.035], [0.3, 0.05], [edges(sc).r, 0.04]], step(h, 3), 0.02);
+          if (f > 0 && sc.ending === "lanterns") for (i = 0; i < 14; i++) {
+            var g = f - 0.1 - i * 0.16, lx = ((i * 0.618034) % 1 - 0.5) * 1.2, ly = 0.12 - g * 0.24, z = 0.032 + 0.012 * (i % 3);
+            if (g < 0) continue;
+            lx += Math.sin(g * 1.5 + i) * 0.03;
+            halo(lx, ly, z * 3, step(h, 1), 0.8); blob([[lx - z, ly - z * 1.2], [lx + z, ly - z * 1.2], [lx + z * 0.7, ly + z], [lx - z * 0.7, ly + z]], step(h, i % 2 ? 1 : 2)); spot(lx, ly + z * 0.4, z * 0.3, "#ffffff", 0.9);
+          }
+          shape([[-0.17, 0.04], [-0.12, -0.42], [0.12, -0.42], [0.17, 0.04]], step(h, 4));  // the tower
+          [[-0.06, -0.08], [0.0, -0.2], [-0.07, -0.3], [-0.02, -0.02], [-0.09, -0.18]].forEach(function (b) { mark([[b[0] - 0.02, b[1]], [b[0] + 0.02, b[1]]], 0.006, null, 0.5); });
+          box(0, -0.41, 0.32, 0.27, 0.01, step(h, 2));
+          shape([[-0.23, -0.67], [0.23, -0.67], [0, -0.86]], h);
+          plain([[-0.09, sill + 0.02], [-0.09, -0.61], [-0.05, -0.65], [0.05, -0.65], [0.09, -0.61], [0.09, sill + 0.02]], "#151515", 0.85);
+          var hy = -0.575 + Math.sin(T * 2) * 0.003;
+          ball(0, hy - 0.008, 0.062, step(h, 1)); ball(0, hy, 0.052, step(h, 3)); smile(0, hy - 0.004, 0.052, 0.8);
+          if (f > 0) curve([[-0.05, sill + 0.01], [-0.1, sill - 0.03], [-0.13, sill - 0.08 - Math.sin(f * 9) * 0.02]], step(h, 3), 0.022);
+          box(0, sill + 0.045, 0.22, 0.03, 0.006, step(h, 3));
+          for (i = 0; i < shown; i++) {  // the braid: strands crossing over
+            var at = c[i], to = c[i + 1], ang = Math.atan2(to[1] - at[1], to[0] - at[0]);
+            oval(at[0], at[1], 0.032, 0.02, step(h, 1), ang + (i % 2 ? 0.6 : -0.6));
+          }
+          var tip = c[Math.min(n, Math.floor(shown))];
+          ball(tip[0], tip[1], 0.02, step(h, 0));
+          if (f > 0) for (i = 3; i < n; i += 3) { var b = popUp((f - 0.1 - i * 0.04) / 0.4); if (b > 0) flower((c[i][0] + (i % 2 ? 0.02 : -0.02)) * S, c[i][1] * S, 0.036 * b * S, step(h, i), 5, 1, f * 0.6 + i); }
+          if (f > 0.5 && sc.ending === "climb") {  // a visitor climbs up to say hello
+            var k = easeInOut(fp(sc, 0.5, 3.2)), s = c[Math.round(17 * (1 - k))];
+            person(s[0] + 0.07, lerp(0.03, -0.44, k) + Math.abs(Math.sin(f * 8)) * 0.012 * (1 - k), 0.2, step(h, 2), { hat: step(h, 1), arms: k < 1 ? 0.6 + 0.4 * Math.sin(f * 10) : 1, look: -1 });
+            if (k > 0.95 && Math.random() < 0.15) toss(sc, { k: "heart", x: rand(-0.05, 0.15), y: -0.62, vx: rand(-0.12, 0.12), vy: -0.2, s: rand(0.018, 0.03), c: color(step(h, randInt(0, 5))), life: 1.6 });
+          }
+          aim(sc, tip[0], tip[1]);
+        })
       }
     },
     nature: {
