@@ -916,9 +916,32 @@
         c.lineCap = "butt"; c.setLineDash([w * 0.45, w * 0.3]); c.lineWidth = w * 0.8; c.strokeStyle = tint(h, 0.15); c.stroke();
         c.setLineDash([]); c.lineCap = "round";
       }
+    },
+    pixels: {  // big square blocks: drawn very small, then blown up
+      ink: "#151515",
+      blocks: 105,  // to the short side of the screen
+      paint: function (c, build, h, x, y, r) {
+        path(c, build); c.fillStyle = color(h); c.fill();
+        c.lineWidth = S / 105; c.strokeStyle = tint(h, 0.55); c.stroke();
+      },
+      line: function (c, build, h, w) { plainLine(c, build, h, Math.max(w, S / 85)); }
     }
   };
   var style = STYLES.flat;  // set before drawing each scene
+  // Runs draw onto a small canvas, and shows that with one block per pixel.
+  var small = document.createElement("canvas").getContext("2d");
+  function inBlocks(count, draw) {
+    var big = ctx, z = S / count, w = Math.ceil(W / z), t = Math.ceil(H / z);
+    if (small.canvas.width !== w || small.canvas.height !== t) { small.canvas.width = w; small.canvas.height = t; }
+    small.setTransform(1, 0, 0, 1, 0, 0); small.clearRect(0, 0, w, t);
+    small.setTransform(1 / z, 0, 0, 1 / z, 0, 0);
+    small.lineCap = "round"; small.lineJoin = "round"; small.globalAlpha = A;
+    ctx = small;
+    draw();
+    ctx = big;
+    ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(small.canvas, 0, 0, w * z, t * z);
+  }
   function paint(build, h, x, y, r, a) {
     ctx.globalAlpha = A * (a === undefined ? 1 : a);
     style.paint(ctx, build, h, x, y, Math.max(1, r));
@@ -3734,7 +3757,8 @@
       style = sc.style;
       c.lineCap = "round"; c.lineJoin = "round";
       c.globalAlpha = A;
-      sc.def.draw(sc);
+      if (style.blocks) inBlocks(style.blocks, function () { sc.def.draw(sc); });
+      else sc.def.draw(sc);
       c.setTransform(DPR, 0, 0, DPR, 0, 0);
       if (sc.fin >= 0) PARTIES[sc.party](sc, sc.fin, dt);
     });
