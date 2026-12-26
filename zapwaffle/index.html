@@ -3735,6 +3735,15 @@
     three: function () {
       var k = Math.min(1, W / S / 1.4), y = H / 2 + S * 0.36;
       return [{ x: W * 0.58, y: y, k: 0.64 * k }, { x: W * 0.2, y: y, k: 0.46 * k, dir: -1 }, { x: W * 0.88, y: y, k: 0.3 * k }];
+    },
+    reflection: function (sc) {
+      var y = H / 2 + S * 0.2, c = ctx;
+      c.lineCap = "round"; c.lineWidth = Math.max(1, S * 0.004);
+      for (var i = 0; i < 16; i++) {  // ripples
+        var ry = y + S * (0.02 + 0.03 * Math.floor(i / 2)), rx = W * hash(i) + Math.sin(T * 0.8 + i) * S * 0.03, w = S * (0.04 + 0.08 * hash(i + 3));
+        al(0.35); c.strokeStyle = color(step(sc.h, 2 + i % 2)); c.beginPath(); c.moveTo(rx - w, ry); c.lineTo(rx + w, ry); c.stroke();
+      }
+      return [{ x: W / 2, y: y, k: 0.72 }, { x: W / 2, y: y + S * 0.01, k: 0.72, up: -0.55 + 0.02 * Math.sin(T * 2), a: 0.28 }];
     }
   };
   // Draws a scene with its movement, in each of its places.
