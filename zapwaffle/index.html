@@ -1862,8 +1862,8 @@
         onStep: function (sc) { sc.placed[sc.k - 1] = T; },
         draw: function (sc) {
           var c = ctx, n = sc.n, R0 = Math.min(S * 0.46, W * 0.45), bw = S * 0.3 / n, cx = sc.x, cy = sc.g, fin = sc.fin, i;
-          if (sc.ending === "sun" && fin >= 0) {  // the sun comes up behind it
-            var e = easeOut(fp(sc, 0, 1.5)), sr = S * 0.11, sy = cy - R0 * 0.35 * e - S * 0.02;
+          if (sc.ending === "sun" && fin >= 0) {  // the sun comes up from behind it, clear of the top
+            var e = easeOut(fp(sc, 0, 1.5)), sr = S * 0.11, sy = cy - S * 0.02 - (R0 + sr) * e;
             glow(cx, sy, sr * 3, step(sc.h, 2), 0.5 * e);
             ctx.globalAlpha = A * e; ctx.fillStyle = color(step(sc.h, 2)); ctx.beginPath();
             for (var j = 0; j < 12; j++) {
