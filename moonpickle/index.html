@@ -603,15 +603,18 @@
   var names = shuffle(Object.keys(EFFECTS)), recipes = chooseRecipes(names.length);
   var live = [];
 
-  // Color schemes take turns too, in their own shuffled order. There are more
-  // schemes than effects, so an effect returns in new colors each loop.
+  // Color schemes take turns too, in their own shuffled order. They last as
+  // long as an effect but change halfway through its turn, so each scheme
+  // carries over from one effect to the next. There are more schemes than
+  // effects, so an effect returns in new colors each loop.
   var schemeNames = shuffle(Object.keys(SCHEMES));
 
-  function turnsSoFar() { return Math.floor(performance.now() / TURN_MS); }
+  function effectTurn() { return Math.floor(performance.now() / TURN_MS) % names.length; }
+  function schemeTurn() { return Math.floor(performance.now() / TURN_MS + 0.5) % schemeNames.length; }
   function spawn(x, y) {
-    var turns = turnsSoFar(), turn = turns % names.length, name = names[turn], fx = EFFECTS[name](x, y);
+    var turn = effectTurn(), name = names[turn], fx = EFFECTS[name](x, y);
     fx.x = x; fx.y = y; fx.age = 0;
-    fx.scheme = SCHEMES[schemeNames[turns % schemeNames.length]];
+    fx.scheme = SCHEMES[schemeNames[schemeTurn()]];
     live.push(fx);
     if (live.length > MAX_EFFECTS) live.shift();
     playSound(turn, y);
