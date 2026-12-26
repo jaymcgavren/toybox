@@ -2,40 +2,2101 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>zapwaffle</title>
 <style>
   html, body {
     margin: 0;
     height: 100%;
     overflow: hidden;
-    background: #5c1f3a;
-    color: #ffffff;
-    font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
+    background: #000000;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
   }
-  body {
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #overlay {
+    position: fixed;
+    inset: 0;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
+    color: #ffffff;
+    text-shadow: 0 0 6px #000000, 0 0 12px #000000, 0 0 24px #000000;  /* readable over the scene */
+    font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
     font-size: 48px;
+    cursor: pointer;
   }
-  #emoji {
-    font-size: 200px;
-    line-height: 1.2;
-  }
-  #note {
-    margin-top: 1em;
-    padding: 0 1rem;
-    font-size: 32px;
-    text-align: center;
-  }
+  #overlay.hidden { display: none; }
 </style>
 </head>
 <body>
-  <!-- Placeholder: replace with the real activity. -->
-  <div id="emoji">🧇</div>
-  <div>zapwaffle</div>
-  <div id="note">Placeholder page! Check back soon!</div>
+<canvas id="c"></canvas>
+<div id="overlay">Tap to start</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Big finish. One big scene fills the screen, and every tap, wherever it
+  // lands, moves it a step closer to a happy finale: a balloon inflates, a
+  // tower stacks up, a rocket fuels, an egg cracks. Each step sounds a note
+  // higher and a little fuller. After 5 to 10 taps comes the finale, and
+  // then a new scene. A tap also sparkles where the finger lands.
+
+  // ---- Tunables ----
+  var FINALE_S      = 6;     // seconds a finale lasts before the next scene comes in
+  var FADE_S        = 0.7;   // seconds one scene takes to fade into the next
+  var MAX_VOICES    = 8;     // sounds playing at once; the oldest makes way
+  var MAX_PARTS     = 450;   // sparkles, confetti and the like on the screen at once
+  var VOLUME        = 0.75;  // overall loudness, 0 to 1
+  var IDLE_LEVEL    = 0.65;  // steps the scene takes by itself are a little quieter
+  var IDLE_MS       = 4000;  // after this long without a tap, the scene takes steps by itself
+  var IDLE_STEP_MS  = 1700;  // how often it steps by itself
+  var LAND_MS       = 400;   // a hand may take this long to settle on the screen
+  var REST_MS       = 700;   // a touch held this long is a resting hand
+  var LOWEST = 45, HIGHEST = 88;  // note range (MIDI numbers), so nothing is boomy or shrill
+  // Different things change after different numbers of scenes, so
+  // something always carries over from one scene to the next.
+  var INSTRUMENT_EVERY = 2;  // scenes per instrument
+  var STYLE_EVERY      = 3;  // scenes per way of drawing
+
+  var TAU = Math.PI * 2;
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+  function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  function shuffle(list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function easeOut(p) { return 1 - Math.pow(1 - p, 3); }
+  function easeInOut(p) { return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2; }
+  function jump(p) { return p > 0 && p < 1 ? 4 * p * (1 - p) : 0; }
+  function frac(v) { return v - Math.floor(v); }
+  // The same "random" number every time for the same seed, for things
+  // that must stay put from frame to frame.
+  function hash(seed) { return frac(Math.sin(seed * 12.9898 + 78.233) * 43758.5453); }
+
+  // A shuffled order of the keys of groups ({ group: { key: ... } }) that
+  // loops, with no two neighbors (the last and first included) from one group.
+  function lineup(groups) {
+    var all = [], group = {};
+    Object.keys(groups).forEach(function (g) {
+      Object.keys(groups[g]).forEach(function (k) { all.push(k); group[k] = g; });
+    });
+    for (var tries = 0; tries < 1000; tries++) {
+      var left = shuffle(all), order = [left.pop()];
+      while (left.length) {
+        var i = left.findIndex(function (k) { return group[k] !== group[order[order.length - 1]]; });
+        if (i < 0) break;  // only one group left: start over
+        order.push(left.splice(i, 1)[0]);
+      }
+      if (!left.length && group[order[0]] !== group[order[order.length - 1]]) return order;
+    }
+    return shuffle(all);
+  }
+  function flatten(groups) {
+    var out = {};
+    Object.keys(groups).forEach(function (g) {
+      Object.keys(groups[g]).forEach(function (k) { out[k] = groups[g][k]; out[k].group = g; });
+    });
+    return out;
+  }
+
+  // ==================================================================
+  //  SOUNDS
+  //  An instrument recipe makes one instrument with its own random
+  //  settings: { reg: semitones up, figures: [...], note: f -> sound }.
+  //  A sound is { len: seconds, fn: function (t) returning a sample }.
+  //  Instruments are sorted into groups that sound very different, and
+  //  neighbors in the lineup never share a group.
+  // ==================================================================
+  function decay(t, attack, d) { return t < 0 ? 0 : Math.min(1, t / attack) * Math.exp(-t / d); }
+  function wave(type, phase) {
+    var p = phase - Math.floor(phase);
+    if (type === "square") return p < 0.5 ? 0.7 : -0.7;
+    if (type === "saw") return 2 * p - 1;
+    if (type === "triangle") return 4 * Math.abs(p - 0.5) - 1;
+    return Math.sin(TAU * p);
+  }
+  function noise() { return Math.random() * 2 - 1; }
+  // Oscillator that keeps its phase while the frequency moves.
+  function osc(type, sr) {
+    var ph = 0;
+    return function (f) { ph += f / sr; return wave(type, ph); };
+  }
+  // Resonant filter; q near 0 rings, q near 1 is gentle.
+  function filter(sr) {
+    var low = 0, band = 0;
+    return function (x, cutoff, q) {
+      var f = 2 * Math.sin(Math.PI * Math.min(cutoff, sr / 7) / sr);
+      low += f * band;
+      band += f * (x - low - q * band);
+      return { low: low, band: band };
+    };
+  }
+  function semis(n) { return Math.pow(2, n / 12); }
+  function midiHz(m) { return 440 * semis(m - 69); }
+  // Rises over attack, holds, then falls over the last release seconds.
+  function swellEnv(t, len, attack, release) { return Math.max(0, Math.min(1, t / attack, (len - t) / release)); }
+  // A plucked string: a loop of noise that softens as it goes round.
+  function string(sr, f, keep, warm) {
+    var size = Math.max(2, Math.round(sr / f)), line = new Float32Array(size), prev = 0, mean = 0, pos = 0, k;
+    for (k = 0; k < size; k++) { line[k] = prev = prev * warm + noise() * (1 - warm); mean += prev / size; }
+    for (k = 0; k < size; k++) line[k] -= mean;
+    return function () {
+      var next = (pos + 1) % size, v = line[pos];
+      line[pos] = keep * (v + line[next]);
+      pos = next;
+      return v;
+    };
+  }
+  // Two vowel resonances over a buzzy tone, for singing.
+  var VOWELS = { a: [800, 1250], e: [480, 2000], i: [310, 2300], o: [480, 850], u: [330, 700] };
+
+  // How a step sounds: [seconds later, scale steps up from the step's own
+  // note, loudness]. As the scene fills up, lower notes join in.
+  var FIGURES = {
+    one:   [[0, 0, 1]],
+    two:   [[0, 0, 1], [0.15, 0, 0.55]],
+    grace: [[0, -1, 0.5], [0.07, 0, 1]],
+    roll:  [[0, -2, 0.55], [0.06, -1, 0.7], [0.12, 0, 1]],
+    strum: [[0, -4, 0.55], [0.03, -2, 0.7], [0.06, 0, 1]],
+    echo:  [[0, 0, 1], [0.2, 0, 0.4], [0.4, 0, 0.2]],
+    hop:   [[0, 0, 1], [0.1, 2, 0.6]]
+  };
+
+  // ---- Instruments: add, remove or edit freely ----
+  var INSTRUMENTS = {
+    plucked: {
+      harp: function (sr) {
+        var keep = rand(0.495, 0.4985), warm = rand(0.5, 0.75);
+        return { reg: 0, figures: ["strum", "roll", "one", "grace"], note: function (f) {
+          var s = string(sr, f, keep, warm);
+          return { len: 1.2, fn: function () { return s(); } };
+        } };
+      },
+      kalimba: function () {
+        var tine = rand(5.2, 6.4), d = rand(0.35, 0.6);
+        return { reg: 0, figures: ["one", "two", "grace", "hop"], note: function (f) {
+          return { len: d * 3, fn: function (t) {
+            return (Math.sin(TAU * f * t) + 0.3 * Math.sin(TAU * f * tine * t) * Math.exp(-t / 0.02) + 0.15 * Math.sin(TAU * f * 3 * t) * Math.exp(-t / 0.1)) * decay(t, 0.002, d);
+          } };
+        } };
+      }
+    },
+    mallet: {
+      marimba: function () {
+        var d = rand(0.22, 0.38);
+        return { reg: 0, figures: ["two", "roll", "hop", "echo"], note: function (f) {
+          return { len: d * 4, fn: function (t) {
+            return (Math.sin(TAU * f * t) + 0.3 * Math.sin(TAU * f * 4 * t) * Math.exp(-t / 0.03) + 0.08 * Math.sin(TAU * f * 10 * t) * Math.exp(-t / 0.006)) * decay(t, 0.002, d);
+          } };
+        } };
+      },
+      musicBox: function () {
+        var d = rand(0.25, 0.45);
+        return { reg: 12, figures: ["one", "grace", "roll", "echo"], note: function (f) {
+          return { len: d * 4, fn: function (t) {
+            return (Math.sin(TAU * f * t) + 0.4 * Math.sin(TAU * f * 3.98 * t) * Math.exp(-t / 0.05)) * decay(t, 0.002, d);
+          } };
+        } };
+      },
+      bell: function () {
+        var ratios = pick([[1, 2.76, 5.4], [1, 2, 3.01, 4.2], [1, 2.4, 4.1]]), d = rand(0.4, 0.6);
+        return { reg: 12, figures: ["one", "echo"], note: function (f) {
+          return { len: 1.3, fn: function (t) {
+            var s = 0;
+            for (var i = 0; i < ratios.length; i++) s += Math.sin(TAU * f * ratios[i] * t) * decay(t, 0.002, d / (1 + i)) / (i + 1);
+            return s;
+          } };
+        } };
+      },
+      steelDrum: function () {
+        var d = rand(0.3, 0.5), dip = rand(0.01, 0.025);
+        return { reg: 0, figures: ["two", "roll", "hop"], note: function (f) {
+          return { len: d * 3.5, fn: function (t) {
+            var g = f * (1 - dip * Math.exp(-t / 0.02)), bloom = Math.min(1, t / 0.015);
+            return (Math.sin(TAU * g * t) + 0.5 * bloom * Math.sin(TAU * g * 2 * t) + 0.25 * bloom * Math.sin(TAU * g * 3.01 * t) * Math.exp(-t / 0.15)) * decay(t, 0.003, d);
+          } };
+        } };
+      }
+    },
+    blown: {
+      flute: function (sr) {
+        var len = rand(0.55, 0.8), breath = rand(0.15, 0.3);
+        return { reg: 0, figures: ["one", "grace"], note: function (f) {
+          var o = osc("sine", sr), flt = filter(sr);
+          return { len: len, fn: function (t) {
+            var vib = 1 + 0.006 * Math.sin(TAU * 5.2 * t) * Math.min(1, t / 0.25);
+            return (o(f * vib) + 0.12 * Math.sin(TAU * f * 2 * t) + breath * flt(noise(), f * 2, 0.3).band) * swellEnv(t, len, 0.07, 0.18);
+          } };
+        } };
+      },
+      ocarina: function (sr) {
+        var len = rand(0.35, 0.55), swoop = rand(0.02, 0.05);
+        return { reg: 0, figures: ["one", "two", "hop"], note: function (f) {
+          var o = osc("sine", sr);
+          return { len: len, fn: function (t) {
+            return (o(f * (1 - swoop * Math.exp(-t / 0.04))) + 0.08 * Math.sin(TAU * f * 3 * t)) * swellEnv(t, len, 0.04, 0.12);
+          } };
+        } };
+      },
+      panPipe: function (sr) {
+        var len = rand(0.4, 0.6), chiff = rand(0.4, 0.8);
+        return { reg: 0, figures: ["roll", "one", "grace"], note: function (f) {
+          var o = osc("sine", sr), flt = filter(sr);
+          return { len: len, fn: function (t) {
+            return (o(f) + 0.25 * Math.sin(TAU * f * 2 * t) + chiff * flt(noise(), f * 3, 0.2).band * Math.exp(-t / 0.04) + 0.15 * flt(noise(), f, 0.1).band) * swellEnv(t, len, 0.02, 0.2);
+          } };
+        } };
+      }
+    },
+    keys: {
+      ePiano: function () {
+        var depth = rand(1, 2.2), d = rand(0.45, 0.7);
+        return { reg: 0, figures: ["strum", "one", "hop"], note: function (f) {
+          return { len: 1.3, fn: function (t) {
+            var mod = depth * Math.exp(-t / 0.25) * Math.sin(TAU * f * t);
+            return (Math.sin(TAU * f * t + mod) + 0.15 * Math.sin(TAU * f * 14 * t) * Math.exp(-t / 0.01)) * decay(t, 0.003, d);
+          } };
+        } };
+      },
+      toyPiano: function () {
+        var d = rand(0.3, 0.5), clink = rand(0.2, 0.4);
+        return { reg: 12, figures: ["one", "two", "roll"], note: function (f) {
+          return { len: 1.1, fn: function (t) {
+            return (Math.sin(TAU * f * t) + 0.5 * Math.sin(TAU * f * 2.01 * t) * Math.exp(-t / 0.2) + clink * Math.sin(TAU * f * 6.3 * t) * Math.exp(-t / 0.03)) * decay(t, 0.002, d);
+          } };
+        } };
+      }
+    },
+    synth: {
+      chip: function (sr) {
+        var duty = pick([0.5, 0.25, 0.125]), d = rand(0.12, 0.22), wob = pick([0, 0, 6]);
+        return { reg: 0, figures: ["roll", "two", "echo", "hop"], note: function (f) {
+          var ph = 0;
+          return { len: d * 4, fn: function (t) {
+            ph += f * (1 + (wob ? 0.01 * Math.sin(TAU * wob * t) : 0)) / sr;
+            return (ph % 1 < duty ? 0.6 : -0.6) * decay(t, 0.003, d);
+          } };
+        } };
+      },
+      softSaw: function (sr) {
+        var d = rand(0.3, 0.5), sweep = rand(1500, 3000), drift = rand(1.003, 1.008);
+        return { reg: 0, figures: ["one", "strum", "roll"], note: function (f) {
+          var o = osc("saw", sr), o2 = osc("saw", sr), flt = filter(sr);
+          return { len: d * 3, fn: function (t) {
+            return flt(o(f) + o2(f * drift), f + sweep * Math.exp(-t / 0.12), 0.6).low * decay(t, 0.004, d);
+          } };
+        } };
+      },
+      glass: function () {
+        var len = rand(0.8, 1.1), wob = rand(4, 6), above = semis(pick([7, 12]));
+        return { reg: 0, figures: ["one"], note: function (f) {
+          return { len: len, fn: function (t) {
+            return (Math.sin(TAU * f * t) + 0.5 * Math.sin(TAU * f * above * t) + 0.15 * Math.sin(TAU * f * 3 * t)) *
+                   (0.8 + 0.2 * Math.sin(TAU * wob * t)) * swellEnv(t, len, 0.08, 0.4);
+          } };
+        } };
+      }
+    },
+    voice: {
+      choir: function (sr) {
+        var vowel = VOWELS[pick(["a", "o", "u"])], len = rand(0.6, 0.9);
+        return { reg: 0, figures: ["one", "strum"], note: function (f) {
+          var o = osc("saw", sr), o2 = osc("saw", sr), f1 = filter(sr), f2 = filter(sr);
+          return { len: len, fn: function (t) {
+            var vib = 1 + 0.008 * Math.sin(TAU * 5.5 * t) * Math.min(1, t / 0.3), x = o(f * vib) + o2(f * vib * 1.005);
+            return (f1(x, vowel[0], 0.15).band + 0.6 * f2(x, vowel[1], 0.12).band) * swellEnv(t, len, 0.09, 0.25);
+          } };
+        } };
+      },
+      doo: function (sr) {
+        var from = VOWELS[pick(["i", "e"])], to = VOWELS[pick(["o", "u", "a"])], len = rand(0.25, 0.35);
+        return { reg: 0, figures: ["two", "grace", "hop"], note: function (f) {
+          var o = osc("triangle", sr), f1 = filter(sr), f2 = filter(sr);
+          return { len: len, fn: function (t) {
+            var p = Math.min(1, t / 0.06), x = o(f);
+            return (f1(x, from[0] + (to[0] - from[0]) * p, 0.15).band + 0.6 * f2(x, from[1] + (to[1] - from[1]) * p, 0.12).band) * swellEnv(t, len, 0.01, 0.12);
+          } };
+        } };
+      }
+    },
+    water: {
+      drop: function (sr) {
+        var d = rand(0.07, 0.12), rise = rand(0.3, 0.5);
+        return { reg: 0, figures: ["two", "echo", "roll"], note: function (f) {
+          var o = osc("sine", sr);
+          return { len: d * 5, fn: function (t) {
+            return o(f * (1 - rise * Math.exp(-t / 0.012))) * decay(t, 0.002, d);
+          } };
+        } };
+      },
+      plink: function (sr) {
+        var d = rand(0.18, 0.3), from = rand(1.5, 2);
+        return { reg: 12, figures: ["one", "echo", "grace"], note: function (f) {
+          var o = osc("sine", sr);
+          return { len: d * 4, fn: function (t) {
+            return (o(f * (1 + (from - 1) * Math.exp(-t / 0.006))) + 0.2 * Math.sin(TAU * f * 2.9 * t) * Math.exp(-t / 0.04)) * decay(t, 0.001, d);
+          } };
+        } };
+      }
+    },
+    slide: {
+      // Slides up into each note, like a slide whistle: good for filling up.
+      whistle: function (sr) {
+        var len = rand(0.35, 0.5), from = rand(0.7, 0.82), glide = rand(0.08, 0.14);
+        return { reg: 0, figures: ["one", "two"], note: function (f) {
+          var o = osc("sine", sr), flt = filter(sr);
+          return { len: len, fn: function (t) {
+            var g = f * (1 - (1 - from) * Math.exp(-t / glide * 3));
+            return (o(g) + 0.1 * flt(noise(), g * 2, 0.3).band) * swellEnv(t, len, 0.03, 0.12);
+          } };
+        } };
+      },
+      boing: function (sr) {
+        var d = rand(0.18, 0.3), depth = rand(0.06, 0.12), rate = rand(14, 20);
+        return { reg: 0, figures: ["one", "two", "hop"], note: function (f) {
+          var o = osc("triangle", sr);
+          return { len: d * 4, fn: function (t) {
+            return o(f * (1 + depth * Math.exp(-t / 0.08) * Math.sin(TAU * rate * t))) * decay(t, 0.004, d);
+          } };
+        } };
+      }
+    }
+  };
+
+  // ---- Finales: a run of notes, then a chord. top is the last step's note ----
+  function chordAt(at, d) { return [[at, d, 0.7], [at + 0.02, d - 2, 0.55], [at + 0.04, d - 4, 0.5]]; }
+  var FLOURISHES = {
+    climb: function (top) {
+      var out = [];
+      for (var i = 0; i < 7; i++) out.push([i * 0.09, top - 3 + i, 0.75]);
+      return out.concat(chordAt(0.7, top + 3));
+    },
+    fanfare: function (top) { return [[0, top - 2, 0.7], [0.14, top - 2, 0.6], [0.28, top, 0.75], [0.56, top + 2, 0.8]].concat(chordAt(0.58, top + 2)); },
+    cascade: function (top) {
+      var out = [];
+      for (var i = 0; i < 7; i++) out.push([i * 0.08, top + 3 - i, 0.65]);
+      return out.concat(chordAt(0.75, top));
+    },
+    bounce: function (top) {
+      return [0, 2, 1, 3, 2, 4].map(function (s, i) { return [i * 0.12, top + s - 1, 0.7]; }).concat(chordAt(0.8, top + 3));
+    },
+    sparkle: function (top) {
+      var out = [];
+      for (var i = 0; i < 8; i++) out.push([rand(0, 1.3), top + randInt(-1, 3), 0.45]);
+      return out.concat(chordAt(1.5, top + 4));
+    }
+  };
+
+  // ---- Sound effects, made once: add, remove or edit freely ----
+  var EFFECTS = {
+    pop: function (sr) {  // a soft "pff", not a bang
+      var o = osc("sine", sr), flt = filter(sr);
+      return { len: 0.3, fn: function (t) { return o(130 + 260 * Math.exp(-t / 0.03)) * decay(t, 0.003, 0.07) + 0.5 * flt(noise(), 900, 0.6).low * decay(t, 0.002, 0.04); } };
+    },
+    fwoosh: function (sr) {
+      var flt = filter(sr);
+      return { len: 0.8, fn: function (t) { return flt(noise(), 300 + 2600 * t, 0.5).band * swellEnv(t, 0.8, 0.35, 0.4); } };
+    },
+    shimmer: function (sr) {
+      var fs = [], i;
+      for (i = 0; i < 6; i++) fs.push([rand(1800, 4200), rand(3, 7), rand(0, TAU)]);
+      return { len: 1.8, fn: function (t) {
+        var s = 0;
+        for (i = 0; i < fs.length; i++) s += Math.sin(TAU * fs[i][0] * t) * (0.5 + 0.5 * Math.sin(TAU * fs[i][1] * t + fs[i][2]));
+        return s * swellEnv(t, 1.8, 0.5, 1);
+      } };
+    },
+    thud: function (sr) {
+      var o = osc("sine", sr), flt = filter(sr);
+      return { len: 0.25, fn: function (t) { return o(110 * (1 + 0.4 * Math.exp(-t / 0.02))) * decay(t, 0.003, 0.06) + 0.4 * flt(noise(), 500, 0.5).low * decay(t, 0.001, 0.02); } };
+    },
+    puff: function (sr) {
+      var flt = filter(sr);
+      return { len: 0.35, fn: function (t) { return flt(noise(), 700 + 500 * Math.exp(-t / 0.05), 0.7).low * decay(t, 0.02, 0.09); } };
+    },
+    crack: function (sr) {
+      var flt = filter(sr);
+      return { len: 0.16, fn: function (t) {
+        var s = 0;
+        [0, 0.035, 0.08].forEach(function (at) { s += decay(t - at, 0.0005, 0.004); });
+        return flt(noise(), 3000, 0.4).band * s;
+      } };
+    },
+    chirp: function (sr) {
+      var o = osc("sine", sr);
+      return { len: 0.32, fn: function (t) {
+        var u = t < 0.15 ? t : t - 0.15;
+        return o(1700 + 9000 * u) * decay(u, 0.004, 0.035) * (t < 0.3 ? 1 : 0);
+      } };
+    },
+    toot: function (sr) {  // a train's two-note whistle, softened
+      var o = osc("sine", sr), o2 = osc("sine", sr), flt = filter(sr);
+      return { len: 0.8, fn: function (t) { return (o(523) + o2(659) + 0.25 * flt(noise(), 1800, 0.4).band) * swellEnv(t, 0.8, 0.06, 0.3); } };
+    },
+    bloop: function (sr) {
+      var o = osc("sine", sr), f = rand(380, 520);
+      return { len: 0.4, fn: function (t) { return o(f * (1 + 0.8 * (1 - Math.exp(-t / 0.03)))) * decay(t, 0.003, 0.06); } };
+    }
+  };
+
+  // Render a sound to samples, evening out loudness: loud is the level
+  // of its loudest moment, which keeps short and long sounds alike.
+  function render(sound, sr, loud) {
+    var n = Math.floor(sound.len * sr), out = new Float32Array(n);
+    var peak = 1e-6, top = 1e-6, sum = 0, win = Math.floor(sr * 0.05), i;
+    for (i = 0; i < n; i++) {
+      var v = out[i] = sound.fn(i / sr) * Math.min(1, (n - i) / (sr * 0.03));
+      peak = Math.max(peak, Math.abs(v));
+      sum += v * v;
+      if (i % win === win - 1) { top = Math.max(top, Math.sqrt(sum / win)); sum = 0; }
+    }
+    var gain = Math.min(0.95 / peak, loud / top);
+    for (i = 0; i < n; i++) out[i] *= gain;
+    return out;
+  }
+  // High notes sound louder than low ones at the same level.
+  function noteLoudness(f) { return 0.3 * clamp(Math.pow(440 / f, 0.2), 0.75, 1.2); }
+
+  // Bright scales only: finales should sound happy.
+  var SCALES = {
+    pentaMajor: [0, 2, 4, 7, 9],
+    major:      [0, 2, 4, 5, 7, 9, 11],
+    lydian:     [0, 2, 4, 6, 7, 9, 11],
+    mixolydian: [0, 2, 4, 5, 7, 9, 10],
+    suspended:  [0, 2, 5, 7, 10]
+  };
+
+  // ---- Audio engine ----
+  var AudioCtx = window.AudioContext || window.webkitAudioContext;
+  var audioCtx = null, master = null, playing = [], SAMPLE_RATE = 44100;
+
+  function initAudio() {
+    if (!AudioCtx || audioCtx) return;
+    audioCtx = new AudioCtx();
+    master = audioCtx.createGain();
+    master.gain.value = 0.5;  // level going into the compressor
+    var squash = audioCtx.createDynamicsCompressor(), out = audioCtx.createGain();
+    out.gain.value = VOLUME;  // last, so the compressor doesn't undo it
+    master.connect(squash);
+    squash.connect(out);
+    out.connect(audioCtx.destination);
+    wakeAudio();
+  }
+  function audioOn() { return !!(audioCtx && audioCtx.state === "running"); }
+  // iPad Safari only reliably starts audio at the end of a touch, and may
+  // stop it when the app is left. The latest step is heard once it starts,
+  // if it's still recent.
+  var waiting = [];
+  function wakeAudio() {
+    if (!audioCtx || audioCtx.state === "running") return;
+    var p = audioCtx.resume();
+    if (p && p.then) p.then(function () {
+      var w = waiting;
+      waiting = [];
+      w.forEach(function (s) { if (audioOn() && performance.now() - s.at < 600) s.fn(); });
+    }, function () {});
+  }
+  function sound(fn) {
+    if (audioOn()) fn();
+    else if (running) { waiting.push({ fn: fn, at: performance.now() }); if (waiting.length > 6) waiting.shift(); }
+  }
+
+  // A rendered sound, kept as samples until audio exists, then as a buffer.
+  function bufferOf(entry) {
+    if (!entry.buffer) {
+      entry.buffer = audioCtx.createBuffer(1, entry.samples.length, SAMPLE_RATE);
+      entry.buffer.getChannelData(0).set(entry.samples);
+      entry.samples = null;
+    }
+    return entry.buffer;
+  }
+  // Play delay seconds from now. pan is -1 (left) to 1 (right).
+  function play(entry, delay, loudness, pan) {
+    if (!audioOn() || !entry || !(loudness > 0)) return;
+    var t = audioCtx.currentTime, when = t + Math.max(0, delay || 0), buf = bufferOf(entry);
+    playing = playing.filter(function (v) { return v.end > t; });
+    // Only sounds still going at the new one's start count; the oldest
+    // of those fades out quickly to make way.
+    var busy = playing.filter(function (v) { return !v.cut && v.end > when; });
+    if (busy.length >= MAX_VOICES) {
+      var old = busy[0], from = Math.max(when, old.start);
+      old.cut = true;
+      old.gain.gain.setTargetAtTime(0, from, 0.015);
+      try { old.src.stop(from + 0.1); } catch (e) {}
+    }
+    var src = audioCtx.createBufferSource(), gain = audioCtx.createGain(), last = gain;
+    src.buffer = buf;
+    gain.gain.value = loudness;
+    src.connect(gain);
+    if (audioCtx.createStereoPanner && pan) {
+      var p = audioCtx.createStereoPanner();
+      p.pan.value = clamp(pan, -1, 1) * 0.6;
+      gain.connect(p);
+      last = p;
+    }
+    last.connect(master);
+    src.start(when);
+    playing.push({ src: src, gain: gain, start: when, end: when + buf.duration });
+  }
+
+  // ---- Preparing sounds ahead ----
+  // Rendering waits in a queue and runs a few milliseconds per frame, so
+  // the next scene's notes are ready before they're needed and a tap never
+  // waits. Anything still missing is made on the spot.
+  var notes = {}, effects = {}, tasks = [];
+  function noteKey(inst, m) { return inst.id + ":" + m; }
+  function makeNote(inst, m) {
+    var key = noteKey(inst, m);
+    if (!notes[key]) { var f = midiHz(m); notes[key] = { samples: render(inst.def.note(f), SAMPLE_RATE, noteLoudness(f)), inst: inst.id }; }
+    return notes[key];
+  }
+  function work(ms) {
+    var until = performance.now() + ms;
+    while (tasks.length && performance.now() < until) tasks.shift()();
+  }
+  Object.keys(EFFECTS).forEach(function (name) {
+    tasks.push(function () { effects[name] = { samples: render(EFFECTS[name](SAMPLE_RATE), SAMPLE_RATE, name === "shimmer" ? 0.07 : 0.15) }; });
+  });
+
+  // ---- Instruments take turns ----
+  var instrumentNames = lineup(INSTRUMENTS), instrumentRecipes = flatten(INSTRUMENTS), instruments = {};
+  function instrument(n) {
+    if (!instruments[n]) {
+      var name = instrumentNames[n % instrumentNames.length], def = instrumentRecipes[name](SAMPLE_RATE);
+      instruments[n] = { id: n, name: name, def: def, reg: def.reg };
+    }
+    return instruments[n];
+  }
+  // The note for a step of the scene's scale, counting from its lowest note.
+  function midiOf(sc, deg) {
+    var sca = sc.scale, n = sca.length, o = Math.floor(deg / n);
+    return sc.m0 + 12 * o + sca[deg - o * n];
+  }
+  function noteFor(sc, deg) { return makeNote(sc.inst, midiOf(sc, deg)); }
+
+  // ==================================================================
+  //  DRAWING
+  // ==================================================================
+  var canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W = 1, H = 1, S = 1, DPR = 1;  // S: short side of the screen; sizes scale from it
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight; S = Math.min(W, H);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", function () { resize(); });
+
+  // ---- Color schemes: add, remove or edit freely ----
+  var SCHEMES = {
+    rainbow:    ["#ff2a2a", "#ff9500", "#ffee00", "#2bff2b", "#00e5ff", "#3a6bff", "#b030ff", "#ff2ad4"],
+    pastel:     ["#ff9aa8", "#ffc890", "#fff090", "#98f5b0", "#98d0ff", "#cfa0ff"],
+    greens:     ["#00ff44", "#0a9a30", "#9dff6a", "#00c853", "#c8ffb0"],
+    blues:      ["#1e6bff", "#3050f0", "#66b8ff", "#0090ff", "#b8e0ff"],
+    reds:       ["#ff1a1a", "#c80020", "#ff6a5a", "#e8002a", "#ff9a90"],
+    warm:       ["#ff2a1a", "#ff7a00", "#ffd000", "#ff4a6a"],
+    cool:       ["#00e0c0", "#1e90ff", "#6a4aff", "#00e676"],
+    fire:       ["#d82000", "#ff4a00", "#ffb000", "#fff4c0"],
+    ice:        ["#ffffff", "#a8e8ff", "#00d4ff", "#e0f8ff"],
+    vaporwave:  ["#ff2ec4", "#8a3aff", "#00f0ff"],
+    sunset:     ["#7a2aff", "#ff2a9a", "#ff7a1a", "#ffcf40"],
+    aurora:     ["#2aff8a", "#00c8b0", "#8a4aff"],
+    watermelon: ["#ff3355", "#1fd14a", "#c8ffb8"],
+    candy:      ["#ff5fa2", "#ffffff", "#5fd8ff", "#ffe45f"]
+  };
+  Object.keys(SCHEMES).forEach(function (name) {
+    SCHEMES[name] = SCHEMES[name].map(function (hex) {
+      return [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16); });
+    });
+  });
+  var scheme = SCHEMES.rainbow;  // set before drawing anything
+  // Colors are picked by angle, 0 to 360, around a loop of the scheme's
+  // colors, mostly landing on a color itself rather than between two.
+  function rgbOf(angle) {
+    var list = scheme, at = (((angle % 360) + 360) % 360) / 360 * list.length;
+    var i = Math.floor(at) % list.length, mix = Math.max(0, (at - Math.floor(at)) * 4 - 3), from = list[i], to = list[(i + 1) % list.length];
+    return from.map(function (v, k) { return Math.round(v + (to[k] - v) * mix); });
+  }
+  function color(angle, alpha) { return "rgba(" + rgbOf(angle).join() + "," + (alpha === undefined ? 1 : alpha) + ")"; }
+  // The same color, times k (below 1 is darker), or mixed toward white.
+  function shade(angle, k) { return "rgb(" + rgbOf(angle).map(function (v) { return Math.round(clamp(v * k, 0, 255)); }).join() + ")"; }
+  function tint(angle, k) { return "rgb(" + rgbOf(angle).map(function (v) { return Math.round(v + (255 - v) * k); }).join() + ")"; }
+  function step(h, k) { return h + k * 360 / scheme.length; }  // the k-th color along from h
+
+  // ---- Paths: each returns a function that adds a shape to the path ----
+  function circ(x, y, r) { return function (c) { c.moveTo(x + Math.max(0.1, r), y); c.arc(x, y, Math.max(0.1, r), 0, TAU); }; }
+  function ell(x, y, rx, ry, rot) {
+    rot = rot || 0;
+    return function (c) {
+      rx = Math.max(0.1, rx); ry = Math.max(0.1, ry);
+      c.moveTo(x + rx * Math.cos(rot), y + rx * Math.sin(rot));
+      c.ellipse(x, y, rx, ry, rot, 0, TAU);
+    };
+  }
+  function rrect(x, y, w, h, r) {
+    return function (c) {
+      r = clamp(r, 0, Math.min(Math.abs(w), Math.abs(h)) / 2);
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    };
+  }
+  function poly(pts) {
+    return function (c) {
+      c.moveTo(pts[0][0], pts[0][1]);
+      for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+      c.closePath();
+    };
+  }
+  function starPath(x, y, r1, r2, n, rot) {
+    return function (c) {
+      for (var i = 0; i < n * 2; i++) {
+        var a = rot - Math.PI / 2 + i * Math.PI / n, r = i % 2 ? r2 : r1;
+        if (i) c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); else c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      }
+      c.closePath();
+    };
+  }
+  function heartPath(x, y, r) {
+    return function (c) {
+      c.moveTo(x, y + r * 0.9);
+      c.bezierCurveTo(x - r * 1.4, y - r * 0.1, x - r * 0.7, y - r * 1.2, x, y - r * 0.45);
+      c.bezierCurveTo(x + r * 0.7, y - r * 1.2, x + r * 1.4, y - r * 0.1, x, y + r * 0.9);
+      c.closePath();
+    };
+  }
+
+  // ---- Ways of drawing: add, remove or edit freely ----
+  // Every scene draws all its shapes with paint() and line(), so each
+  // style changes how every scene looks. ink is for faces and details.
+  var A = 1;  // the scene's own fade, 0 to 1
+  function al(k) { ctx.globalAlpha = A * k; }
+  function path(c, build) { c.beginPath(); build(c); }
+  function edge(r) { return clamp(r * 0.07, S * 0.004, S * 0.012); }
+  function glowStroke(c, h, w, base) {
+    [[1, 0.12, false], [0.55, 0.3, false], [0.28, 1, false], [0.1, 0.85, true]].forEach(function (k) {
+      c.lineWidth = Math.max(1, w * k[0]);
+      c.strokeStyle = k[2] ? "#ffffff" : color(h);
+      c.globalAlpha = base * k[1];
+      c.stroke();
+    });
+    c.globalAlpha = base;
+  }
+  // Stripes or dots inside a shape, drawn as lines and circles clipped to
+  // it, so they move with the shape (and are quicker than a pattern).
+  function patterned(c, build, h, x, y, r, kind) {
+    var z = Math.max(8, S * 0.05), R = r * 1.5, q;
+    path(c, build); c.fillStyle = color(h); c.fill();
+    c.save(); c.clip();
+    c.beginPath();
+    if (kind === "stripes") {
+      for (q = -2 * R; q <= 2 * R; q += z) { c.moveTo(x + q - R, y - R); c.lineTo(x + q + R, y + R); }
+      c.lineWidth = z * 0.36; c.strokeStyle = color(step(h, 1)); c.stroke();
+    } else {
+      for (var gy = -R, row = 0; gy <= R; gy += z * 0.5, row++) {
+        for (var gx = -R + (row % 2) * z * 0.5; gx <= R; gx += z) { c.moveTo(x + gx + z * 0.16, y + gy); c.arc(x + gx, y + gy, z * 0.16, 0, TAU); }
+      }
+      c.fillStyle = tint(step(h, 2), 0.3); c.fill();
+    }
+    c.restore();
+    path(c, build);
+  }
+  function dot(c, x, y, r) { c.beginPath(); c.arc(x, y, Math.max(0.1, r), 0, TAU); c.fill(); }
+  function plainLine(c, build, h, w) { path(c, build); c.lineWidth = w; c.strokeStyle = color(h); c.stroke(); }
+
+  var STYLES = {
+    flat: {  // solid color with a thin white edge
+      ink: "#151515",
+      paint: function (c, build, h, x, y, r) { path(c, build); c.fillStyle = color(h); c.fill(); c.lineWidth = edge(r); c.strokeStyle = "#ffffff"; c.stroke(); },
+      line: plainLine
+    },
+    neon: {  // glowing outlines on a faint fill
+      ink: "#ffffff",
+      paint: function (c, build, h, x, y, r) {
+        var base = c.globalAlpha;
+        path(c, build);
+        c.fillStyle = color(h); c.globalAlpha = base * 0.16; c.fill();
+        glowStroke(c, h, clamp(r * 0.22, S * 0.012, S * 0.04), base);
+      },
+      line: function (c, build, h, w) { path(c, build); glowStroke(c, h, Math.max(w, S * 0.006) * 1.6, c.globalAlpha); }
+    },
+    stripes: {
+      ink: "#151515",
+      paint: function (c, build, h, x, y, r) { patterned(c, build, h, x, y, r, "stripes"); c.lineWidth = edge(r); c.strokeStyle = "#ffffff"; c.stroke(); },
+      line: plainLine
+    },
+    dots: {
+      ink: "#151515",
+      paint: function (c, build, h, x, y, r) { patterned(c, build, h, x, y, r, "dots"); c.lineWidth = edge(r) * 1.5; c.strokeStyle = tint(h, 0.5); c.stroke(); },
+      line: plainLine
+    },
+    shiny: {  // lit from the top left, like candy
+      ink: "#151515",
+      paint: function (c, build, h, x, y, r) {
+        var g = c.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r * 1.15);
+        g.addColorStop(0, tint(h, 0.7));
+        g.addColorStop(0.35, color(h));
+        g.addColorStop(1, shade(h, 0.45));
+        path(c, build); c.fillStyle = g; c.fill();
+      },
+      line: function (c, build, h, w) {
+        var base = c.globalAlpha;
+        plainLine(c, build, h, w);
+        c.globalAlpha = base * 0.6; c.lineWidth = Math.max(1, w * 0.25); c.strokeStyle = "#ffffff"; c.stroke();
+        c.globalAlpha = base;
+      }
+    },
+    sketch: {  // drawn three times by a slightly wobbly hand
+      ink: "#ffffff",
+      paint: function (c, build, h, x, y, r) {
+        var base = c.globalAlpha, o = S * 0.005;
+        path(c, build); c.fillStyle = color(h); c.globalAlpha = base * 0.3; c.fill();
+        c.globalAlpha = base; c.strokeStyle = color(h); c.lineWidth = Math.max(1.5, S * 0.005);
+        [[o, -o * 0.7], [-o * 0.7, o], [0, 0]].forEach(function (d) {
+          c.save(); c.translate(d[0], d[1]); path(c, build); c.restore(); c.stroke();
+        });
+      },
+      line: function (c, build, h, w) {
+        var o = S * 0.004;
+        c.strokeStyle = color(h); c.lineWidth = Math.max(1.5, w * 0.55);
+        [[o, -o], [-o, o]].forEach(function (d) { c.save(); c.translate(d[0], d[1]); path(c, build); c.restore(); c.stroke(); });
+      }
+    },
+    sticker: {  // a thick white border, like a sticker
+      ink: "#151515",
+      paint: function (c, build, h, x, y, r) {
+        path(c, build); c.lineWidth = edge(r) * 3.2; c.strokeStyle = "#ffffff"; c.stroke();
+        c.fillStyle = color(h); c.fill();
+      },
+      line: function (c, build, h, w) {
+        path(c, build); c.lineWidth = w + S * 0.012; c.strokeStyle = "#ffffff"; c.stroke();
+        c.lineWidth = w; c.strokeStyle = color(h); c.stroke();
+      }
+    }
+  };
+  var style = STYLES.flat;  // set before drawing each scene
+  function paint(build, h, x, y, r, a) {
+    ctx.globalAlpha = A * (a === undefined ? 1 : a);
+    style.paint(ctx, build, h, x, y, Math.max(1, r));
+    ctx.globalAlpha = A;
+  }
+  function line(build, h, w, a) {
+    ctx.globalAlpha = A * (a === undefined ? 1 : a);
+    style.line(ctx, build, h, Math.max(0.5, w));
+    ctx.globalAlpha = A;
+  }
+  // A soft light, for things that glow.
+  // A few faint circles, one inside another. Much quicker to draw than
+  // a gradient or a picture of a glow, when it's big.
+  var GLOW = [[1, 0.06], [0.85, 0.07], [0.7, 0.08], [0.56, 0.09], [0.43, 0.1], [0.31, 0.12], [0.2, 0.14]];
+  function glow(x, y, r, h, a) {
+    if (!(r > 1) || !(a > 0)) return;
+    ctx.fillStyle = color(h);
+    for (var i = 0; i < GLOW.length; i++) { ctx.globalAlpha = A * Math.min(1, a) * GLOW[i][1]; dot(ctx, x, y, r * GLOW[i][0]); }
+    ctx.globalAlpha = A;
+  }
+  // A white gleam, the same in every style.
+  function shine(x, y, rx, ry, rot) { ctx.fillStyle = "#ffffff"; al(0.5); ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot, 0, TAU); ctx.fill(); al(1); }
+  // Two eyes and a smile; s is the gap between the eyes.
+  function face(x, y, s, look) {
+    var c = ctx;
+    look = look || 0;
+    al(1);
+    c.lineWidth = Math.max(1, s * 0.06); c.strokeStyle = "#151515"; c.fillStyle = "#ffffff";
+    [-1, 1].forEach(function (k) { c.beginPath(); c.arc(x + k * s * 0.5, y, s * 0.3, 0, TAU); c.fill(); c.stroke(); });
+    c.fillStyle = "#151515";
+    [-1, 1].forEach(function (k) { dot(c, x + k * s * 0.5 + look * s * 0.1, y + s * 0.04, s * 0.15); });
+    c.strokeStyle = style.ink; c.lineWidth = Math.max(1, s * 0.1); c.lineCap = "round";
+    c.beginPath(); c.arc(x, y + s * 0.25, s * 0.32, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke();
+  }
+  // One eye, seen from the side.
+  function eye(x, y, s) {
+    var c = ctx;
+    al(1);
+    c.fillStyle = "#ffffff"; c.lineWidth = Math.max(1, s * 0.12); c.strokeStyle = "#151515";
+    c.beginPath(); c.arc(x, y, s, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = "#151515"; dot(c, x + s * 0.25, y, s * 0.5);
+  }
+
+  // ---- Sparkles, confetti and the like ----
+  // Each is { k: kind, x, y, vx, vy (pixels a second), s: size, c: color,
+  // life: seconds, and optionally g: fall, drag, rot, vr: spin, fl:
+  // flutter, delay, end: function run when it ends }.
+  var parts = [];
+  function emit(o) {
+    o.age = -(o.delay || 0);
+    o.vx = o.vx || 0; o.vy = o.vy || 0; o.rot = o.rot || 0; o.life = o.life || 2;
+    o.ph = o.ph === undefined ? rand(0, TAU) : o.ph;
+    parts.push(o);
+    if (parts.length > MAX_PARTS) parts.shift();
+  }
+  function drawParts(dt) {
+    var c = ctx, keep = [], ended = [];
+    c.lineCap = "round"; c.lineJoin = "round";
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      p.age += dt;
+      if (p.age < 0) { keep.push(p); continue; }
+      if (p.age > p.life || p.y > H + S * 0.6 || p.y < -H * 1.5) { if (p.end) ended.push(p); continue; }
+      keep.push(p);
+      p.vy += (p.g || 0) * dt;
+      if (p.drag) { var d = Math.exp(-p.drag * dt); p.vx *= d; p.vy *= d; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.fl) p.x += Math.sin(p.age * p.fl + p.ph) * S * 0.12 * dt;
+      p.rot += (p.vr || 0) * dt;
+      var a = Math.min(1, (p.life - p.age) / (p.life * 0.3), p.age / 0.06 + 0.2);
+      c.globalAlpha = clamp(a, 0, 1) * (p.a || 1);
+      c.fillStyle = p.c; c.strokeStyle = p.c;
+      var x = p.x, y = p.y, s = p.s, co, si;
+      switch (p.k) {
+        case "dot": dot(c, x, y, s); break;
+        case "puff": dot(c, x, y, s * (0.4 + p.age / p.life)); break;
+        case "ring":
+          c.lineWidth = Math.max(1, s * 0.25 * (1 - p.age / p.life));
+          c.beginPath(); c.arc(x, y, s * (0.3 + 0.9 * easeOut(p.age / p.life)), 0, TAU); c.stroke(); break;
+        case "bubble":
+          c.lineWidth = Math.max(1, s * 0.18);
+          c.beginPath(); c.arc(x, y, s, 0, TAU); c.stroke();
+          c.fillStyle = "#ffffff"; dot(c, x - s * 0.35, y - s * 0.35, s * 0.2); break;
+        case "spark":
+          c.lineWidth = Math.max(1, s);
+          c.beginPath(); c.moveTo(x, y); c.lineTo(x - p.vx * 0.04, y - p.vy * 0.04); c.stroke(); break;
+        case "orbit":  // goes round its center while moving out
+          p.oa += p.va * dt; p.or += p.vo * dt;
+          p.x = p.ox + Math.cos(p.oa) * p.or; p.y = p.oy + Math.sin(p.oa) * p.or;
+          dot(c, p.x, p.y, s); break;
+        case "comet":  // flies from where a finger landed to the scene
+          var q = easeInOut(Math.min(1, p.age / p.life)), dx = p.x1 - p.x0, dy = p.y1 - p.y0;
+          for (var j = 0; j < 6; j++) {
+            var u = Math.max(0, q - j * 0.05), bend = Math.sin(u * Math.PI) * 0.18;
+            c.globalAlpha = clamp(a, 0, 1) * (1 - j / 6);
+            dot(c, p.x0 + dx * u - dy * bend, p.y0 + dy * u + dx * bend, s * (1 - j * 0.12));
+          }
+          break;
+        default:  // shapes that turn
+          co = Math.cos(p.rot); si = Math.sin(p.rot);
+          var flip = p.k === "confetti" || p.k === "petal" ? Math.cos(p.age * 9 + p.ph) : 1;
+          c.setTransform(DPR * co, DPR * si, -DPR * si * flip, DPR * co * flip, DPR * x, DPR * y);
+          c.beginPath();
+          if (p.k === "confetti") c.rect(-s, -s * 0.5, s * 2, s);
+          else if (p.k === "star") starPath(0, 0, s, s * 0.45, 5, 0)(c);
+          else if (p.k === "heart") heartPath(0, 0, s)(c);
+          else if (p.k === "petal") ell(0, 0, s, s * 0.5, 0)(c);
+          else if (p.k === "balloon") { ell(0, 0, s * 0.85, s, 0)(c); }
+          c.fill();
+          if (p.k === "balloon") {
+            c.lineWidth = Math.max(1, s * 0.06); c.strokeStyle = "#ffffff";
+            c.beginPath(); c.moveTo(0, s); c.quadraticCurveTo(s * 0.3 * Math.sin(p.age * 3), s * 1.8, 0, s * 2.6); c.stroke();
+          }
+          c.setTransform(DPR, 0, 0, DPR, 0, 0);
+      }
+    }
+    parts = keep;
+    ended.forEach(function (p) { p.end(p); });
+    c.globalAlpha = 1;
+  }
+  // A ring of stars and dots, for little celebrations.
+  function burst(x, y, h, count, speed) {
+    for (var i = 0; i < count; i++) {
+      var a = i / count * TAU + rand(-0.2, 0.2), v = S * (speed || 0.6) * rand(0.6, 1);
+      emit({ k: i % 2 ? "star" : "dot", x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s: S * rand(0.012, 0.022),
+             c: color(step(h, i)), life: rand(0.8, 1.3), drag: 2.5, g: S * 0.3, vr: rand(-4, 4) });
+    }
+  }
+
+  // ---- Celebrations at the finale, on top of each scene's own ending ----
+  // Each runs every frame of the finale: f is seconds into it, fx and fy
+  // the scene's center of attention, and fx(name, ...) plays an effect.
+  var PARTIES = {
+    confetti: function (sc, f) {
+      if (once(sc, "c0")) {
+        [-1, 1].forEach(function (side) {
+          for (var i = 0; i < 70; i++) {
+            emit({ k: "confetti", x: W / 2 - side * W * 0.48, y: H + 10, vx: side * S * rand(0.2, 0.9), vy: -H * rand(1.1, 1.9), s: S * rand(0.012, 0.02),
+                   c: color(step(sc.h, i)), life: rand(2.5, 3.5), g: H * 0.9, drag: 1.2, vr: rand(-6, 6), fl: rand(3, 6) });
+          }
+        });
+        effect(sc, "fwoosh", 0, 0.8);
+        effect(sc, "pop", 0.05, 0.6);
+      }
+      if (f > 1.4 && once(sc, "c1")) {
+        for (var i = 0; i < 50; i++) emit({ k: "confetti", x: rand(0, W), y: -20, vx: 0, vy: S * rand(0.1, 0.3), s: S * rand(0.012, 0.02),
+                                            c: color(step(sc.h, i)), life: 3.5, g: S * 0.1, drag: 0.5, vr: rand(-5, 5), fl: rand(3, 6) });
+      }
+    },
+    fireworks: function (sc, f) {
+      [0.3, 0.9, 1.5, 2.1, 2.7].forEach(function (at, n) {
+        if (f < at || !once(sc, "f" + n)) return;
+        var x = W * rand(0.2, 0.8), y = H * rand(0.15, 0.4), h = step(sc.h, n * 2), life = 0.7;
+        emit({ k: "spark", x: x, y: H + 5, vx: 0, vy: (y - H) / life, s: S * 0.012, c: color(h), life: life, end: function () {
+          for (var i = 0; i < 36; i++) {
+            var a = i / 36 * TAU, v = S * rand(0.45, 0.65);
+            emit({ k: "dot", x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s: S * 0.011, c: color(step(h, i % 2)), life: 1.4, drag: 2.2, g: S * 0.35 });
+          }
+          emit({ k: "ring", x: x, y: y, s: S * 0.2, c: color(step(h, 1)), life: 0.6 });
+          effect(sc, "pop", 0, 0.7, x);
+        } });
+      });
+    },
+    starRain: function (sc, f, dt) {
+      if (f > 3.5) return;
+      for (var i = Math.random() < frac(dt * 22) ? Math.ceil(dt * 22) : Math.floor(dt * 22); i > 0; i--) {
+        emit({ k: "star", x: rand(0, W), y: -20, vy: S * rand(0.3, 0.55), s: S * rand(0.015, 0.03), c: color(step(sc.h, randInt(0, 6))), life: 4, vr: rand(-2, 2) });
+      }
+      if (f > (sc.tw || 0)) { sc.tw = f + rand(0.25, 0.45); sound(function () { play(noteFor(sc, sc.n + randInt(0, 3)), 0, (sc.loud || 0) * 0.3, rand(-0.6, 0.6)); }); }
+    },
+    bubbles: function (sc, f, dt) {
+      if (f > 3.5) return;
+      for (var i = Math.random() < frac(dt * 18) ? Math.ceil(dt * 18) : Math.floor(dt * 18); i > 0; i--) {
+        emit({ k: "bubble", x: rand(0, W), y: H + 20, vy: -S * rand(0.3, 0.6), s: S * rand(0.015, 0.04), c: color(step(sc.h, randInt(0, 6))), life: 4, fl: rand(2, 4) });
+      }
+      if (f > (sc.tw || 0)) { sc.tw = f + rand(0.2, 0.4); effect(sc, "bloop", 0, 0.5, rand(0, W)); }
+    },
+    spiral: function (sc, f, dt) {
+      if (once(sc, "s0")) effect(sc, "shimmer", 0, 1);
+      if (f > 3) return;
+      for (var j = 0; j < 3; j++) {
+        if (Math.random() > dt * 30) continue;
+        emit({ k: "orbit", x: sc.fx, y: sc.fy, ox: sc.fx, oy: sc.fy, oa: f * 6 + j * TAU / 3, or: S * 0.05, va: 2.2, vo: S * 0.35,
+               s: S * 0.014, c: color(step(sc.h, j)), life: 2.2 });
+      }
+    },
+    balloons: function (sc) {
+      if (!once(sc, "b0")) return;
+      for (var i = 0; i < 14; i++) {
+        emit({ k: "balloon", x: W * (0.05 + 0.9 * ((i * 0.618) % 1)), y: H + S * 0.1, vy: -S * rand(0.35, 0.5), s: S * rand(0.035, 0.05),
+               c: color(step(sc.h, i)), life: 5.5, fl: rand(1.5, 2.5), delay: i * 0.15, rot: rand(-0.2, 0.2) });
+      }
+      effect(sc, "fwoosh", 0.2, 0.5);
+    }
+  };
+  function once(sc, key) { if (sc.flags[key]) return false; sc.flags[key] = true; return true; }
+  function panOf(x) { return x === undefined ? 0 : (x / W * 2 - 1); }
+  function effect(sc, name, delay, k, x) {
+    sound(function () { play(effects[name], delay, (sc.loud || 0) * k, panOf(x === undefined ? sc.fx : x)); });
+  }
+
+  // ==================================================================
+  //  SCENES
+  //  Each is one big thing that a tap moves a step closer to its finale.
+  //  steps: [fewest, most] taps to the finale. endings: ways it can end,
+  //  in sc.ending. sfx: an effect on each step; fin: an effect when the
+  //  finale starts (one name, or one for each ending). make(sc) sets it
+  //  up. draw(sc) draws it, and sets sc.fx, sc.fy to where the next step
+  //  happens, which is where a tap's spark flies. onStep(sc) runs after
+  //  each step.
+  //  In draw: sc.lv is the level, springing from step to step, 0 to n;
+  //  sc.k the steps taken; sc.x the middle (it moves away from a resting
+  //  hand); sc.g the ground; wob(sc, ...) a bounce after each step; and
+  //  fp(sc, a, b) goes from 0 to 1 between a and b seconds into the finale.
+  //  Scenes in one group are alike, and never come one after another.
+  // ==================================================================
+  function wob(sc, freq, damp) { var s = sc.since; return s > 3 ? 0 : Math.exp(-s * damp) * Math.sin(s * freq); }
+  function fp(sc, a, b) { return sc.fin < 0 ? 0 : clamp((sc.fin - a) / (b - a), 0, 1); }
+  function level(sc) { return clamp(sc.lv / sc.n, 0, 1.15); }
+  function drops(u) { return u >= 1 ? 0 : -(1 - u * u); }  // falling in: -1 up high, 0 landed
+  function squash(u) { return u < 0 ? 0 : Math.exp(-u * 8) * Math.sin(u * 25) * 0.14; }
+
+  function drawBalloon(x, y, rx, ry, h, rot, anchor) {
+    var c = ctx, kx = x - Math.sin(rot) * ry * 1.1, ky = y + Math.cos(rot) * ry * 1.1;
+    var ex = anchor ? anchor[0] : kx + Math.sin(T * 2 + x) * rx * 0.3, ey = anchor ? anchor[1] : ky + Math.max(S * 0.12, ry * 1.6);
+    line(function (c) { c.moveTo(kx, ky); c.quadraticCurveTo((kx + ex) / 2 + Math.sin(T * 1.7) * S * 0.03, (ky + ey) / 2, ex, ey); }, step(h, 2), Math.max(1.5, S * 0.006));
+    c.save(); c.translate(x, y); c.rotate(rot);
+    paint(poly([[-rx * 0.14, ry * 1.13], [rx * 0.14, ry * 1.13], [0, ry * 0.95]]), h, 0, ry, rx * 0.2);
+    paint(ell(0, 0, rx, ry), h, 0, 0, Math.max(rx, ry));
+    shine(-rx * 0.4, -ry * 0.42, rx * 0.15, ry * 0.28, -0.5);
+    c.restore();
+  }
+  function fish(x, y, r, spike, dir, h, tilt, mouth) {
+    var c = ctx, flap = Math.sin(T * 8 + x * 0.01);
+    c.save(); c.translate(x, y); c.scale(dir, 1); c.rotate(tilt);
+    paint(poly([[-r * 0.8, 0], [-r * 1.55, -r * (0.5 + 0.1 * flap)], [-r * 1.4, 0], [-r * 1.55, r * (0.5 - 0.1 * flap)]]), step(h, 1), -r * 1.2, 0, r * 0.5);
+    paint(spike > 1 ? starPath(0, 0, r + spike, r, 16, 0) : circ(0, 0, r), h, 0, 0, r + spike);
+    paint(ell(-r * 0.05, r * 0.38, r * 0.28, r * 0.12, 0.5 + flap * 0.3), step(h, 1), 0, r * 0.38, r * 0.28);
+    eye(r * 0.4, -r * 0.22, r * 0.22);
+    al(1); c.strokeStyle = style.ink; c.lineWidth = Math.max(1, r * 0.06);
+    c.beginPath(); c.arc(r * 0.82, r * 0.2, r * (0.05 + 0.07 * (mouth || 0)), 0, TAU); c.stroke();
+    c.restore();
+  }
+  function eggPath(w, h) {
+    return function (c) {
+      c.moveTo(0, 0);
+      c.bezierCurveTo(w * 0.55, 0, w * 0.52, -h * 0.62, 0, -h);
+      c.bezierCurveTo(-w * 0.52, -h * 0.62, -w * 0.55, 0, 0, 0);
+      c.closePath();
+    };
+  }
+  function chick(x, y, r, h, flap, look) {
+    var c = ctx, f = Math.sin(flap) * 0.6;
+    paint(ell(x - r * 0.95, y + r * 0.1, r * 0.45, r * 0.22, -0.4 - f), step(h, 1), x - r, y, r * 0.45);
+    paint(ell(x + r * 0.95, y + r * 0.1, r * 0.45, r * 0.22, 0.4 + f), step(h, 1), x + r, y, r * 0.45);
+    paint(circ(x, y, r), h, x, y, r);
+    line(function (c) { c.moveTo(x, y - r); c.quadraticCurveTo(x - r * 0.1, y - r * 1.4, x + r * 0.25, y - r * 1.35); }, h, r * 0.08);
+    face(x, y - r * 0.2, r * 0.55, look);
+    paint(poly([[x - r * 0.16, y + r * 0.08], [x + r * 0.16, y + r * 0.08], [x, y + r * 0.32]]), step(h, 2), x, y + r * 0.15, r * 0.16);
+  }
+  function butterfly(x, y, s, h, flap) {
+    var c = ctx, k = 0.25 + 0.75 * Math.abs(Math.sin(flap));
+    c.save(); c.translate(x, y); c.scale(k, 1);
+    paint(ell(-s * 0.55, -s * 0.35, s * 0.55, s * 0.42, -0.4), h, -s * 0.5, -s * 0.35, s * 0.55);
+    paint(ell(s * 0.55, -s * 0.35, s * 0.55, s * 0.42, 0.4), h, s * 0.5, -s * 0.35, s * 0.55);
+    paint(ell(-s * 0.4, s * 0.35, s * 0.35, s * 0.3, 0.4), step(h, 1), -s * 0.4, s * 0.35, s * 0.35);
+    paint(ell(s * 0.4, s * 0.35, s * 0.35, s * 0.3, -0.4), step(h, 1), s * 0.4, s * 0.35, s * 0.35);
+    al(0.8); c.fillStyle = "#ffffff";
+    dot(c, -s * 0.6, -s * 0.4, s * 0.12); dot(c, s * 0.6, -s * 0.4, s * 0.12);
+    c.restore();
+    al(1); c.strokeStyle = style.ink === "#ffffff" ? "#ffffff" : "#151515"; c.lineCap = "round";
+    c.lineWidth = Math.max(2, s * 0.16);
+    c.beginPath(); c.moveTo(x, y - s * 0.5); c.lineTo(x, y + s * 0.55); c.stroke();
+    c.lineWidth = Math.max(1, s * 0.05);
+    c.beginPath(); c.moveTo(x, y - s * 0.5); c.quadraticCurveTo(x - s * 0.2, y - s * 0.9, x - s * 0.35, y - s * 0.95);
+    c.moveTo(x, y - s * 0.5); c.quadraticCurveTo(x + s * 0.2, y - s * 0.9, x + s * 0.35, y - s * 0.95); c.stroke();
+  }
+  function flower(x, y, s, h, petals, open, spin) {
+    for (var i = 0; i < petals; i++) {
+      var a = spin + i / petals * TAU;
+      paint(ell(x + Math.cos(a) * s * 0.6 * open, y + Math.sin(a) * s * 0.6 * open, s * 0.55 * open + 1, s * 0.28 * open + 1, a), step(h, i % 2 ? 0 : 3), x, y, s * 0.5);
+    }
+    paint(circ(x, y, s * 0.35 * (0.5 + 0.5 * open)), step(h, 1), x, y, s * 0.35);
+  }
+
+  var SCENES = {
+    swell: {
+      balloon: {
+        steps: [6, 9], endings: ["float", "split", "loop"], sfx: "puff", fin: { float: "fwoosh", split: "pop", loop: "fwoosh" },
+        make: function (sc) { sc.ph = rand(0, TAU); },
+        draw: function (sc) {
+          var p = level(sc), r = S * (0.07 + 0.23 * p), w = wob(sc, 17, 5) * 0.14, q;
+          var x = sc.x + Math.sin(T * 1.1 + sc.ph) * S * 0.02, y = sc.g - S * 0.14 - r * 1.15, rot = Math.sin(T * 1.1 + sc.ph) * 0.05;
+          var rx = r * (1 + w), ry = r * 1.12 * (1 - w), tied = true;
+          if (sc.ending === "float" && (q = fp(sc, 0.4, 4.6)) > 0) {
+            tied = false;
+            y -= Math.pow(q, 1.7) * (H + r * 4);
+            x += Math.sin(sc.fin * 1.6) * S * 0.08 * q;
+            rot += Math.sin(sc.fin * 1.6) * 0.1 * q;
+          }
+          if (sc.ending === "loop" && (q = fp(sc, 0.3, 4.3)) > 0) {  // lets the air out and zooms round
+            tied = false;
+            var a = q * TAU * 1.25, mix = Math.min(1, q * 5), up = Math.pow(Math.max(0, q - 0.8) / 0.2, 2) * H;
+            var vx = Math.cos(a) * W * 0.32, vy = 2 * Math.cos(2 * a) * H * 0.2 - (q > 0.8 ? H * 8 * (q - 0.8) : 0);
+            x = lerp(x, W / 2 + Math.sin(a) * W * 0.32, mix);
+            y = lerp(y, H / 2 + Math.sin(2 * a) * H * 0.2 - up, mix);
+            rot = lerp(rot, Math.atan2(vy, vx) + Math.PI / 2, mix);
+            rx *= 1 - 0.4 * q; ry *= 1 - 0.4 * q;
+            if (Math.random() < 0.7) emit({ k: "puff", x: x - Math.sin(rot) * ry * 1.1, y: y + Math.cos(rot) * ry * 1.1, s: S * 0.02, c: color(step(sc.h, randInt(1, 4))), life: 0.7 });
+          }
+          if (sc.ending === "split" && sc.fin >= 0) {
+            if (sc.fin < 0.6) {  // swells and trembles, then turns into seven little balloons
+              var g2 = fp(sc, 0, 0.6);
+              rx *= 1 + 0.12 * g2; ry *= 1 + 0.12 * g2; x += Math.sin(T * 40) * S * 0.006 * g2;
+            } else {
+              if (once(sc, "split")) burst(x, y, sc.h, 30, 0.8);
+              q = fp(sc, 0.6, 5.6);
+              for (var i = 0; i < 7; i++) {
+                var ang = -Math.PI / 2 + (i - 3) * 0.5, d = easeOut(Math.min(1, q * 3)) * S * 0.42;
+                var bx = x + Math.cos(ang) * d + Math.sin(T * 1.3 + i) * S * 0.03, by = y + Math.sin(ang) * d * 0.5 + S * 0.12 - Math.pow(q, 1.5) * H * 1.1;
+                drawBalloon(bx, by, r * 0.36, r * 0.4, step(sc.h, i), Math.sin(T * 1.3 + i) * 0.1, null);
+              }
+              sc.fx = x; sc.fy = y;
+              return;
+            }
+          }
+          drawBalloon(x, y, rx, ry, sc.h, rot, tied ? [sc.x, sc.g] : null);
+          sc.fx = x; sc.fy = y;
+        }
+      },
+      puffer: {
+        steps: [6, 9], endings: ["zoom", "swim"], sfx: "bloop", fin: "fwoosh",
+        make: function (sc) { sc.ph = rand(0, TAU); sc.mx = sc.x; sc.my = H / 2; },
+        onStep: function (sc) {
+          for (var i = 0; i < 3; i++) emit({ k: "bubble", x: sc.mx, y: sc.my, vx: S * rand(0.05, 0.25), vy: -S * rand(0.25, 0.45), s: S * rand(0.012, 0.025), c: color(step(sc.h, 2)), life: 1.6, fl: 5 });
+        },
+        draw: function (sc) {
+          var p = level(sc), r = S * (0.1 + 0.16 * p) * (1 + wob(sc, 16, 5) * 0.12), q;
+          var spike = S * 0.065 * clamp((p - 0.2) / 0.8, 0, 1.1), dir = 1, tilt = Math.sin(T * 2 + sc.ph) * 0.06;
+          var x = sc.x + Math.sin(T * 0.7 + sc.ph) * S * 0.04, y = H / 2 + Math.sin(T * 1.6) * S * 0.03;
+          if (sc.ending === "zoom" && (q = fp(sc, 0.2, 4.8)) > 0) {  // lets the air out and zooms round in a circle
+            r = lerp(r, S * 0.1, Math.min(1, q * 3)); spike *= Math.max(0, 1 - q * 4);
+            var a = q * TAU * 1.4, mix = Math.min(1, q * 5), out = Math.pow(Math.max(0, q - 0.8) / 0.2, 2) * W * 0.8;
+            x = lerp(x, W / 2 + Math.sin(a) * S * 0.45 + out, mix);
+            y = lerp(y, H / 2 - Math.cos(a) * S * 0.3, mix);
+            dir = q > 0.8 || Math.cos(a) >= 0 ? 1 : -1;
+            tilt = Math.sin(sc.fin * 9) * 0.12;
+            if (Math.random() < 0.5) emit({ k: "bubble", x: x - dir * r, y: y, vy: -S * 0.15, s: S * rand(0.01, 0.02), c: color(step(sc.h, 2)), life: 1.2, fl: 5 });
+          }
+          if (sc.ending === "swim" && (q = fp(sc, 0.3, 5)) > 0) {  // swims away, and a school of little fish follows
+            tilt = Math.sin(sc.fin * 9) * 0.18;
+            x += Math.pow(q, 1.6) * (W * 0.75 + r * 3);
+            y += Math.sin(sc.fin * 3) * S * 0.05 * q;
+            for (var i = 0; i < 7; i++) {
+              var fx = -S * 0.2 + (sc.fin - 1 - i * 0.18) * W * 0.32, fy = H * 0.22 + ((i * 3) % 7) / 7 * H * 0.56 + Math.sin(sc.fin * 4 + i) * S * 0.02;
+              if (fx > -S * 0.2 && fx < W + S * 0.2) fish(fx, fy, S * 0.045, 0, 1, step(sc.h, i + 1), Math.sin(sc.fin * 10 + i) * 0.15, 0);
+            }
+          }
+          fish(x, y, r, spike, dir, sc.h, tilt, p);
+          sc.mx = x + dir * r; sc.my = y; sc.fx = x; sc.fy = y;
+        }
+      }
+    },
+    open: {
+      egg: {
+        steps: [5, 8], endings: ["chick", "flyer", "stars"], sfx: "crack", fin: "chirp",
+        make: function (sc) {
+          sc.crack = [];
+          for (var i = 0; i <= 8; i++) sc.crack.push([-0.24 + i * 0.06, -0.58 + (i % 2 ? 1 : -1) * rand(0.03, 0.06)]);
+          sc.spots = [];
+          for (i = 0; i < 6; i++) sc.spots.push([rand(-0.1, 0.1), rand(-0.85, -0.12), rand(0.02, 0.035), randInt(1, 3)]);
+        },
+        draw: function (sc) {
+          var c = ctx, p = level(sc), w = S * 0.38, h = S * 0.4, base = sc.g - S * 0.05, q;
+          var tilt = wob(sc, 13, 4) * 0.22 * (0.5 + p) + (p > 0.7 && sc.fin < 0 ? Math.sin(T * 30) * 0.03 * (p - 0.7) : 0);
+          var crack = sc.crack.map(function (pt) { return [pt[0] * S, pt[1] * h]; });
+          var egg = eggPath(w, h), lift = fp(sc, 0, 1.8), hatched = sc.fin >= 0;
+          var cx = sc.x, cyc = base - h * 0.5;
+          function shell(top) {  // the egg, or the part of it above or below the crack
+            c.save();
+            if (top !== undefined) {
+              c.beginPath(); c.moveTo(crack[0][0] - S, crack[0][1]);
+              crack.forEach(function (pt) { c.lineTo(pt[0], pt[1]); });
+              c.lineTo(crack[8][0] + S, crack[8][1]); c.lineTo(S, top ? -S : S); c.lineTo(-S, top ? -S : S); c.closePath(); c.clip();
+            }
+            paint(egg, sc.h, 0, -h * 0.5, h * 0.5);
+            c.save(); path(c, egg); c.clip();
+            sc.spots.forEach(function (s) { paint(circ(s[0] * S, s[1] * h, s[2] * S), step(sc.h, s[3]), s[0] * S, s[1] * h, s[2] * S); });
+            if (!hatched) {  // the crack spreads across with each step
+              var m = clamp(p, 0, 1) * 8, i;
+              al(1); c.strokeStyle = style.ink; c.lineWidth = S * 0.012; c.lineCap = "round"; c.lineJoin = "round";
+              c.beginPath(); c.moveTo(crack[0][0], crack[0][1]);
+              for (i = 1; i <= Math.floor(m); i++) c.lineTo(crack[i][0], crack[i][1]);
+              if (i <= 8) c.lineTo(lerp(crack[i - 1][0], crack[i][0], m % 1), lerp(crack[i - 1][1], crack[i][1], m % 1));
+              if (m > 0) c.stroke();
+            }
+            c.restore();
+            c.restore();
+          }
+          // What hatches comes out from inside, so it is drawn first.
+          if (hatched) {
+            var e = easeOut(fp(sc, 0.15, 0.9)), bob = Math.abs(Math.sin(sc.fin * 5)) * S * 0.03 * (sc.ending === "chick" ? 1 : 0);
+            var chx = cx, chy = base - h * 0.55 - e * S * 0.13 - bob, fly = sc.ending === "flyer" ? fp(sc, 1.8, 5.2) : 0;
+            if (fly > 0) { chx += Math.pow(fly, 1.3) * W * 0.6 + Math.sin(fly * 9) * S * 0.04; chy -= Math.pow(fly, 1.2) * H * 0.9; }
+            if (sc.ending === "stars") {
+              glow(cx, base - h * 0.6, S * 0.4 * e, step(sc.h, 2), 0.6 * (1 - fp(sc, 3, 6)));
+              if (sc.fin > 0.4 && sc.fin < 3.6 && Math.random() < 0.8) emit({ k: "star", x: cx, y: base - h * 0.55, vx: S * rand(-0.5, 0.5), vy: -S * rand(0.9, 1.5), g: S * 1.2,
+                                                                         s: S * rand(0.02, 0.035), c: color(step(sc.h, randInt(0, 5))), life: 2, vr: rand(-4, 4) });
+            } else {
+              if (fly > 0 && Math.random() < 0.3) emit({ k: "heart", x: chx, y: chy + S * 0.08, vy: S * 0.1, s: S * 0.02, c: color(step(sc.h, 3)), life: 1.2 });
+              chick(chx, chy, S * 0.11, step(sc.h, 2), T * (fly > 0 ? 20 : 3), Math.sin(T * 0.8));
+            }
+          }
+          c.save(); c.translate(cx, base); c.rotate(tilt);
+          if (!hatched) shell();
+          else {
+            shell(false);
+            c.save();
+            c.translate(lift * S * 0.5, -S * 0.4 * Math.sin(lift * Math.PI * 0.8) + lift * lift * S * 0.6);
+            c.rotate(lift * 2);
+            var keepA = A;
+            A *= 1 - lift;
+            shell(true);
+            A = keepA;
+            c.restore();
+          }
+          c.restore();
+          // A nest of straw in front.
+          paint(function (c) { c.moveTo(cx - S * 0.24, base - S * 0.04); c.quadraticCurveTo(cx, base + S * 0.12, cx + S * 0.24, base - S * 0.04); c.closePath(); }, step(sc.h, 3), cx, base, S * 0.2);
+          line(function (c) {
+            for (var i = 0; i < 9; i++) { var x = cx - S * 0.22 + i * S * 0.055; c.moveTo(x, base - S * 0.03); c.lineTo(x + S * 0.05, base + S * 0.04); }
+          }, step(sc.h, 4), S * 0.008);
+          sc.fx = cx; sc.fy = cyc;
+        }
+      },
+      gift: {
+        steps: [5, 8], endings: ["rays", "spring", "streamers"], sfx: "thud", fin: "fwoosh",
+        make: function () {},
+        draw: function (sc) {
+          var c = ctx, p = level(sc), bw = S * 0.42, bh = S * 0.3, lidH = S * 0.08, q;
+          var hopY = -jump(sc.since / 0.35) * S * 0.05 * (0.4 + p) - (sc.fin >= 0 ? Math.abs(Math.sin(sc.fin * 6)) * S * 0.02 * (1 - fp(sc, 0, 4)) : 0);
+          var x = sc.x + (p > 0.6 && sc.fin < 0 ? Math.sin(T * 35) * S * 0.004 * (p - 0.6) * 4 : 0);
+          var top = sc.g - bh + hopY, gap = S * 0.015 + S * 0.05 * p, open = fp(sc, 0, 1.6);
+          var lightH = step(sc.h, 2), rays = sc.fin >= 0 ? 1 : p * 0.8;
+          // Light leaks out under the lid, more with each step.
+          glow(x, top, bw * (0.4 + 0.6 * rays) * (sc.ending === "rays" ? 1 + 1.4 * open : 1), lightH, 0.55 * rays * (1 - fp(sc, 3.5, 6)));
+          var len = S * (0.08 + 0.32 * rays) * (sc.ending === "rays" ? 1 + 1.3 * open : 1), spin = T * (sc.ending === "rays" && sc.fin >= 0 ? 0.8 : 0.2);
+          if (rays > 0.05) {
+            ctx.globalAlpha = A * 0.45 * rays * (1 - fp(sc, 3.5, 6)); ctx.fillStyle = color(lightH);
+            ctx.beginPath();
+            for (var i = 0; i < 9; i++) {
+              var a = -Math.PI * 0.9 + i / 8 * Math.PI * 0.8 + Math.sin(spin + i) * 0.05;
+              ctx.moveTo(x, top); ctx.lineTo(x + Math.cos(a - 0.06) * len, top + Math.sin(a - 0.06) * len); ctx.lineTo(x + Math.cos(a + 0.06) * len, top + Math.sin(a + 0.06) * len);
+            }
+            ctx.fill(); al(1);
+          }
+          // Out of the box.
+          if (sc.ending === "spring" && sc.fin > 0.15) {
+            var u = sc.fin - 0.15, sl = S * (0.06 + 0.3 * (1 - Math.exp(-u * 2.5) * Math.cos(u * 11))), sy = top - sl, coils = 7;
+            line(function (c) {
+              c.moveTo(x, top);
+              for (var j = 1; j <= coils * 2; j++) c.lineTo(x + (j % 2 ? 1 : -1) * S * 0.04, top - sl * j / (coils * 2));
+            }, step(sc.h, 4), S * 0.012);
+            var sr = S * 0.12;
+            paint(starPath(x, sy - sr * 0.8, sr, sr * 0.55, 5, Math.sin(u * 3) * 0.15), lightH, x, sy - sr * 0.8, sr);
+            face(x, sy - sr * 0.8, sr * 0.45, Math.sin(T));
+          }
+          if (sc.ending === "streamers" && sc.fin > 0.1) {
+            var gr = easeOut(fp(sc, 0.1, 1.2));
+            for (var k = 0; k < 7; k++) {
+              var ang = -Math.PI / 2 + (k - 3) * 0.32, L = S * 0.55 * gr, wv = Math.sin(T * 4 + k) * S * 0.06;
+              line(function (c) {
+                c.moveTo(x, top);
+                c.bezierCurveTo(x + Math.cos(ang) * L * 0.3 + wv, top + Math.sin(ang) * L * 0.3, x + Math.cos(ang) * L * 0.7 - wv, top + Math.sin(ang) * L * 0.7,
+                                x + Math.cos(ang) * L, top + Math.sin(ang) * L + Math.abs(wv));
+              }, step(sc.h, k), S * 0.02);
+            }
+          }
+          // The box and its ribbon.
+          paint(rrect(x - bw / 2, top, bw, bh, S * 0.01), sc.h, x, top + bh / 2, bw / 2);
+          paint(rrect(x - bw * 0.07, top, bw * 0.14, bh, 1), step(sc.h, 1), x, top + bh / 2, bw * 0.07);
+          // The lid, which flies off at the finale.
+          c.save();
+          var ly = top - gap - lidH, keepA = A;
+          if (open > 0) {
+            c.translate(x + open * S * 0.35, ly + lidH / 2 - Math.sin(open * Math.PI * 0.7) * S * 0.5 + open * open * S * 0.3);
+            c.rotate(open * 2.5);
+            c.translate(-x, -(ly + lidH / 2));
+            A *= 1 - open;
+          }
+          var lw = bw * 1.1;
+          paint(rrect(x - lw / 2, ly, lw, lidH, S * 0.01), sc.h, x, ly + lidH / 2, lw / 2);
+          paint(rrect(x - bw * 0.07, ly, bw * 0.14, lidH, 1), step(sc.h, 1), x, ly + lidH / 2, bw * 0.07);
+          paint(ell(x - S * 0.07, ly - S * 0.035, S * 0.075, S * 0.04, -0.4), step(sc.h, 1), x - S * 0.07, ly - S * 0.035, S * 0.075);
+          paint(ell(x + S * 0.07, ly - S * 0.035, S * 0.075, S * 0.04, 0.4), step(sc.h, 1), x + S * 0.07, ly - S * 0.035, S * 0.075);
+          paint(circ(x, ly - S * 0.02, S * 0.03), step(sc.h, 3), x, ly - S * 0.02, S * 0.03);
+          A = keepA;
+          c.restore();
+          sc.fx = x; sc.fy = top - gap;
+        }
+      }
+    },
+    stack: {
+      tower: {
+        steps: [6, 10], endings: ["wave", "scatter"], sfx: "thud", fin: "pop",
+        make: function (sc) {
+          var m = sc.n - 1, sum = 0, i;
+          sc.blocks = [];
+          for (i = 0; i < m; i++) {
+            var b = { h: rand(0.8, 1.2), w: rand(0.17, 0.3) * (1 - i / m * 0.3), kind: pick(["box", "arch", "pill", "trap", "box"]), dx: rand(-0.02, 0.02), c: i };
+            sum += b.h;
+            sc.blocks.push(b);
+          }
+          sc.blocks.forEach(function (b) { b.h = b.h / sum * 0.62; });
+          sc.placed = [];
+        },
+        onStep: function (sc) { sc.placed[sc.k - 1] = T; },
+        draw: function (sc) {
+          var y = sc.g, wave = sc.ending === "wave", fin = sc.fin;
+          line(function (c) { c.moveTo(sc.x - S * 0.25, sc.g + S * 0.012); c.lineTo(sc.x + S * 0.25, sc.g + S * 0.012); }, step(sc.h, 3), S * 0.02);
+          for (var i = 0; i < sc.blocks.length; i++) {
+            var b = sc.blocks[i];
+            if (sc.placed[i] === undefined) break;
+            var u = (T - sc.placed[i]) / 0.32, w = b.w * S, h = b.h * S, sq = squash(u - 1);
+            var x = sc.x + b.dx * S, top = y - h, yo = drops(Math.min(1, u)) * S * 0.6, rot = 0;
+            if (wave && fin > 0) yo -= S * 0.05 * jump(frac((fin - i * 0.08) / 0.5)) * (fin < 3.2 ? 1 : 0);
+            if (!wave) {
+              var q = fp(sc, 0.6 + i * 0.12, 4.5 + i * 0.12);
+              yo -= Math.pow(q, 1.4) * H * 0.95;
+              x += Math.sin(q * 3 + i) * S * 0.15 * q + (i % 2 ? 1 : -1) * q * S * 0.3;
+              rot = q * (i % 2 ? 1 : -1) * 2;
+            }
+            ctx.save();
+            ctx.translate(x, top + h + yo);
+            ctx.rotate(rot);
+            ctx.scale(1 + sq, 1 - sq);
+            var hh = h, ww = w, bx = -ww / 2, by = -hh, kind = b.kind, shape;
+            if (kind === "arch") {
+              shape = (function (r) { return function (c) { c.moveTo(bx, 0); c.lineTo(bx, by); c.lineTo(-bx, by); c.lineTo(-bx, 0); c.lineTo(r, 0); c.arc(0, 0, r, 0, Math.PI, true); c.closePath(); }; })(Math.min(ww * 0.28, hh * 0.6));
+            } else if (kind === "pill") shape = rrect(bx, by, ww, hh, hh / 2);
+            else if (kind === "trap") shape = poly([[bx + ww * 0.12, by], [-bx - ww * 0.12, by], [-bx, 0], [bx, 0]]);
+            else shape = rrect(bx, by, ww, hh, S * 0.012);
+            paint(shape, step(sc.h, b.c), 0, -hh / 2, Math.max(ww, hh) / 2);
+            ctx.restore();
+            y = top;
+          }
+          // The star goes on top with the last step.
+          var sx = sc.x, sy = y - S * 0.08;
+          if (fin >= 0) {
+            var su = fin / 0.32, sr = S * 0.08 * (1 + squash(su - 1)), srot = 0;
+            sy += drops(Math.min(1, su)) * S * 0.6;
+            if (wave && fin > 2.2) {
+              sy -= Math.pow((fin - 2.2) / 0.8, 2) * H * 0.5;
+              if (fin > 3 && once(sc, "star")) { burst(sx, sy, sc.h, 40, 0.9); effect(sc, "pop", 0, 0.7); }
+            }
+            if (!wave) { sr *= 1 + fp(sc, 1, 3) * 1.5; srot = fp(sc, 0.5, 4) * TAU * 2; }
+            if (!(wave && fin > 3)) {
+              glow(sx, sy, sr * 2.5, step(sc.h, 2), 0.5);
+              paint(starPath(sx, sy, sr, sr * 0.45, 5, srot), step(sc.h, 2), sx, sy, sr);
+            }
+          }
+          sc.fx = sc.x; sc.fy = y;
+        }
+      },
+      icecream: {
+        steps: [5, 7], endings: ["sprinkles", "twirl"], sfx: "bloop", fin: "shimmer",
+        make: function (sc) {
+          sc.placed = [];
+          sc.lean = [];
+          for (var i = 0; i < 8; i++) sc.lean.push(rand(0.05, 0.15) * (i % 2 ? 1 : -1));
+        },
+        onStep: function (sc) { sc.placed[sc.k - 1] = T; },
+        draw: function (sc) {
+          var c = ctx, m = sc.n - 1, r = S * clamp(0.42 / (m * 1.3 + 0.4), 0.06, 0.1), coneTop = sc.g - S * 0.22, x = sc.x, fin = sc.fin;
+          var hop = sc.ending === "twirl" ? -jump(frac(fin / 0.6)) * S * 0.05 * (fin > 0 && fin < 2.4 ? 1 : 0) : 0;
+          var sx = 1;
+          if (sc.ending === "twirl" && fin > 0) sx = Math.cos(easeInOut(fp(sc, 0, 3)) * TAU * 2);
+          if (Math.abs(sx) < 0.03) sx = 0.03;
+          c.save(); c.translate(x, 0); c.scale(sx, 1); c.translate(-x, hop);
+          var cone = poly([[x - S * 0.1, coneTop], [x + S * 0.1, coneTop], [x, sc.g]]);
+          paint(cone, step(sc.h, 3), x, coneTop + S * 0.08, S * 0.1);
+          c.save(); path(c, cone); c.clip();
+          line(function (c) {
+            for (var i = -4; i <= 4; i++) { c.moveTo(x + i * S * 0.05 - S * 0.2, coneTop); c.lineTo(x + i * S * 0.05 + S * 0.2, sc.g); c.moveTo(x + i * S * 0.05 + S * 0.2, coneTop); c.lineTo(x + i * S * 0.05 - S * 0.2, sc.g); }
+          }, step(sc.h, 4), S * 0.006, 0.6);
+          c.restore();
+          var y = coneTop - r * 0.5;
+          for (var i = 0; i < m; i++) {
+            if (sc.placed[i] === undefined) break;
+            var u = (T - sc.placed[i]) / 0.3, sq = squash(u - 1), yo = drops(Math.min(1, u)) * S * 0.6;
+            var dx = sc.lean[i] * r + (sc.ending === "sprinkles" && fin > 0 ? Math.sin(fin * 7 - i * 0.8) * r * 0.25 * (1 - fp(sc, 0, 5)) : 0);
+            var sx2 = x + dx, sy = y + yo, rr = r;
+            c.save(); c.translate(sx2, sy + rr * 0.4); c.scale(1 + sq, 1 - sq); c.translate(-sx2, -(sy + rr * 0.4));
+            paint((function (sx2, sy, rr) {
+              return function (c) {  // a scoop: round on top, drippy underneath
+                c.moveTo(sx2 - rr, sy);
+                c.arc(sx2, sy, rr, Math.PI, 0);
+                for (var j = 1; j <= 6; j++) {
+                  var px = sx2 + rr - j * rr / 3;
+                  c.quadraticCurveTo(px + rr / 6, sy + rr * (j % 2 ? 0.55 : 0.25), px, sy + rr * 0.3);
+                }
+                c.closePath();
+              };
+            })(sx2, sy, rr), step(sc.h, i), sx2, sy, rr);
+            shine(sx2 - rr * 0.4, sy - rr * 0.45, rr * 0.18, rr * 0.1, -0.6);
+            c.restore();
+            y -= r * 1.3;
+          }
+          // A cherry on top with the last step.
+          if (fin >= 0) {
+            var cu = fin / 0.3, cy = y + r * 0.7 + drops(Math.min(1, cu)) * S * 0.6, cr = r * 0.4;
+            line(function (c) { c.moveTo(x, cy - cr); c.quadraticCurveTo(x + cr * 0.4, cy - cr * 2, x + cr * 1.1, cy - cr * 2.3); }, step(sc.h, 4), Math.max(2, cr * 0.18));
+            paint(circ(x, cy, cr), step(sc.h, 5), x, cy, cr);
+            shine(x - cr * 0.35, cy - cr * 0.35, cr * 0.2, cr * 0.13, -0.6);
+            if (sc.ending === "sprinkles" && fin < 2.8 && Math.random() < 0.9) {
+              emit({ k: "confetti", x: x + rand(-1, 1) * S * 0.25, y: y - S * 0.15, vy: S * rand(0.1, 0.3), s: S * 0.008, c: color(step(sc.h, randInt(0, 6))), life: 1.6, g: S * 0.6, vr: rand(-8, 8) });
+            }
+          }
+          c.restore();
+          if (sc.ending === "twirl" && fin > 2.5 && once(sc, "tw")) burst(x, y, sc.h, 24, 0.7);
+          sc.fx = x; sc.fy = y;
+        }
+      },
+      cake: {
+        steps: [6, 8], endings: ["sparklers", "lanterns"], sfx: function (sc) { return sc.k <= sc.layers ? "thud" : null; }, fin: "shimmer",
+        make: function (sc) { sc.layers = Math.ceil(sc.n / 2); sc.candles = sc.n - sc.layers; sc.placed = []; },
+        onStep: function (sc) { sc.placed[sc.k - 1] = T; },
+        draw: function (sc) {
+          var lh = S * 0.1, x = sc.x, fin = sc.fin, y = sc.g - S * 0.02, hop = sc.ending === "sparklers" && fin > 0 ? -Math.abs(Math.sin(fin * 5)) * S * 0.015 * (1 - fp(sc, 0, 4)) : 0;
+          paint(ell(x, sc.g - S * 0.01, S * 0.3, S * 0.03), step(sc.h, 4), x, sc.g, S * 0.3);
+          ctx.save(); ctx.translate(0, hop);
+          var topW = 0;
+          for (var i = 0; i < sc.layers; i++) {
+            if (sc.placed[i] === undefined) break;
+            var u = (T - sc.placed[i]) / 0.3, w = S * 0.5 * (1 - i * 0.45 / sc.layers), sq = squash(u - 1), yo = drops(Math.min(1, u)) * S * 0.6;
+            var top = y - lh + yo;
+            ctx.save(); ctx.translate(x, top + lh); ctx.scale(1 + sq, 1 - sq); ctx.translate(-x, -(top + lh));
+            paint(rrect(x - w / 2, top, w, lh, S * 0.015), step(sc.h, i), x, top + lh / 2, w / 2);
+            paint((function (x, top, w) {
+              return function (c) {  // icing on top, with drips
+                c.moveTo(x - w / 2, top + lh * 0.3);
+                c.lineTo(x - w / 2, top + S * 0.01); c.quadraticCurveTo(x - w / 2, top, x - w / 2 + S * 0.01, top);
+                c.lineTo(x + w / 2 - S * 0.01, top); c.quadraticCurveTo(x + w / 2, top, x + w / 2, top + S * 0.01);
+                c.lineTo(x + w / 2, top + lh * 0.3);
+                for (var j = 1; j <= 6; j++) {
+                  var px = x + w / 2 - j * w / 6;
+                  c.quadraticCurveTo(px + w / 12, top + lh * (j % 2 ? 0.65 : 0.4), px, top + lh * 0.3);
+                }
+                c.closePath();
+              };
+            })(x, top, w), step(sc.h, i + 2), x, top + lh * 0.2, w / 2);
+            ctx.restore();
+            y = top - yo;
+            topW = w;
+          }
+          // Candles, one a step, after the layers.
+          for (var k = 0; k < sc.candles; k++) {
+            var at = sc.placed[sc.layers + k];
+            if (at === undefined) break;
+            var cu = clamp((T - at) / 0.3, 0, 1), cx = x + (k - (sc.candles - 1) / 2) * topW * 0.7 / Math.max(1, sc.candles - 1);
+            if (sc.candles === 1) cx = x;
+            var ch = S * 0.1 * easeOut(cu), ctop = y - ch;
+            paint(rrect(cx - S * 0.012, ctop, S * 0.024, ch, S * 0.006), step(sc.h, k + 1), cx, ctop + ch / 2, S * 0.012);
+            if (cu < 1) continue;
+            var fl = 1 + 0.12 * Math.sin(T * 13 + k * 2), fy = ctop - S * 0.03, rise = 0;
+            if (sc.ending === "lanterns" && fin > 0.5) {  // the flames float up and become little lights
+              var q = fp(sc, 0.5 + k * 0.2, 5 + k * 0.2);
+              rise = Math.pow(q, 1.3) * H * 0.85;
+              fl *= 1 + q * 1.5;
+            }
+            var fx = cx + (rise ? Math.sin(T * 1.5 + k) * S * 0.03 * Math.min(1, rise / S) : 0), fyy = fy - rise;
+            glow(fx, fyy, S * 0.06 * fl, step(sc.h, 2), 0.6);
+            paint(function (c) { c.moveTo(fx, fyy - S * 0.035 * fl); c.quadraticCurveTo(fx + S * 0.022 * fl, fyy + S * 0.005, fx, fyy + S * 0.02 * fl); c.quadraticCurveTo(fx - S * 0.022 * fl, fyy + S * 0.005, fx, fyy - S * 0.035 * fl); c.closePath(); },
+                  step(sc.h, 2), fx, fyy, S * 0.02);
+            if (sc.ending === "sparklers" && fin > 0.3 && fin < 3.5 && Math.random() < 0.7) {
+              var a = rand(-Math.PI * 0.95, -Math.PI * 0.05), v = S * rand(0.3, 0.6);
+              emit({ k: "spark", x: fx, y: fyy + hop, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: S * 0.8, s: S * 0.006, c: color(step(sc.h, randInt(1, 3))), life: rand(0.4, 0.8) });
+            }
+          }
+          ctx.restore();
+          sc.fx = x; sc.fy = y - S * 0.05;
+        }
+      }
+    },
+    grow: {
+      flower: {
+        steps: [5, 8], endings: ["petals", "garden", "butterflies"], fin: "shimmer",
+        make: function (sc) { sc.petals = randInt(5, 8); sc.bend = rand(-1, 1); sc.ph = rand(0, TAU); },
+        draw: function (sc) {
+          var c = ctx, g1 = clamp(sc.lv / (sc.n - 1), 0, 1.1), hs = S * 0.56 * g1, fin = sc.fin, i;
+          var sway = Math.sin(T * 1.2 + sc.ph) * S * 0.02 * g1 + wob(sc, 12, 4) * S * 0.03;
+          var bx = sc.x, by = sc.g, tx = bx + sway, ty = by - hs - S * 0.02;
+          var cx = bx + sc.bend * S * 0.08, cy = by - hs * 0.5;
+          function stemAt(t) { var u = 1 - t; return [u * u * bx + 2 * u * t * cx + t * t * tx, u * u * by + 2 * u * t * cy + t * t * ty]; }
+          line(function (c) { c.moveTo(bx, by); c.quadraticCurveTo(cx, cy, tx, ty); }, step(sc.h, 3), S * 0.022);
+          [0.3, 0.55, 0.75].forEach(function (at, j) {  // leaves come out as the stem passes them
+            var gr = clamp((g1 - at - 0.05) * 5, 0, 1);
+            if (gr <= 0) return;
+            var pt = stemAt(at), side = j % 2 ? 1 : -1, L = S * 0.13 * easeOut(gr), a = side > 0 ? -0.5 : Math.PI + 0.5;
+            var ex = pt[0] + Math.cos(a) * L, ey = pt[1] + Math.sin(a) * L;
+            paint(function (c) { c.moveTo(pt[0], pt[1]); c.quadraticCurveTo(pt[0] + Math.cos(a - 0.6) * L * 0.6, pt[1] + Math.sin(a - 0.6) * L * 0.6, ex, ey);
+                                 c.quadraticCurveTo(pt[0] + Math.cos(a + 0.6) * L * 0.6, pt[1] + Math.sin(a + 0.6) * L * 0.6, pt[0], pt[1]); c.closePath(); },
+                  step(sc.h, 3), (pt[0] + ex) / 2, (pt[1] + ey) / 2, L / 2);
+          });
+          if (fin < 0) {  // a bud, getting bigger
+            var bs = S * (0.035 + 0.05 * g1);
+            paint(function (c) { c.moveTo(tx, ty - bs * 1.6); c.quadraticCurveTo(tx + bs, ty - bs * 0.3, tx, ty + bs * 0.4); c.quadraticCurveTo(tx - bs, ty - bs * 0.3, tx, ty - bs * 1.6); c.closePath(); },
+                  sc.h, tx, ty - bs * 0.6, bs);
+          } else {
+            var open = Math.min(1.1, easeOut(fp(sc, 0, 0.8)) + Math.exp(-fin * 4) * Math.sin(fin * 14) * 0.08 * (fin > 0.8 ? 1 : 0));
+            var spin = sc.ending === "petals" ? fin * 0.5 : Math.sin(T) * 0.1, fs = S * 0.16, n = sc.petals;
+            for (i = 0; i < n; i++) {
+              var a = spin + i / n * TAU, off = sc.ending === "petals" ? fp(sc, 1.5 + i * 0.3, 5 + i * 0.3) : 0;
+              var px = tx + Math.cos(a) * fs * 0.6 * open, py = ty + Math.sin(a) * fs * 0.6 * open;
+              if (off > 0) { px += off * W * 0.5 + Math.sin(off * 8 + i) * S * 0.08; py += off * H * 0.35 - Math.sin(off * Math.PI) * S * 0.15; a += off * 5; }
+              paint(ell(px, py, fs * 0.55 * open + 1, fs * 0.28 * open + 1, a), step(sc.h, i % 2 ? 0 : 4), px, py, fs * 0.5);
+            }
+            paint(circ(tx, ty, fs * 0.35 * (0.5 + 0.5 * open)), step(sc.h, 1), tx, ty, fs * 0.35);
+            face(tx, ty, fs * 0.33, Math.sin(T));
+            if (sc.ending === "garden") {
+              for (i = 0; i < 9; i++) {
+                var gx = W * (0.05 + i * 0.1125) + (i >= 4 ? W * 0.0 : 0), gq = fp(sc, 0.6 + ((i * 5) % 9) * 0.15, 1.6 + ((i * 5) % 9) * 0.15);
+                if (Math.abs(gx - bx) < S * 0.2 || gq <= 0) continue;
+                var gh = S * (0.14 + 0.1 * hash(i + sc.h)) * easeOut(gq), gsw = Math.sin(T * 1.5 + i) * S * 0.015;
+                line(function (c) { c.moveTo(gx, sc.g); c.lineTo(gx + gsw, sc.g - gh); }, step(sc.h, 3), S * 0.012);
+                flower(gx + gsw, sc.g - gh, S * 0.07, step(sc.h, i + 2), 5 + i % 3, easeOut(clamp(gq * 1.5 - 0.5, 0, 1)), T * 0.3 + i);
+              }
+            }
+            if (sc.ending === "butterflies") {
+              for (i = 0; i < 5; i++) {
+                var bq = fp(sc, 0.8 + i * 0.25, 5.8 + i * 0.25);
+                if (bq <= 0) continue;
+                var ba = -Math.PI / 2 + (i - 2) * 0.55, bd = bq * S * 1.1;
+                butterfly(tx + Math.cos(ba) * bd + Math.sin(bq * 12 + i) * S * 0.04, ty + Math.sin(ba) * bd - bq * S * 0.3 + Math.cos(bq * 9 + i) * S * 0.03,
+                          S * 0.07 * Math.min(1, bq * 6), step(sc.h, i + 1), T * 12 + i);
+              }
+            }
+          }
+          sc.fx = tx; sc.fy = ty;
+        }
+      },
+      tree: {
+        steps: [6, 8], endings: ["blossom", "fruit", "lights"], fin: "shimmer",
+        make: function (sc) { sc.spread = rand(0.35, 0.55); sc.shrink = rand(0.69, 0.75); sc.seed = rand(0, 100); sc.tips = []; },
+        draw: function (sc) {
+          var c = ctx, lv = sc.lv + 1, maxD = sc.n, segs = [], tips = [], fin = sc.fin;
+          // Grow the branches: a branch at depth d is as long as lv - d allows.
+          function grow(x, y, ang, len, d, id) {
+            var gr = clamp(lv - d, 0, 1);
+            if (gr <= 0 || d >= maxD) return;
+            ang += Math.sin(T * 1.3 + d + id * 0.1) * 0.015 * d;
+            var ex = x + Math.cos(ang) * len * gr, ey = y + Math.sin(ang) * len * gr;
+            (segs[d] = segs[d] || []).push([x, y, ex, ey]);
+            if (gr < 1 || d === maxD - 1) { tips.push([ex, ey, id]); return; }
+            var r1 = hash(id * 2 + sc.seed), r2 = hash(id * 2 + 1 + sc.seed);
+            grow(ex, ey, ang - sc.spread * (0.7 + 0.6 * r1), len * sc.shrink * (0.85 + 0.3 * r2), d + 1, id * 2);
+            grow(ex, ey, ang + sc.spread * (0.7 + 0.6 * r2), len * sc.shrink * (0.85 + 0.3 * r1), d + 1, id * 2 + 1);
+          }
+          grow(sc.x, sc.g, -Math.PI / 2 + wob(sc, 10, 4) * 0.04, S * 0.19, 0, 1);
+          segs.forEach(function (list, d) {
+            line(function (c) { list.forEach(function (s) { c.moveTo(s[0], s[1]); c.lineTo(s[2], s[3]); }); }, step(sc.h, d < 3 ? 3 : 0), Math.max(1.5, S * 0.032 * Math.pow(0.7, d)));
+          });
+          if (fin < 0 && sc.k > 1) {  // leaves at the newest tips
+            tips.forEach(function (t, i) { if (i % 2 === 0) paint(circ(t[0], t[1], S * 0.012), step(sc.h, 1), t[0], t[1], S * 0.012); });
+          }
+          if (fin >= 0) {
+            tips.forEach(function (t, i) {
+              var r0 = hash(t[2] + sc.seed), at = r0 * 0.8, q = easeOut(fp(sc, at, at + 0.4));
+              if (sc.ending === "blossom") {
+                paint(circ(t[0], t[1], S * 0.02 * q), step(sc.h, 1 + i % 3), t[0], t[1], S * 0.02);
+                if (fin > 1.8 && fin < 4.5 && Math.random() < 0.015) emit({ k: "petal", x: t[0], y: t[1], vx: S * rand(0.05, 0.2), vy: S * 0.15, s: S * 0.012, c: color(step(sc.h, 1 + i % 3)), life: 2.5, fl: 3, vr: 2 });
+              } else if (sc.ending === "lights") {
+                var tw = 0.5 + 0.5 * Math.sin(T * 4 + r0 * 20);
+                glow(t[0], t[1], S * 0.04 * q * (0.6 + tw * 0.6), step(sc.h, i), 0.7);
+                paint(circ(t[0], t[1], S * 0.009 * q), step(sc.h, i), t[0], t[1], S * 0.01);
+              } else if (i % 6 === 0) {  // fruit, which ripens and then drops and bounces
+                var fr = S * 0.03 * q, fy = t[1], drop = fin - (1.8 + r0 * 1.2);
+                if (drop > 0) {
+                  var fall = sc.g - fr - t[1], tFall = Math.sqrt(2 * fall / (S * 3));
+                  if (drop < tFall) fy = t[1] + 0.5 * S * 3 * drop * drop;
+                  else { var b = drop - tFall, v = S * 3 * tFall * 0.45; fy = sc.g - fr - Math.max(0, v * b - 0.5 * S * 3 * b * b); }
+                }
+                paint(circ(t[0], fy, fr), step(sc.h, 5), t[0], fy, fr);
+                shine(t[0] - fr * 0.35, fy - fr * 0.35, fr * 0.2, fr * 0.14, -0.6);
+              }
+            });
+          }
+          var hy = sc.g - S * 0.19 * (1 + sc.shrink + sc.shrink * sc.shrink) * 0.8;
+          sc.fx = sc.x; sc.fy = Math.max(hy, sc.g - S * 0.19 * Math.min(lv, 4) * 0.7);
+        }
+      }
+    },
+    fill: {
+      rocket: {
+        steps: [6, 9], endings: ["launch", "loop"], sfx: "puff", fin: "fwoosh",
+        make: function () {},
+        onStep: function (sc) {
+          var p = sc.k / sc.n;
+          for (var i = 0; i < 3 + sc.k; i++) {
+            var side = i % 2 ? 1 : -1;
+            emit({ k: "puff", x: sc.x + side * S * 0.05, y: sc.g - S * 0.02, vx: side * S * rand(0.2, 0.5) * (0.5 + p), vy: -S * rand(0, 0.1), drag: 2, s: S * rand(0.025, 0.05) * (0.6 + p), c: "rgb(230,230,230)", life: 1.2, a: 0.6 });
+          }
+        },
+        draw: function (sc) {
+          var c = ctx, p = level(sc), rw = S * 0.15, rh = S * 0.42, fin = sc.fin, q;
+          var px = sc.x + Math.sin(T * 47) * S * 0.005 * p * p, py = sc.g - S * 0.07 + wob(sc, 20, 6) * S * 0.01, rot = 0, flame = 0.03 + 0.18 * p;
+          line(function (c) { c.moveTo(sc.x - S * 0.22, sc.g); c.lineTo(sc.x + S * 0.22, sc.g); }, step(sc.h, 4), S * 0.014);
+          if (sc.ending === "launch" && (q = fp(sc, 0.6, 3.4)) > 0) {
+            py -= Math.pow(q, 2.2) * (H + rh * 2);
+            flame = 0.3;
+          }
+          if (sc.ending === "loop" && (q = fp(sc, 0.5, 5.2)) > 0) {  // up, round a loop, and away
+            var R = S * 0.3, ox = sc.x - R, oy = H / 2, vx = 0, vy = -1, by0 = sc.g - S * 0.07;
+            if (q < 0.2) { py = lerp(by0, oy, easeInOut(q / 0.2)); px = sc.x; }
+            else if (q < 0.8) { var th = (q - 0.2) / 0.6 * TAU; px = ox + Math.cos(th) * R; py = oy - Math.sin(th) * R; vx = -Math.sin(th); vy = -Math.cos(th); }
+            else { var e2 = (q - 0.8) / 0.2; px = sc.x; py = oy - e2 * e2 * H; }
+            rot = Math.atan2(vy, vx) + Math.PI / 2;
+            flame = 0.25;
+            emit({ k: "dot", x: px - Math.sin(rot) * -S * 0.06, y: py + Math.cos(rot) * S * 0.06, s: S * 0.016, c: color(step(sc.h, Math.floor(T * 10))), life: 1.2 });
+          }
+          if (fin >= 0 && Math.random() < 0.6) emit({ k: "puff", x: px - Math.sin(rot) * -S * 0.08, y: py + Math.cos(rot) * S * 0.08, vx: S * rand(-0.1, 0.1), vy: S * 0.1, s: S * 0.04, c: "rgb(230,230,230)", life: 1, a: 0.5 });
+          c.save(); c.translate(px, py); c.rotate(rot);
+          if (p > 0.02 || fin >= 0) {  // the flame, bigger with every step
+            var fl = S * flame * (1 + 0.15 * Math.sin(T * 40)), fw = rw * 0.32;
+            glow(0, fl * 0.4, fl * 1.2, step(sc.h, 2), 0.5);
+            paint(function (c) { c.moveTo(-fw, 0); c.quadraticCurveTo(-fw * 0.8, fl * 0.6, 0, fl); c.quadraticCurveTo(fw * 0.8, fl * 0.6, fw, 0); c.closePath(); }, step(sc.h, 2), 0, fl / 2, fw);
+            paint(function (c) { c.moveTo(-fw * 0.5, 0); c.quadraticCurveTo(-fw * 0.4, fl * 0.4, 0, fl * 0.6); c.quadraticCurveTo(fw * 0.4, fl * 0.4, fw * 0.5, 0); c.closePath(); }, step(sc.h, 3), 0, fl / 3, fw / 2);
+          }
+          paint(poly([[-rw / 2, -rh * 0.3], [-rw * 0.95, S * 0.02], [-rw / 2, -rh * 0.02]]), step(sc.h, 1), -rw * 0.7, -rh * 0.15, rw * 0.3);
+          paint(poly([[rw / 2, -rh * 0.3], [rw * 0.95, S * 0.02], [rw / 2, -rh * 0.02]]), step(sc.h, 1), rw * 0.7, -rh * 0.15, rw * 0.3);
+          paint(function (c) { c.moveTo(-rw / 2, 0); c.lineTo(-rw / 2, -rh * 0.6); c.bezierCurveTo(-rw / 2, -rh * 0.85, -rw * 0.1, -rh * 0.97, 0, -rh);
+                               c.bezierCurveTo(rw * 0.1, -rh * 0.97, rw / 2, -rh * 0.85, rw / 2, -rh * 0.6); c.lineTo(rw / 2, 0); c.closePath(); }, sc.h, 0, -rh / 2, rh / 2);
+          paint(circ(0, -rh * 0.58, rw * 0.24), step(sc.h, 2), 0, -rh * 0.58, rw * 0.24);
+          al(1); c.strokeStyle = style.ink; c.lineWidth = S * 0.008; c.beginPath(); c.arc(0, -rh * 0.58, rw * 0.24, 0, TAU); c.stroke();
+          face(0, -rh * 0.59, rw * 0.22, 0);
+          c.restore();
+          sc.fx = px; sc.fy = py - rh / 2;
+        }
+      },
+      jar: {
+        steps: [6, 9], endings: ["release", "heart"], fin: "shimmer",
+        make: function (sc) {
+          sc.flies = [];
+          for (var i = 0; i < 60; i++) sc.flies.push([rand(0.7, 1.6), rand(0.6, 1.4), rand(0, TAU), rand(0, TAU), randInt(0, 3)]);
+          sc.adds = [];
+        },
+        onStep: function (sc) { sc.adds.push(T); },
+        draw: function (sc) {
+          var c = ctx, p = level(sc), jw = S * 0.34, jh = S * 0.44, x = sc.x, top = sc.g - jh, fin = sc.fin, open = fp(sc, 0, 1.2);
+          var count = Math.min(sc.flies.length, 3 + sc.k * 6);
+          glow(x, top + jh / 2, jw * (0.5 + 0.9 * p), step(sc.h, 1), 0.3 * p * (1 - fp(sc, 2, 6)));
+          // The glass.
+          var glass = rrect(x - jw / 2, top, jw, jh, S * 0.06);
+          paint(glass, step(sc.h, 0), x, top + jh / 2, jw / 2, 0.15);
+          line(glass, step(sc.h, 0), S * 0.01);
+          shine(x - jw * 0.32, top + jh * 0.4, jw * 0.03, jh * 0.25, 0);
+          for (var i = 0; i < count; i++) {
+            var f = sc.flies[i], step0 = Math.max(0, Math.floor((i - 3) / 6)), born = sc.adds[step0] || 0;
+            var fx = x + Math.sin(T * f[0] + f[2]) * jw * 0.36, fy = top + jh * 0.5 + Math.sin(T * f[1] + f[3]) * jh * 0.38;
+            var arrive = i < 3 ? 1 : easeOut(clamp((T - born) / 0.6, 0, 1));
+            fx = lerp(x, fx, arrive); fy = lerp(top - S * 0.02, fy, arrive);
+            var big = 1;
+            if (sc.ending === "release" && fin > 0) {
+              var e = easeOut(clamp((fin - 0.4 - i * 0.03) / 1.5, 0, 1));
+              fx = lerp(fx, W / 2 + Math.sin(T * 0.7 * f[0] + f[2]) * W * 0.45, e);
+              fy = lerp(fy, H / 2 + Math.sin(T * 0.6 * f[1] + f[3]) * H * 0.4 - fp(sc, 4, 6) * H * 0.3, e);
+              big = 1 + e * 0.8;
+            }
+            if (sc.ending === "heart" && fin > 0) {  // they gather into a heart
+              var s = i / count * TAU, hx = 16 * Math.pow(Math.sin(s), 3), hy = -(13 * Math.cos(s) - 5 * Math.cos(2 * s) - 2 * Math.cos(3 * s) - Math.cos(4 * s));
+              var pul = (1 + 0.08 * Math.sin(T * 6)) * S * 0.018, e2 = easeInOut(fp(sc, 0.4 + i * 0.01, 1.9 + i * 0.01));
+              fx = lerp(fx, x + hx * pul, e2); fy = lerp(fy, H / 2 - S * 0.12 + hy * pul, e2);
+              big = 1 + e2 * 0.5;
+            }
+            var fc = step(sc.h, f[4] + 1), tw = 0.75 + 0.25 * Math.sin(T * 5 + f[2] * 3);
+            glow(fx, fy, S * 0.035 * big * tw, fc, 0.6);
+            ctx.fillStyle = color(fc); al(1); dot(ctx, fx, fy, S * 0.008 * big);
+            ctx.fillStyle = "#ffffff"; dot(ctx, fx, fy, S * 0.0035 * big);
+          }
+          // The lid, which pops off at the finale.
+          c.save();
+          var lw = jw * 0.82, lh = S * 0.06, ly = top - lh * 0.7, keepA = A;
+          if (open > 0) {
+            c.translate(x - open * S * 0.3, ly + lh / 2 - Math.sin(open * Math.PI * 0.7) * S * 0.45 + open * open * S * 0.4);
+            c.rotate(-open * 2.5); c.translate(-x, -(ly + lh / 2));
+            A *= 1 - open;
+          }
+          paint(rrect(x - lw / 2, ly, lw, lh, S * 0.015), step(sc.h, 3), x, ly + lh / 2, lw / 2);
+          A = keepA;
+          c.restore();
+          sc.fx = x; sc.fy = top + jh * 0.4;
+        }
+      }
+    },
+    line: {
+      train: {
+        steps: [5, 8], endings: ["depart", "wave"], sfx: "thud", fin: "toot",
+        make: function (sc) { sc.placed = []; sc.dx = 0; },
+        onStep: function (sc) { sc.placed[sc.k] = T; sc.puff = true; },
+        draw: function (sc) {
+          var c = ctx, n = sc.n, cw = Math.min(S * 0.2, W * 0.88 / n), chh = cw * 0.7, wr = cw * 0.12, fin = sc.fin;
+          var yb = sc.g - wr * 1.5, front = sc.x + (clamp(sc.lv, 0, n - 1) + 1) * cw / 2, dx = 0, i;
+          if (sc.ending === "depart") dx = Math.pow(fp(sc, 0.5, 5), 1.8) * (W + n * cw);
+          front += dx;
+          var turn = (front - sc.x) / wr;
+          line(function (c) { c.moveTo(0, sc.g); c.lineTo(W, sc.g); }, step(sc.h, 4), S * 0.01);
+          function wheel(wx) {
+            paint(circ(wx, sc.g - wr, wr), step(sc.h, 3), wx, sc.g - wr, wr);
+            al(1); c.strokeStyle = style.ink; c.lineWidth = Math.max(1, wr * 0.2);
+            c.beginPath(); c.moveTo(wx - Math.cos(turn) * wr * 0.7, sc.g - wr - Math.sin(turn) * wr * 0.7); c.lineTo(wx + Math.cos(turn) * wr * 0.7, sc.g - wr + Math.sin(turn) * wr * 0.7); c.stroke();
+          }
+          function bounce(j) { return sc.ending === "wave" && fin > 0 && fin < 4 ? -jump(frac((fin - j * 0.1) / 0.45)) * S * 0.04 : 0; }
+          for (i = n - 1; i >= 1; i--) {  // the cars, newest at the back
+            var at = sc.placed[i];
+            if (at === undefined) continue;
+            var arrive = easeOut(clamp((T - at) / 0.4, 0, 1)), x0 = front - (i + 1) * cw - (1 - arrive) * S * 0.6, yo = bounce(i), x1 = x0 + cw * 0.06, w = cw * 0.88;
+            line(function (c) { c.moveTo(x0 + cw * 0.9, yb - chh * 0.3 + yo); c.lineTo(x0 + cw * 1.1, yb - chh * 0.3 + yo); }, step(sc.h, 4), S * 0.01);
+            if (i % 3 === 2) paint(rrect(x1, yb - chh + yo, w, chh, chh * 0.45), step(sc.h, i), x1 + w / 2, yb - chh / 2 + yo, w / 2);
+            else paint(rrect(x1, yb - chh + yo, w, chh, S * 0.01), step(sc.h, i), x1 + w / 2, yb - chh / 2 + yo, w / 2);
+            if (i % 3 === 1) {  // a load of balls on top
+              for (var j = 0; j < 3; j++) paint(circ(x1 + w * (0.22 + j * 0.28), yb - chh + yo - chh * 0.1, chh * 0.22), step(sc.h, i + j + 1), x1 + w * (0.22 + j * 0.28), yb - chh + yo, chh * 0.22);
+            } else if (i % 3 === 0) {  // windows
+              for (j = 0; j < 2; j++) paint(rrect(x1 + w * (0.15 + j * 0.45), yb - chh * 0.8 + yo, w * 0.28, chh * 0.4, S * 0.006), step(sc.h, i + 2), x1 + w * (0.3 + j * 0.45), yb - chh * 0.6 + yo, w * 0.14);
+            }
+            wheel(x1 + w * 0.22); wheel(x1 + w * 0.78);
+          }
+          // The engine, with a face on the front.
+          var ex = front - cw, ey = bounce(0), boilerH = chh * 0.75;
+          paint(rrect(ex + cw * 0.3, yb - chh * 1.08 - S * 0.012 + ey, cw * 0.18, chh * 0.4, S * 0.006), step(sc.h, 4), ex + cw * 0.39, yb - chh + ey, cw * 0.09);
+          paint(rrect(ex + cw * 0.05, yb - boilerH + ey, cw * 0.9, boilerH, boilerH * 0.4), sc.h, ex + cw / 2, yb - boilerH / 2 + ey, cw / 2);
+          paint(rrect(ex - cw * 0.02, yb - chh * 1.25 + ey, cw * 0.36, chh * 1.25, S * 0.01), step(sc.h, 1), ex + cw * 0.16, yb - chh * 0.6 + ey, cw * 0.18);
+          paint(rrect(ex + cw * 0.04, yb - chh * 1.1 + ey, cw * 0.2, chh * 0.35, S * 0.006), step(sc.h, 2), ex + cw * 0.14, yb - chh * 0.9 + ey, cw * 0.1);
+          var fx = front - cw * 0.08, fy = yb - boilerH / 2 + ey;
+          paint(circ(fx, fy, boilerH * 0.5), step(sc.h, 2), fx, fy, boilerH * 0.5);
+          face(fx, fy - boilerH * 0.06, boilerH * 0.42, 1);
+          wheel(ex + cw * 0.3); wheel(ex + cw * 0.75);
+          var chim = [ex + cw * 0.39, yb - chh * 1.1 + ey];
+          if (sc.puff || (fin > 0 && fin < 4.5 && Math.random() < (sc.ending === "wave" ? 0.15 : 0.25))) {
+            sc.puff = false;
+            emit({ k: sc.ending === "wave" && fin > 0 ? "heart" : "puff", x: chim[0], y: chim[1], vx: -S * rand(0.05, 0.15), vy: -S * rand(0.2, 0.35), drag: 0.8, s: S * rand(0.025, 0.04), c: sc.ending === "wave" && fin > 0 ? color(step(sc.h, randInt(0, 5))) : "rgb(235,235,235)", life: 1.4, a: 0.8 });
+          }
+          sc.fx = front - (Math.min(sc.k, n - 1) + 1.5) * cw; sc.fy = yb - chh / 2;
+        }
+      },
+      caterpillar: {
+        steps: [6, 9], endings: ["butterfly", "dance"], fin: "shimmer",
+        make: function (sc) { sc.placed = []; },
+        onStep: function (sc) { sc.placed[sc.k] = T; },
+        draw: function (sc) {
+          var c = ctx, n = sc.n, r = Math.min(S * 0.09, W * 0.88 / (1.6 * (n + 1))), sp = r * 1.6, fin = sc.fin, i;
+          var count = Math.min(sc.k, n) + 1, base = sc.g - r * 1.1, headX = sc.x + (clamp(sc.lv, 0, n) + 1) * sp / 2 - r;
+          var gather = sc.ending === "butterfly" ? easeInOut(fp(sc, 0.3, 1.4)) : 0, mx = sc.x, my = base - S * 0.15;
+          var pts = [];
+          for (i = count - 1; i >= 0; i--) {
+            var at = sc.placed[i], pop = i === 0 || at === undefined ? 1 : easeOut(clamp((T - at) / 0.3, 0, 1)) + squash((T - at) / 0.3 - 1);
+            var x = headX - i * sp, y = base - Math.max(0, Math.sin(T * 3.5 - i * 0.7)) * r * 0.35, hue = i ? step(sc.h, 1 + i % 2) : sc.h;
+            if (sc.ending === "dance" && fin > 0) {
+              var env = fp(sc, 0, 0.6) * (1 - fp(sc, 4.5, 6));
+              y -= (Math.sin(fin * 5 - i * 0.6) * 0.5 + 0.5) * r * 2.2 * env;
+              hue = step(sc.h, i + Math.floor(fin * 4));
+              if (Math.random() < 0.02) emit({ k: "star", x: x, y: y - r, vy: -S * 0.2, s: S * 0.018, c: color(hue), life: 1, vr: 3 });
+            }
+            x = lerp(x, mx, gather); y = lerp(y, my, gather);
+            pts.push([x, y, r * pop * (1 - gather * 0.4), hue, i]);
+          }
+          if (gather < 1) {
+            pts.forEach(function (s) {
+              var x = s[0], y = s[1], rr = s[2];
+              if (s[4]) line(function (c) { c.moveTo(x - rr * 0.4, y + rr * 0.6); c.lineTo(x - rr * 0.5, y + rr * 1.1); c.moveTo(x + rr * 0.4, y + rr * 0.6); c.lineTo(x + rr * 0.5, y + rr * 1.1); }, step(sc.h, 4), Math.max(1.5, rr * 0.15), 1 - gather);
+              paint(circ(x, y, rr), s[3], x, y, rr, 1 - gather * 0.5);
+              if (!s[4]) {  // the head
+                line(function (c) { c.moveTo(x - rr * 0.3, y - rr * 0.8); c.lineTo(x - rr * 0.5, y - rr * 1.5); c.moveTo(x + rr * 0.3, y - rr * 0.8); c.lineTo(x + rr * 0.6, y - rr * 1.45); }, step(sc.h, 4), Math.max(1.5, rr * 0.12));
+                paint(circ(x - rr * 0.5, y - rr * 1.5, rr * 0.16), step(sc.h, 2), x, y, rr * 0.16);
+                paint(circ(x + rr * 0.6, y - rr * 1.45, rr * 0.16), step(sc.h, 2), x, y, rr * 0.16);
+                face(x + rr * 0.1, y - rr * 0.1, rr * 0.6, 1);
+              }
+            });
+          }
+          if (gather > 0) {  // a cocoon, then a butterfly
+            var out = fp(sc, 2.3, 3), fly = fp(sc, 3.4, 6);
+            if (out < 1) paint(ell(mx + Math.sin(T * 16) * S * 0.006 * gather, my, S * 0.07 * gather, S * 0.12 * gather), step(sc.h, 3), mx, my, S * 0.1, gather * (1 - out));
+            if (out > 0) {
+              if (once(sc, "out")) burst(mx, my, sc.h, 24, 0.6);
+              butterfly(mx + Math.sin(fly * 7) * S * 0.15 * fly, my - Math.pow(fly, 1.6) * H * 0.9 + Math.sin(T * 2) * S * 0.02, S * 0.22 * easeOut(out), step(sc.h, 1), T * (fly > 0 ? 10 : 4));
+            }
+          }
+          sc.fx = headX - count * sp; sc.fy = base;
+        }
+      }
+    },
+    sky: {
+      stars: {
+        steps: [6, 9], endings: ["shooting", "spin"], fin: "shimmer",
+        make: function (sc) {
+          var n = sc.n, form = pick(["ring", "zigzag", "spiral", "wander"]), i, pts = [];
+          for (i = 0; i < n; i++) {
+            var u, v;
+            if (form === "ring") { var a = -Math.PI / 2 + i / n * TAU; u = Math.cos(a); v = Math.sin(a); }
+            else if (form === "zigzag") { u = -1 + 2 * i / (n - 1); v = (i % 2 ? 0.6 : -0.6) + rand(-0.15, 0.15); }
+            else if (form === "spiral") { var b = i * 1.15; u = Math.cos(b) * (0.25 + 0.75 * i / (n - 1)); v = Math.sin(b) * (0.25 + 0.75 * i / (n - 1)); }
+            else {
+              var tries = 0;
+              do { u = rand(-1, 1); v = rand(-1, 1); tries++; }
+              while (tries < 50 && pts.some(function (q) { return Math.hypot(q[0] - u, q[1] - v) < 0.45; }));
+            }
+            pts.push([u, v]);
+          }
+          sc.form = form; sc.pts = pts; sc.placed = [];
+          sc.sky = [];
+          for (i = 0; i < 40; i++) sc.sky.push([rand(0, 1), rand(0, 1), rand(0, TAU)]);
+          sc.dirs = pts.map(function () { return rand(0.2, 1.2); });
+          sc.spin = 0; sc.grow = 1;
+          // Where star i is on the screen now.
+          sc.at = function (i) {
+            var u = sc.pts[i][0] * S * 0.45 * sc.grow, v = sc.pts[i][1] * S * 0.33 * sc.grow, cx = sc.x, cy = H / 2 - S * 0.03;
+            return [cx + u * Math.cos(sc.spin) - v * Math.sin(sc.spin), cy + u * Math.sin(sc.spin) + v * Math.cos(sc.spin)];
+          };
+        },
+        onStep: function (sc) { sc.placed[sc.k - 1] = T; var p = sc.at(sc.k - 1); emit({ k: "ring", x: p[0], y: p[1], s: S * 0.12, c: color(step(sc.h, 2)), life: 0.5 }); },
+        draw: function (sc) {
+          var c = ctx, fin = sc.fin;
+          sc.spin = sc.ending === "spin" ? Math.pow(fp(sc, 0, 3.5), 2) * TAU * 1.5 : 0;
+          sc.grow = 1 + (sc.ending === "spin" ? fp(sc, 0, 3.5) * 0.3 : 0);
+          c.fillStyle = "#ffffff";
+          sc.sky.forEach(function (s) { al(0.25 + 0.2 * Math.sin(T * 2 + s[2])); dot(c, s[0] * W, s[1] * H, S * 0.003); });
+          al(1);
+          var gone = sc.ending === "spin" && fin > 3.6, lines = 1 - (sc.ending === "shooting" ? fp(sc, 0.4, 1.5) : 0);
+          if (!gone) {
+            for (var i = 1; i < sc.n; i++) {  // the lines join each new star to the one before
+              if (sc.placed[i] === undefined && !(fin >= 0 && i === sc.n - 1)) break;
+              var at = sc.placed[i] !== undefined ? sc.placed[i] : T, d = clamp((T - at) / 0.35, 0, 1), a = sc.at(i - 1), b = sc.at(i);
+              line(function (c) { c.moveTo(a[0], a[1]); c.lineTo(lerp(a[0], b[0], d), lerp(a[1], b[1], d)); }, step(sc.h, 1), S * 0.008, 0.7 * lines);
+            }
+            if (sc.form === "ring" && fin >= 0) {
+              var cl = clamp(fin / 0.4, 0, 1), a2 = sc.at(sc.n - 1), b2 = sc.at(0);
+              line(function (c) { c.moveTo(a2[0], a2[1]); c.lineTo(lerp(a2[0], b2[0], cl), lerp(a2[1], b2[1], cl)); }, step(sc.h, 1), S * 0.008, 0.7 * lines);
+            }
+          }
+          if (sc.ending === "spin" && fin > 3.6 && once(sc, "boom")) {
+            for (var k = 0; k < sc.n; k++) { var q = sc.at(k); burst(q[0], q[1], step(sc.h, k), 12, 0.5); }
+            effect(sc, "pop", 0, 0.6);
+          }
+          for (i = 0; i < sc.n; i++) {
+            var pl = sc.placed[i];
+            if (pl === undefined || gone) continue;
+            var p = sc.at(i), u = (T - pl) / 0.3, R = S * 0.045 * (u < 1 ? easeOut(u) : 1 + squash(u - 1)) * (1 + 0.08 * Math.sin(T * 3 + i)) * (fin >= 0 ? 1.2 : 1);
+            if (sc.ending === "shooting" && fin > 0.6 + i * 0.22) {  // off they go, one by one
+              var e = fin - 0.6 - i * 0.22, ang = sc.dirs[i], dist = e * e * S * 2.2 + e * S * 0.3;
+              var sx = p[0] + Math.cos(ang) * dist, sy = p[1] + Math.sin(ang) * dist;
+              line(function (c) { c.moveTo(sx, sy); c.lineTo(sx - Math.cos(ang) * Math.min(dist, S * 0.3), sy - Math.sin(ang) * Math.min(dist, S * 0.3)); }, step(sc.h, i), S * 0.012, 0.8);
+              p = [sx, sy];
+            }
+            glow(p[0], p[1], R * 2.4, step(sc.h, i), 0.35);
+            paint(starPath(p[0], p[1], R, R * 0.45, 5, Math.sin(T * 0.8 + i) * 0.2), step(sc.h, i % 2 ? 2 : 0), p[0], p[1], R);
+          }
+          var next = sc.at(Math.min(sc.k, sc.n - 1));
+          sc.fx = next[0]; sc.fy = next[1];
+        }
+      },
+      rainbow: {
+        steps: [5, 8], endings: ["sun", "slide"], fin: "shimmer",
+        make: function (sc) { sc.placed = []; },
+        onStep: function (sc) { sc.placed[sc.k - 1] = T; },
+        draw: function (sc) {
+          var c = ctx, n = sc.n, R0 = Math.min(S * 0.46, W * 0.45), bw = S * 0.3 / n, cx = sc.x, cy = sc.g, fin = sc.fin, i;
+          if (sc.ending === "sun" && fin >= 0) {  // the sun comes up behind it
+            var e = easeOut(fp(sc, 0, 1.5)), sr = S * 0.11, sy = cy - R0 * 0.35 * e - S * 0.02;
+            glow(cx, sy, sr * 3, step(sc.h, 2), 0.5 * e);
+            ctx.globalAlpha = A * e; ctx.fillStyle = color(step(sc.h, 2)); ctx.beginPath();
+            for (var j = 0; j < 12; j++) {
+              var a = j / 12 * TAU + T * 0.4;
+              ctx.moveTo(cx + Math.cos(a - 0.12) * sr * 1.2, sy + Math.sin(a - 0.12) * sr * 1.2); ctx.lineTo(cx + Math.cos(a) * sr * 1.8, sy + Math.sin(a) * sr * 1.8); ctx.lineTo(cx + Math.cos(a + 0.12) * sr * 1.2, sy + Math.sin(a + 0.12) * sr * 1.2);
+            }
+            ctx.fill(); al(1);
+            paint(circ(cx, sy, sr * e), step(sc.h, 2), cx, sy, sr);
+            if (e > 0.9) face(cx, sy, sr * 0.5, Math.sin(T));
+            if (fin > 1 && fin < 4 && Math.random() < 0.5) {
+              var ba = Math.PI + Math.random() * Math.PI, rr = R0 - Math.floor(Math.random() * n) * bw;
+              emit({ k: "star", x: cx + Math.cos(ba) * rr, y: cy + Math.sin(ba) * rr, vy: S * 0.05, s: S * 0.015, c: "#ffffff", life: 0.8, vr: 3 });
+            }
+          }
+          for (i = 0; i < n; i++) {  // bands, from the outside in
+            var at = sc.placed[i];
+            if (at === undefined) break;
+            var g = easeOut(clamp((T - at) / 0.5, 0, 1)), rad = R0 - (i + 0.5) * bw;
+            line(function (c) { c.arc(cx, cy, rad, Math.PI, Math.PI + Math.PI * g); }, step(sc.h, i), bw * 0.92);
+          }
+          [-1, 1].forEach(function (side) {  // clouds at both ends, waiting for the rainbow
+            var pf = 1 + wob(sc, 15, 5) * 0.08, x = cx + side * (R0 - S * 0.15), y = cy - S * 0.02, s = S * 0.07 * pf;
+            paint(function (c) { circ(x - s, y, s * 0.8)(c); circ(x, y - s * 0.4, s)(c); circ(x + s, y, s * 0.8)(c); }, step(sc.h, 4), x, y, s * 1.5);
+          });
+          if (sc.ending === "slide" && fin > 0.4) {  // a happy ball slides over the top
+            var q = easeInOut(fp(sc, 0.4, 2.6)), th = Math.PI + Math.PI * q, br = S * 0.06, ball = R0 + br * 0.9;
+            var bx = cx + Math.cos(th) * ball, by = cy + Math.sin(th) * ball;
+            if (fin > 2.6) {
+              var b = fin - 2.6;
+              bx += b * S * 0.3; by += -Math.abs(Math.sin(b * 5)) * S * 0.1 * Math.exp(-b) + b * b * S * 0.4;
+              if (once(sc, "land")) { burst(bx, by, sc.h, 24, 0.7); effect(sc, "pop", 0, 0.6); }
+            }
+            paint(circ(bx, by, br), step(sc.h, 2), bx, by, br);
+            face(bx, by, br * 0.5, 1);
+          }
+          var nr = R0 - (Math.min(sc.k, n - 1) + 0.5) * bw;
+          sc.fx = cx; sc.fy = cy - nr;
+        }
+      }
+    }
+  };
+
+  // ==================================================================
+  //  THE SHOW
+  // ==================================================================
+  var sceneNames = lineup(SCENES), sceneDefs = flatten(SCENES);
+  var styleNames = shuffle(Object.keys(STYLES)), schemeNames = shuffle(Object.keys(SCHEMES));
+  var partyNames = shuffle(Object.keys(PARTIES)), flourishNames = shuffle(Object.keys(FLOURISHES));
+  var cur = null, prev = null, upcoming = null, count = 0, T = performance.now() / 1000;
+
+  function makeScene(i) {
+    var name = sceneNames[i % sceneNames.length], def = sceneDefs[name];
+    var inst = instrument(Math.floor((i + 1) / INSTRUMENT_EVERY));
+    var sc = {
+      i: i, name: name, def: def, n: randInt(def.steps[0], def.steps[1]), k: 0, lv: 0, vel: 0, hit: -99, since: 99, fin: -1, finAt: 0, flags: {},
+      ending: pick(def.endings), party: partyNames[i % partyNames.length], flourish: flourishNames[i % flourishNames.length],
+      style: STYLES[styleNames[Math.floor(i / STYLE_EVERY) % styleNames.length]], schemeName: schemeNames[i % schemeNames.length],
+      h: rand(0, 360), x: W / 2, g: H / 2 + S * 0.38, inst: inst, figure: FIGURES[pick(inst.def.figures)], scale: SCALES[pick(Object.keys(SCALES))]
+    };
+    sc.fx = sc.x; sc.fy = H / 2;
+    // The lowest note, kept low enough that the finale's top notes fit.
+    var top = sc.n + 4, L = sc.scale.length, span = 12 * Math.floor(top / L) + sc.scale[top % L];
+    sc.m0 = clamp(randInt(55, 64) + inst.reg, LOWEST + 7, HIGHEST - span);
+    scheme = SCHEMES[sc.schemeName];
+    def.make(sc);
+    for (var d = -4; d <= top; d++) (function (d) { tasks.push(function () { noteFor(sc, d); }); })(d);
+    return sc;
+  }
+  function begin() {
+    if (cur) { prev = cur; prev.goneAt = T; }
+    cur = upcoming || makeScene(count);
+    cur.born = T;
+    count = cur.i + 1;
+    upcoming = makeScene(count);
+  }
+
+  // One step of the scene. x and y are where the finger landed, if a
+  // finger did it.
+  function stepScene(x, y, idle) {
+    var sc = cur, loud = idle ? IDLE_LEVEL : 1, h = sc.h;
+    scheme = SCHEMES[sc.schemeName];
+    if (x !== undefined) {  // sparkle where the finger landed, and fly to the scene
+      emit({ k: "ring", x: x, y: y, s: S * 0.14, c: color(step(h, 2)), life: 0.45 });
+      burst(x, y, h, sc.fin >= 0 ? 12 : 8, 0.5);
+      emit({ k: "comet", x: x, y: y, x0: x, y0: y, x1: sc.fx, y1: sc.fy, s: S * 0.018, c: color(step(h, 1)), life: 0.35 });
+    }
+    var pan = panOf(x === undefined ? sc.fx : x);
+    if (sc.finAt || sc.k >= sc.n) {  // during the finale a tap adds a bright note
+      if (x !== undefined) sound(function () { play(noteFor(sc, sc.n - 1 + randInt(0, 4)), 0, 0.5 * loud, pan); });
+      return;
+    }
+    if (x === undefined) emit({ k: "ring", x: sc.fx, y: sc.fy, s: S * 0.16, c: color(step(h, 2)), life: 0.5 });
+    sc.k++;
+    sc.hit = T;
+    if (sc.def.onStep) sc.def.onStep(sc);
+    var k = sc.k;
+    sound(function () { stepSound(sc, k, loud, pan); });
+    if (sc.k >= sc.n) finale(sc, loud);
+  }
+  function stepSound(sc, k, loud, pan) {
+    var deg = k - 1, list = sc.figure.slice(), used = {}, boost = 0.8 + 0.2 * k / sc.n;
+    if (k > sc.n * 0.45) list.push([0, -2, 0.5]);  // fuller as it goes
+    if (k > sc.n * 0.75) list.push([0.02, -4, 0.45]);
+    list.forEach(function (f) {
+      var key = (deg + f[1]) + ":" + f[0];
+      if (used[key]) return;
+      used[key] = true;
+      play(noteFor(sc, deg + f[1]), f[0], loud * f[2] * boost, pan);
+    });
+    var fx = typeof sc.def.sfx === "function" ? sc.def.sfx(sc) : sc.def.sfx;
+    if (fx) play(effects[fx], 0, loud * 0.8, pan);
+  }
+  function finale(sc, loud) {
+    sc.finAt = T;
+    sc.fin = 0;
+    sc.loud = running ? loud : 0;
+    var pan = panOf(sc.fx);
+    sound(function () {
+      FLOURISHES[sc.flourish](sc.n - 1).forEach(function (f) { play(noteFor(sc, f[1]), 0.15 + f[0], sc.loud * f[2], pan * 0.5); });
+      var fin = typeof sc.def.fin === "object" ? sc.def.fin[sc.ending] : sc.def.fin;
+      if (fin) play(effects[fin], 0.1, sc.loud * 0.8, pan);
+    });
+  }
+
+  // ---- Main loop ----
+  var running = false, last = 0, idleAt = 0, lastAuto = 0;
+
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, Math.max(0, (ms - last) / 1000)), pnow = performance.now();
+    last = ms;
+    T = pnow / 1000;
+    touches.forEach(function (h) { h.resting = pnow - h.since > REST_MS; });
+    if (cur.finAt && T - cur.finAt > FINALE_S) begin();
+    // By itself: before the first tap (silently), and a while after the last.
+    if (pnow > idleAt && !cur.finAt && T - cur.born > 1.2 && T - lastAuto > IDLE_STEP_MS / 1000 && T - cur.hit > IDLE_STEP_MS / 1000) {
+      lastAuto = T;
+      stepScene(undefined, undefined, true);
+    }
+    work(4);
+    forget();
+
+    // The scene moves aside from a resting hand, and back when it lifts.
+    var push = 0;
+    touches.forEach(function (h) { if (h.resting && Math.abs(cur.x - h.x) < S * 0.35 && h.y > H * 0.25) push += cur.x >= h.x ? 1 : -1; });
+    if (push) cur.x += (push > 0 ? 1 : -1) * S * 0.3 * dt;
+    else cur.x += (W / 2 - cur.x) * Math.min(1, dt * 0.8);
+    cur.x = clamp(cur.x, W / 2 - W * 0.2, W / 2 + W * 0.2);
+
+    var c = ctx;
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+    c.fillStyle = "#000000";
+    c.fillRect(0, 0, W, H);
+    if (prev && T - prev.goneAt > FADE_S) prev = null;
+    [prev, cur].forEach(function (sc) {
+      if (!sc) return;
+      // The level springs to each new step, overshooting a little.
+      for (var s = dt; s > 0; s -= 1 / 120) {
+        var h = Math.min(s, 1 / 120);
+        sc.vel += ((sc.k - sc.lv) * 90 - sc.vel * 12) * h;
+        sc.lv += sc.vel * h;
+      }
+      sc.since = T - sc.hit;
+      sc.fin = sc.finAt ? T - sc.finAt : -1;
+      sc.g = H / 2 + S * 0.38;
+      A = sc === prev ? clamp(1 - (T - sc.goneAt) / FADE_S, 0, 1) : clamp((T - sc.born) / FADE_S, 0, 1);
+      scheme = SCHEMES[sc.schemeName];
+      style = sc.style;
+      c.lineCap = "round"; c.lineJoin = "round";
+      c.globalAlpha = A;
+      sc.def.draw(sc);
+      c.setTransform(DPR, 0, 0, DPR, 0, 0);
+      if (sc.fin >= 0) PARTIES[sc.party](sc, sc.fin, dt);
+    });
+    A = 1;
+    drawParts(dt);
+  }
+  // Let go of notes no scene can play any more.
+  var forgotAt = 0;
+  function forget() {
+    if (performance.now() - forgotAt < 5000) return;
+    forgotAt = performance.now();
+    var keep = {};
+    [prev, cur, upcoming].forEach(function (sc) { if (sc) keep[sc.inst.id] = true; });
+    Object.keys(notes).forEach(function (k) { if (!keep[notes[k].inst]) delete notes[k]; });
+    Object.keys(instruments).forEach(function (k) { if (!keep[k]) delete instruments[k]; });
+  }
+
+  // ---- Input ----
+  var touches = new Map();  // fingers and palms now on the screen
+
+  function down(e) {
+    e.preventDefault();
+    var pnow = performance.now(), x = e.clientX, y = e.clientY, same = false;
+    // A hand lands as several touches at once, and shifts as it rests. Those
+    // near one that's still down are part of it and not new taps.
+    touches.forEach(function (h) {
+      var d = Math.hypot(h.x - x, h.y - y);
+      if (d < S * (pnow - h.since < LAND_MS ? 0.3 : 0.12)) same = true;
+    });
+    touches.set(e.pointerId, { x: x, y: y, since: pnow, resting: false });
+    if (same) return;
+    idleAt = pnow + IDLE_MS;
+    T = pnow / 1000;
+    if (!running) {  // starts on touching, so a hand that stays down can start it too
+      running = true;
+      document.getElementById("overlay").className = "hidden";
+      initAudio();
+    }
+    stepScene(x, y, false);
+  }
+  function up(e) { touches.delete(e.pointerId); }
+  window.addEventListener("pointerdown", down);
+  window.addEventListener("pointermove", function (e) { var h = touches.get(e.pointerId); if (h) { h.x = e.clientX; h.y = e.clientY; } });
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
+  // In case an "up" was missed: no fingers left means no touches.
+  function lifted(e) { if (!e.touches.length) touches.clear(); wakeAudio(); }
+  window.addEventListener("touchend", lifted);
+  window.addEventListener("touchcancel", lifted);
+  window.addEventListener("blur", function () { touches.clear(); });
+  window.addEventListener("click", wakeAudio);
+  // Stop Safari scrolling, zooming or opening menus under small hands.
+  document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  resize();
+  begin();
+  requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>
