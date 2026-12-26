@@ -553,25 +553,25 @@
     }
   };
 
-  // Each page load uses four of the effects, one per sound, so a given
-  // picture always makes the same noise.
-  var names = shuffle(Object.keys(EFFECTS)).slice(0, 4);
-  var live = [], deck = [], lastName = null;
+  // Each page load uses two of the effects. The four sounds are split
+  // between them, so each picture has two noises of its own.
+  var names = shuffle(Object.keys(EFFECTS)).slice(0, 2);
+  var live = [], deck = [], lastSound = -1;
 
-  function nextName() {
-    // Deal through all four effects before repeating any.
+  function nextSound() {
+    // Deal through all four sounds before repeating any.
     if (!deck.length) {
-      deck = shuffle(names);
-      if (deck[deck.length - 1] === lastName) deck.reverse();
+      deck = shuffle([0, 1, 2, 3]);
+      if (deck[deck.length - 1] === lastSound) deck.reverse();
     }
-    return (lastName = deck.pop());
+    return (lastSound = deck.pop());
   }
   function spawn(x, y) {
-    var name = nextName(), fx = EFFECTS[name](x, y);
+    var sound = nextSound(), name = names[sound % names.length], fx = EFFECTS[name](x, y);
     fx.x = x; fx.y = y; fx.age = 0;
     live.push(fx);
     if (live.length > MAX_EFFECTS) live.shift();
-    playSound(names.indexOf(name), y);
+    playSound(sound, y);
   }
 
   // ---- Main loop ----
