@@ -3733,6 +3733,18 @@
           if (up < 1) turned(up * 0.3, -0.2 - jump(up * 0.6) * 0.5, up * 4, 1, 1, function () { box(0, 0.03, 0.3, 0.06, 0.01, step(sc.h, 2)); });
         });
       }
+    },
+    birds: {
+      time: 2,
+      move: function (u) { ctx.translate(Math.sin(u * 9) * S * 0.02 * (1 - u), -H * (1 - easeOut(clamp(u / 0.7, 0, 1)))); },
+      over: function (u, sc) {
+        var y = -H / S * (1 - easeOut(clamp(u / 0.7, 0, 1))), off = clamp((u - 0.7) / 0.3, 0, 1);
+        [-1, 1].forEach(function (k) {
+          var x = k * (0.2 + 0.5 * off), by = y - 0.5 - off * off * 0.9;
+          if (!off) curve([[x, by + 0.04], [k * 0.1, y - 0.12]], step(sc.h, 3), 0.006);
+          bird(x, by, 0.07, step(sc.h, k + 1), T * 20 + k, k);
+        });
+      }
     }
   };
   function comeOrGo(sc, draw) {
