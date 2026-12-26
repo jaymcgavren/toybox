@@ -46,7 +46,8 @@
   "use strict";
 
   // ---- Tunables ----
-  var TURN_MS     = 10000; // each effect gets the screen to itself this long
+  var TURN_MS     = 60000; // each effect, and its sound, gets the screen to itself this long
+  var SCHEME_MS   = 10000; // each color scheme lasts this long
   var MAX_EFFECTS = 5;     // effects on screen at once
   var MAX_VOICES  = 8;     // sounds playing at once
   var VOLUME      = 0.75;  // overall loudness, 0 to 1
@@ -1355,15 +1356,13 @@
   var names = effectLineup();
   var live = [];
 
-  // Color schemes take turns too, in their own shuffled order. They last as
-  // long as an effect but change halfway through its turn, so each scheme
-  // carries over from one effect to the next. The number of schemes (14)
-  // and effects (39) share no factor, so an effect returns in new colors
-  // each loop.
+  // Color schemes take turns too, faster, in their own shuffled order. They
+  // are offset by half their length, so a scheme never changes at the same
+  // moment as the effect and always carries over from one to the next.
   var schemeNames = shuffle(Object.keys(SCHEMES));
 
   function turnNumber() { return Math.floor(performance.now() / TURN_MS); }
-  function schemeTurn() { return Math.floor(performance.now() / TURN_MS + 0.5) % schemeNames.length; }
+  function schemeTurn() { return Math.floor(performance.now() / SCHEME_MS + 0.5) % schemeNames.length; }
   function spawn(x, y) {
     var turn = turnNumber(), name = names[turn % names.length], fx = EFFECTS[name](x, y);
     fx.x = x; fx.y = y; fx.age = 0;
