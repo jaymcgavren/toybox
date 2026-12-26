@@ -2486,6 +2486,30 @@
           var ns = (Math.min(sc.k + start, 7) * 3) % 8 - 3.5;
           aim(sc, ns * 0.1, -0.15);
         })
+      },
+      sheep: {
+        steps: [6, 9], endings: ["clouds", "bounce"], sfx: "puff", fin: { clouds: "pop", bounce: "boing" },
+        make: function () {},
+        draw: local(function (sc, p, f, h) {
+          var r = 0.09 + 0.17 * p, w = wob(sc, 15, 5) * 0.08, off = sc.ending === "clouds" && f > 0.25, cy = -0.1 - r * 0.8, rot = 0, i;
+          if (f > 0 && sc.ending === "bounce") { var b = Math.abs(Math.sin(f * 3.2)); cy -= b * 0.3 * (1 - fp(sc, 4.5, 6)); rot = f * 1.6; w = (1 - clamp(b * 4, 0, 1)) * 0.14; }
+          function wool(x, y, z, hue, a) { paint(function (c) { for (var j = 0; j < 9; j++) { var t = j / 9 * TAU; circ((x + Math.cos(t) * z * 0.72) * S, (y + Math.sin(t) * z * 0.72) * S, z * 0.36 * S)(c); } circ(x * S, y * S, z * 0.75 * S)(c); }, hue, x * S, y * S, z * S, a); }
+          if (off) {
+            if (once(sc, "off")) spray(sc, 0, cy, 30, 0.7);
+            for (i = 0; i < 7; i++) { var g = f - 0.25, a = -Math.PI / 2 + (i - 3) * 0.5, d = easeOut(Math.min(1, g / 0.8)) * 0.34; cloud(Math.cos(a) * d * 1.3 + Math.sin(T + i) * 0.02, cy + Math.sin(a) * d - g * g * 0.03, 0.05 + 0.012 * (i % 3), step(h, i)); }
+            cy = -0.2; r = 0.09;
+          }
+          turned(0, cy, rot, 1 + w, 1 - w, function () {
+            [-0.55, -0.25, 0.25, 0.55].forEach(function (k) { curve([[k * r, r * 0.6], [k * r, r * 0.8 + 0.1]], step(h, 3), 0.024); });
+            if (off) oval(0, 0, 0.13, 0.085, step(h, 1)); else wool(0, 0, r, h);
+            var fr = 0.075, fy = off ? -0.07 : -r * 0.12, fx = off ? 0.1 : 0;
+            [-1, 1].forEach(function (k) { oval(fx + k * fr * 1.15, fy, fr * 0.45, fr * 0.24, step(h, 3), k * 0.4); });
+            oval(fx, fy, fr, fr * 1.12, step(h, 3));
+            smile(fx, fy, fr * 0.85, Math.sin(T));
+            if (!off) wool(fx, fy - fr * 1.05, fr * 0.62, h); else ball(fx, fy - fr, 0.03, h);
+          });
+          aim(sc, 0, cy);
+        })
       }
     }
   };
