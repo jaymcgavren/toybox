@@ -3690,8 +3690,14 @@
   // the ground in units of S, lean }, all optional.
   var GROWS = {
     plain: function () { return {}; },
-    stretch: function (s) { var k = 1 + 0.24 * Math.exp(-s * 5) * Math.sin(s * 15); return { ky: k, kx: 1 / k }; }
+    stretch: function (s) { var k = 1 + 0.24 * Math.exp(-s * 5) * Math.sin(s * 15); return { ky: k, kx: 1 / k }; },
+    twirl: function (s) {  // once round, like a dancer
+      var k = s < 0.65 ? Math.cos(easeInOut(s / 0.65) * TAU) : 1;
+      return { kx: Math.abs(k) < 0.04 ? 0.04 : k };
+    }
   };
+  // Scenes that fill the screen or go below the ground. They don't twirl.
+  var WIDE = ["vine", "crystals", "reef", "beard", "moon", "noodle", "porridge", "sleepingbeauty", "carrot", "turnip", "stars", "beanstalk", "train", "jar"];
   function growing(sc) {
     if (sc.since > 2) return;
     var m = GROWS[sc.growth](sc.since);
@@ -3722,7 +3728,7 @@
       i: i, name: name, def: def, n: randInt(def.steps[0], def.steps[1]), k: 0, lv: 0, vel: 0, hit: -99, since: 99, fin: -1, finAt: 0, hurry: 0, flags: {},
       ending: pick(def.endings), party: partyNames[i % partyNames.length], flourish: flourishNames[i % flourishNames.length],
       style: STYLES[styleNames[Math.floor(i / STYLE_EVERY) % styleNames.length]], schemeName: schemeNames[i % schemeNames.length],
-      growth: growNames[i % growNames.length],
+      growth: growNames[i % growNames.length] === "twirl" && WIDE.indexOf(name) >= 0 ? "stretch" : growNames[i % growNames.length],
       backdrop: SUITS[name] || backdropNames[i % backdropNames.length],
       h: rand(0, 360), x: W / 2, g: H / 2 + S * 0.38, inst: inst, figure: FIGURES[pick(inst.def.figures)], scale: SCALES[pick(Object.keys(SCALES))]
     };
