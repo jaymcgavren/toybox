@@ -1914,6 +1914,38 @@
           var way = tips[sc.k % 2];
           aim(sc, way[0], way[1]);
         })
+      },
+      cactus: {
+        steps: [5, 8], endings: ["flowers", "hat"], sfx: "bloop", fin: "shimmer",
+        make: function () {},
+        draw: local(function (sc, p, f, h) {
+          // Where each pair of arms starts: across, up (a share of the height), reach, height, and more up.
+          var CACTUS_ARMS = [[0, 0.22, 0.27, 0.17, 0], [0, 0.48, 0.17, 0.12, 0], [0.27, 0.22, 0.11, 0.08, 0.09], [0.05, 0.93, 0.07, 0.05, 0]];
+          var tall = 0.26 + 0.3 * p, w = 0.085, d = f > 0 && sc.ending === "hat" ? Math.sin(f * 6) : 0, tips = [[0, -tall]], i;
+          curve([[edges(sc).l, 0.01], [-0.3, -0.005], [0.3, 0.005], [edges(sc).r, 0]], step(h, 4), 0.014);
+          turned(0, 0, d * 0.1 + wob(sc, 14, 5) * 0.03, 1, 1 - Math.abs(d) * 0.05, function () {
+            for (i = 0; i < 8; i++) {  // arms, one for each step: big low ones, high ones, then buds
+              var q = got(sc, i), s = i % 2 ? 1 : -1, m = CACTUS_ARMS[i >> 1], reach = Math.min(1, q * 2), up = m[3] * clamp(q * 2 - 1, 0, 1.2) * (1 + d * s * 0.3), x0 = s * m[0], y0 = -tall * m[1] - m[4], x1 = x0 + s * m[2] * reach;
+              if (q <= 0) continue;
+              curve([[x0, y0], [x1, y0 + 0.01], [x1, y0 - 0.02 - up * 0.3], [x1, y0 - 0.02 - up]], h, 0.055);
+              tips.push([x1, y0 - 0.05 - up]);
+            }
+            box(0, 0, w * 2, tall, w, h);
+            for (i = 0; i < 9; i++) { var sx = (i % 3 - 1) * w * 0.55, sy = -tall * (0.1 + 0.09 * i); if (Math.abs(sy + tall * 0.68) > 0.05) mark([[sx - 0.008, sy], [sx + 0.008, sy - 0.008]], 0.004, null, 0.6); }
+            smile(0, -tall * 0.7, 0.085, Math.sin(T));
+            if (f > 0) tips.forEach(function (t, j) { var b = popUp((f - 0.1 - j * 0.12) / 0.4); if (b > 0 && (j || sc.ending !== "hat")) flower(t[0] * S, t[1] * S, 0.07 * S * b, step(h, j + 1), 6, 1, f * 0.5); });
+            if (f > 0 && sc.ending === "hat") {
+              var fall = drops(clamp(f / 0.5, 0, 1)) * 0.6 - tall + 0.02;
+              oval(0, fall, 0.19, 0.035, step(h, 2)); blob([[-0.09, fall], [-0.06, fall - 0.15], [0.06, fall - 0.15], [0.09, fall]], step(h, 2)); curve([[-0.06, fall - 0.035], [0.06, fall - 0.035]], step(h, 1), 0.016);
+              [-1, 1].forEach(function (s) { curve([[s * 0.13, -tall * 0.4], [s * 0.14, -tall * 0.4 + 0.001]], step(h, 1), 0.01); });
+            }
+          });
+          if (f > 0 && sc.ending === "flowers") for (i = 0; i < 8; i++) {  // the desert blooms too
+            var fx = (i % 2 ? 1 : -1) * (0.24 + 0.07 * i * 0.9), fq = popUp((f - 0.8 - i * 0.12) / 0.4);
+            if (fq > 0) { curve([[fx, 0], [fx, -0.1 * fq]], step(h, 3), 0.01); flower(fx * S, -0.1 * fq * S, 0.055 * S * fq, step(h, i), 5, 1, f); }
+          }
+          aim(sc, (sc.k % 2 ? 1 : -1) * 0.15, -tall * CACTUS_ARMS[Math.min(sc.k, 7) >> 1][1]);
+        })
       }
     },
     fill: {
