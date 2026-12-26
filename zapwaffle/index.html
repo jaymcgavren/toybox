@@ -2399,6 +2399,37 @@
           }
           aim(sc, hx, hy);
         })
+      },
+      snail: {
+        steps: [6, 9], endings: ["pinwheel", "zoom"], sfx: "bloop", fin: { pinwheel: "shimmer", zoom: "fwoosh" },
+        make: function () {},
+        draw: local(function (sc, p, f, h) {
+          var rings = 1 + sc.k, R = 0.06 + 0.2 * p, x = 0, spin = 0, i, e = edges(sc), span = e.r - e.l + 1.2;
+          if (f > 0) {
+            spin = f * f * 1.6;
+            if (sc.ending === "zoom" && f > 0.6) {  // off one side and back in the other
+              x = Math.pow(f - 0.6, 2) * 0.9; if (x > e.r + 0.6) x = x - span < 0 || f > 4 ? Math.min(0, x - span) : ((x - e.l + 0.6) % span) + e.l - 0.6;
+              for (i = 0; i < 2; i++) toss(sc, { k: "star", x: x - 0.25, y: rand(-0.35, 0), vx: -0.4, s: 0.016, c: color(step(h, randInt(0, 5))), life: 0.7 });
+            }
+          }
+          var inch = Math.sin(T * 2.5) * 0.015, cy = -0.06 - R * 0.95;
+          blob([[x - 0.3 - R * 0.35, 0], [x - 0.1, -0.09], [x + R * 0.5, -0.1], [x + R + 0.02, -0.17], [x + R + 0.13 + inch, -0.17], [x + R + 0.15 + inch, 0.01]], step(h, 3));
+          var hx = x + R + 0.08 + inch, hy = -0.13;
+          [-0.03, 0.04].forEach(function (d, j) { var w = Math.sin(T * 2 + j) * 0.012; curve([[hx + d * 0.6, hy], [hx + d + w, hy - 0.1]], step(h, 3), 0.014); eye((hx + d + w) * S, (hy - 0.11) * S, 0.024 * S); });
+          mark([[hx - 0.005, hy + 0.05], [hx + 0.03, hy + 0.065], [hx + 0.055, hy + 0.045]], 0.007);
+          turned(x, cy, spin, 1, 1, function () {
+            for (i = rings; i >= 1; i--) ball(0, 0, R * i / rings, step(h, i % 2 ? i : i + 1));
+            if (f > 0) for (i = 0; i < 8; i++) {  // blades, so the spin shows
+              var a = i / 8 * TAU, q = fp(sc, 0, 0.5) * R * (sc.ending === "pinwheel" ? 1.25 : 1);
+              blob([[0, 0], [Math.cos(a) * q * 0.7, Math.sin(a) * q * 0.7], [Math.cos(a + 0.35) * q * 1.1, Math.sin(a + 0.35) * q * 1.1], [Math.cos(a + 0.6) * q * 0.55, Math.sin(a + 0.6) * q * 0.55]], step(h, i));
+            }
+            var pts = [];
+            for (i = 0; i <= 34; i++) { var b = i / 34 * TAU * 2.4; pts.push([Math.cos(b) * R * 0.92 * i / 34, Math.sin(b) * R * 0.92 * i / 34]); }
+            mark(pts, 0.007, "#ffffff", 0.75);
+          });
+          if (f > 0.5 && f < 4.5 && sc.ending === "pinwheel") { var o = f * 9; toss(sc, { k: "dot", x: Math.cos(o) * R, y: cy + Math.sin(o) * R, vx: -Math.sin(o) * 0.8, vy: Math.cos(o) * 0.8, s: 0.012, c: color(step(h, Math.floor(o))), life: 1, drag: 0.8 }); }
+          aim(sc, x, cy);
+        })
       }
     }
   };
