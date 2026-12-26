@@ -3190,7 +3190,6 @@
             for (i = 0; i < 6; i++) { var s = i % 2 ? 1 : -1, t = 0.25 + Math.floor(i / 2) * 0.25; candy(got1(7) , s * (w + 0.07) * (1 - t), -wall + 0.02 - (0.58 - wall + 0.02) * t, function () { blob([[-0.034, 0.01], [-0.03, -0.045], [0.03, -0.045], [0.034, 0.01]], step(h, i + 1)); }); }
             [-1, 1].forEach(function (k) { candy(got1(8), k * w, 0, function () { curve([[0, 0], [0, -0.2], [k * 0.01, -0.26], [k * 0.055, -0.26], [k * 0.06, -0.21]], step(h, 1), 0.026); for (i = 1; i < 7; i++) mark([[-0.012, -i * 0.032], [0.012, -i * 0.032 - 0.012]], 0.007, "#ffffff", 0.9); }); });
             for (i = 0; i < 5; i++) candy(got1(9), (i - 2) * 0.075, -0.36 - 0.03 * (i % 2), function () { ball(0, 0, 0.022, step(h, i)); });
-            if (f > 0) smile(0, -0.4, 0.1, Math.sin(f * 2));
           });
           if (f > 0.4) for (i = 0; i < (sc.ending === "people" ? 5 : 2); i++) {  // out of the door and into a dance
             var g = easeOut(clamp((f - 0.4 - i * 0.25) / 0.8, 0, 1)), gx = (sc.ending === "people" ? [-0.4, 0.4, -0.2, 0.2, 0][i] : [-0.2, 0.2][i]) * g, z = 0.2 * g, hop = Math.abs(Math.sin(f * 6 + i)) * 0.04;
