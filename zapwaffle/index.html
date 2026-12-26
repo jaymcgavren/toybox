@@ -3280,7 +3280,7 @@
             [[0.45, -0.55, 0.13], [0.7, 0.1, 0.09], [0.3, 0.68, 0.11], [-0.55, -0.5, 0.1], [-0.72, 0.15, 0.12], [-0.35, 0.7, 0.08]].forEach(function (c) { if (c[0] > k * Math.sqrt(1 - c[1] * c[1]) + 0.1) spot(c[0] * r, c[1] * r, c[2] * r, "#ffffff", 0.35); });
             if (awake) {
               smile(0, -0.03, r * 0.72, Math.sin(f * 1.5));
-              var wink = sc.ending === "wink" && ((f > 1.2 && f < 1.6) || (f > 2.6 && f < 3) || (f > 4 && f < 4.4));
+              var wink = sc.ending === "wink" && f > 1.2 && f < 1.7;
               if (wink) { ball(r * 0.36, -0.03, r * 0.24, h); mark([[r * 0.18, -0.03], [r * 0.36, 0.01], [r * 0.54, -0.03]], 0.014); }
             } else {  // asleep
               [-1, 1].forEach(function (s) { mark([[s * r * 0.36 - 0.045, -0.03], [s * r * 0.36, 0.0], [s * r * 0.36 + 0.045, -0.03]], 0.01, "#ffffff", 0.9); });
@@ -3290,7 +3290,7 @@
             curve([[-r * 0.76, -r * 0.7], [0, -r * 1.02], [r * 0.64, -r * 0.8]], step(h, 2), 0.04); ball(-r * 1.14, -r * 0.76, 0.035, step(h, 2));
           });
           if (!awake && Math.random() < 0.02) toss(sc, { k: "star", x: 0.1, y: cy, vx: 0.08, vy: -0.12, s: 0.013, c: color(step(h, 2)), life: 2, vr: 1 });
-          if (sc.ending === "wink" && awake && [1.25, 2.65, 4.05].some(function (t, i) { return f > t && once(sc, "w" + i); })) { effect(sc, "bloop", 0, 0.8); for (i = 0; i < 10; i++) toss(sc, { k: "star", x: 0.12, y: cy - 0.03, vx: rand(-0.4, 0.6), vy: rand(-0.6, 0.2), s: 0.018, c: color(step(h, i)), life: 1.1, vr: 4, drag: 1 }); }
+          if (sc.ending === "wink" && awake && f > 1.25 && once(sc, "wink")) { effect(sc, "bloop", 0, 0.8); for (i = 0; i < 10; i++) toss(sc, { k: "star", x: 0.12, y: cy - 0.03, vx: rand(-0.4, 0.6), vy: rand(-0.6, 0.2), s: 0.018, c: color(step(h, i)), life: 1.1, vr: 4, drag: 1 }); }
           if (sc.ending === "jump" && f > 0.6) for (i = 0; i < 3; i++) {  // a cow and her friends jump over it
             var q = fp(sc, 0.6 + i * 0.7, 3.4 + i * 0.7), z = i ? 0.09 : 0.13;
             if (q <= 0 || q >= 1) continue;
