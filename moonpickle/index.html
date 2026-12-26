@@ -586,7 +586,7 @@
     if (!running) return;
     if (now > idleAt) {
       spawn(rand(0.2, 0.8) * W, rand(0.2, 0.8) * H);
-      idleAt = now + rand(1400, 2600);
+      idleAt = now + rand(2400, 3600);
     }
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#000000";
