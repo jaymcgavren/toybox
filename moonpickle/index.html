@@ -371,14 +371,47 @@
   window.addEventListener("resize", resize);
   resize();
 
-  function color(h, a, l) { return "hsla(" + (((h % 360) + 360) % 360) + ",100%," + (l || 58) + "%," + a + ")"; }
+  // ---- Color schemes: add, remove or edit freely ----
+  // Effects pick colors by angle, 0 to 360, around a loop of the scheme's
+  // colors. "blocks" schemes switch sharply between colors instead of
+  // blending, so contrasting ones (pink and green) don't mix to gray.
+  var SCHEMES = {
+    rainbow:    { colors: ["#ff2a2a", "#ff9500", "#ffee00", "#2bff2b", "#00e5ff", "#3a6bff", "#b030ff", "#ff2ad4"] },
+    pastel:     { colors: ["#ff9aa8", "#ffc890", "#fff090", "#98f5b0", "#98d0ff", "#cfa0ff"] },
+    greens:     { colors: ["#00ff44", "#0a9a30", "#9dff6a", "#00c853", "#c8ffb0"] },
+    blues:      { colors: ["#1e6bff", "#1040e0", "#66b8ff", "#0090ff", "#b8e0ff"] },
+    reds:       { colors: ["#ff1a1a", "#b80018", "#ff6a5a", "#e8002a", "#ff9a90"] },
+    warm:       { colors: ["#ff2a1a", "#ff7a00", "#ffd000", "#ff4a6a"] },
+    cool:       { colors: ["#00e0c0", "#1e90ff", "#6a4aff", "#00e676"] },
+    fire:       { colors: ["#c81000", "#ff4a00", "#ffb000", "#fff4c0"] },
+    ice:        { colors: ["#ffffff", "#a8e8ff", "#00d4ff", "#e0f8ff"] },
+    vaporwave:  { colors: ["#ff2ec4", "#8a3aff", "#00f0ff"] },
+    sunset:     { colors: ["#7a2aff", "#ff2a9a", "#ff7a1a", "#ffcf40"] },
+    aurora:     { colors: ["#2aff8a", "#00c8b0", "#8a4aff"] },
+    watermelon: { colors: ["#ff3355", "#1fd14a", "#c8ffb8"], blocks: true },
+    moonlight:  { colors: ["#ffffff", "#aebcd8", "#dfe6f5", "#7f93c0"] }
+  };
+  Object.keys(SCHEMES).forEach(function (name) {
+    SCHEMES[name].rgb = SCHEMES[name].colors.map(function (hex) {
+      return [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16); });
+    });
+  });
+  var scheme = SCHEMES.rainbow;  // set to each effect's own scheme before it draws
+
+  function color(angle, alpha) {
+    var list = scheme.rgb, at = (((angle % 360) + 360) % 360) / 360 * list.length;
+    var i = Math.floor(at) % list.length, mix = at - Math.floor(at), from = list[i], to = list[(i + 1) % list.length];
+    if (scheme.blocks) mix = Math.max(0, mix * 10 - 9);
+    var c = from.map(function (v, k) { return Math.round(v + (to[k] - v) * mix); });
+    return "rgba(" + c.join() + "," + alpha + ")";
+  }
   function easeOut(p) { return 1 - Math.pow(1 - p, 3); }
   function fade(p) { return Math.min(1, (1 - p) * 2.2); }
   // Neon line: a wide faint stroke under a narrow bright one.
   function glow(h, a, w) {
     ctx.lineJoin = ctx.lineCap = "round";
     ctx.strokeStyle = color(h, a * 0.3); ctx.lineWidth = w * 3; ctx.stroke();
-    ctx.strokeStyle = color(h, a, 65); ctx.lineWidth = w; ctx.stroke();
+    ctx.strokeStyle = color(h, a); ctx.lineWidth = w; ctx.stroke();
   }
   function polygon(n, r, rot, inner) {
     var steps = inner ? n * 2 : n;
@@ -392,13 +425,13 @@
 
   var EFFECTS = {
     rings: function () {
-      var h = rand(0, 360), step = rand(25, 70), n = randInt(5, 8);
+      var h = rand(0, 360), n = randInt(5, 8);
       return { life: 1.8, draw: function (p) {
         for (var i = 0; i < n; i++) {
           var q = p * 1.6 - i * 0.09;
           if (q <= 0 || q >= 1) continue;
           ctx.beginPath(); ctx.arc(0, 0, easeOut(q) * S * 0.75, 0, TAU);
-          glow(h + i * step, 1 - q, S * 0.016);
+          glow(h + i * 360 / n, 1 - q, S * 0.016);
         }
       } };
     },
@@ -420,7 +453,7 @@
         for (var i = 0; i < shown; i++) {
           var r = Math.sqrt(i / n) * S * 0.55 * (1 + p * 0.3), a = dir * (i * turn + t * 1.2);
           ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r, S * (0.014 + 0.026 * i / n), 0, TAU);
-          ctx.fillStyle = color(h + i * 2.5, fade(p)); ctx.fill();
+          ctx.fillStyle = color(h + i * 360 / n, fade(p)); ctx.fill();
         }
       } };
     },
@@ -434,14 +467,14 @@
             var q = r * (0.55 + 0.45 * Math.cos(k * a)), b = a + spin * t * (0.4 + j * 0.3);
             ctx.lineTo(Math.cos(b) * q, Math.sin(b) * q);
           }
-          ctx.fillStyle = color(h + j * 65, fade(p) * 0.35); ctx.fill();
-          glow(h + j * 65, fade(p), S * 0.007);
+          ctx.fillStyle = color(h + j * 360 / layers, fade(p) * 0.35); ctx.fill();
+          glow(h + j * 360 / layers, fade(p), S * 0.007);
         }
       } };
     },
     fireworks: function () {
       var h = rand(0, 360), bits = [], n = 60;
-      for (var i = 0; i < n; i++) bits.push({ a: rand(0, TAU), v: rand(0.25, 1), h: h + pick([0, 50, 180]) });
+      for (var i = 0; i < n; i++) bits.push({ a: rand(0, TAU), v: rand(0.25, 1), h: h + i * 360 / n });
       return { life: 2, draw: function (p) {
         ctx.lineCap = "round"; ctx.lineWidth = S * 0.024;
         bits.forEach(function (b) {
@@ -450,7 +483,7 @@
           ctx.beginPath();
           ctx.moveTo(Math.cos(b.a) * r0, Math.sin(b.a) * r0 + g0);
           ctx.lineTo(Math.cos(b.a) * r1, Math.sin(b.a) * r1 + g1);
-          ctx.strokeStyle = color(b.h, fade(p), 62); ctx.stroke();
+          ctx.strokeStyle = color(b.h, fade(p)); ctx.stroke();
         });
       } };
     },
@@ -460,7 +493,7 @@
         for (var i = 0; i < n; i++) {
           var r = easeOut(Math.min(1, p * 1.4)) * S * 0.75 * (i + 1) / n;
           polygon(sides, r, t * 0.6 + i * twist * (1 + p * 3));
-          glow(h + i * 28 + t * 60, fade(p), S * 0.009);
+          glow(h + i * 360 / n + t * 60, fade(p), S * 0.009);
         }
       } };
     },
@@ -475,7 +508,7 @@
             ctx.lineTo(u, (i - n / 2 + 0.5) * S * 0.045 * (1 + p) +
               Math.sin(u / S * TAU * k / 2 + t * sp + i * 0.45) * S * 0.16 * Math.sin(Math.PI * Math.min(1, p + 0.15)));
           }
-          glow(h + i * 30, fade(p), S * 0.01);
+          glow(h + i * 360 / n, fade(p), S * 0.01);
         }
       } };
     },
@@ -489,7 +522,7 @@
             var q = r * (1 + 0.22 * Math.sin(k1 * a + t * 3 + a1 + j) + 0.1 * Math.sin(k2 * a - t * 4));
             ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q);
           }
-          ctx.closePath(); ctx.fillStyle = color(h + j * 45 + t * 50, fade(p) * 0.6); ctx.fill();
+          ctx.closePath(); ctx.fillStyle = color(h + j * 90 + t * 50, fade(p) * 0.6); ctx.fill();
         }
       } };
     },
@@ -509,7 +542,7 @@
           var shown = Math.max(2, Math.ceil(Math.min(1, p * 5) * pts.length));
           ctx.beginPath();
           for (var j = 0; j < shown && j < pts.length; j++) ctx.lineTo(pts[j][0], pts[j][1]);
-          glow(h + i * 18, fade(p), S * 0.02);
+          glow(h + i * 360 / n, fade(p), S * 0.02);
         });
       } };
     },
@@ -517,7 +550,7 @@
       var h = rand(0, 360), bits = [];
       for (var i = 0; i < 14; i++) bits.push({
         a: i / 14 * TAU + rand(-0.2, 0.2), v: rand(0.3, 0.85), n: randInt(3, 6), star: Math.random() < 0.5 ? 0.45 : 0,
-        r: rand(0.05, 0.11), spin: rand(-5, 5), h: h + rand(0, 200)
+        r: rand(0.05, 0.11), spin: rand(-5, 5), h: h + i * 360 / 14
       });
       return { life: 2, draw: function (p, t) {
         bits.forEach(function (b) {
@@ -542,7 +575,7 @@
             var q = (j + 1) / 9, b = 0.5 * Math.sin(q * f1 * 2 + t * 2 + ph);
             ctx.beginPath();
             ctx.arc(Math.cos(b) * q * grow, Math.sin(b) * q * grow, S * (0.018 + 0.016 * Math.sin(q * f2 + t * 4)), 0, TAU);
-            ctx.fillStyle = color(h + j * 32, fade(p)); ctx.fill();
+            ctx.fillStyle = color(h + j * 40, fade(p)); ctx.fill();
           }
           ctx.restore();
         }
@@ -556,7 +589,7 @@
           var dx = gx - x, dy = gy - y, d = Math.sqrt(dx * dx + dy * dy), q = (front - d) / band;
           if (q <= 0 || q >= 1) continue;
           var r = Math.sin(Math.PI * q) * gap * 0.46;
-          ctx.fillStyle = color(h + d / S * 220, Math.min(1, fade(p) + 0.2));
+          ctx.fillStyle = color(h + d / S * 360, Math.min(1, fade(p) + 0.2));
           ctx.beginPath();
           if (square) ctx.rect(dx - r, dy - r, r * 2, r * 2); else ctx.arc(dx, dy, r, 0, TAU);
           ctx.fill();
@@ -570,10 +603,15 @@
   var names = shuffle(Object.keys(EFFECTS)), recipes = chooseRecipes(names.length);
   var live = [];
 
-  function currentTurn() { return Math.floor(performance.now() / TURN_MS) % names.length; }
+  // Color schemes take turns too, in their own shuffled order. There are more
+  // schemes than effects, so an effect returns in new colors each loop.
+  var schemeNames = shuffle(Object.keys(SCHEMES));
+
+  function turnsSoFar() { return Math.floor(performance.now() / TURN_MS); }
   function spawn(x, y) {
-    var turn = currentTurn(), name = names[turn], fx = EFFECTS[name](x, y);
+    var turns = turnsSoFar(), turn = turns % names.length, name = names[turn], fx = EFFECTS[name](x, y);
     fx.x = x; fx.y = y; fx.age = 0;
+    fx.scheme = SCHEMES[schemeNames[turns % schemeNames.length]];
     live.push(fx);
     if (live.length > MAX_EFFECTS) live.shift();
     playSound(turn, y);
@@ -599,6 +637,7 @@
     live.forEach(function (fx) {
       ctx.save();
       ctx.translate(fx.x, fx.y);
+      scheme = fx.scheme;
       fx.draw(fx.age / fx.life, fx.age);
       ctx.restore();
     });
