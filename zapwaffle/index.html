@@ -3698,7 +3698,8 @@
     bounce: function (s) {
       var land = s > 0.4 ? squash((s - 0.4) * 1.3) : 0;
       return { y: -0.12 * jump(s / 0.4) - 0.03 * jump((s - 0.4) / 0.25), ky: 1 - land, kx: 1 + land };
-    }
+    },
+    wobble: function (s) { return { lean: 0.22 * Math.exp(-s * 3.5) * Math.sin(s * 15) }; }
   };
   // Scenes that fill the screen or go below the ground. They don't twirl.
   var WIDE = ["vine", "crystals", "reef", "beard", "moon", "noodle", "porridge", "sleepingbeauty", "carrot", "turnip", "stars", "beanstalk", "train", "jar"];
