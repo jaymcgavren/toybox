@@ -3898,6 +3898,23 @@
           ball(0, -0.12, 0.085, h); oval(0, -0.12, 0.045, 0.085, step(h, 1)); oval(0, -0.12, 0.015, 0.085, h);
         });
       }
+    },
+    train: {
+      time: 9, wide: 0.75,
+      draw: function (h, t) {
+        var i;
+        function wheels(x) { [-0.032, 0.032].forEach(function (k) { ball(x + k, -0.014, 0.016, step(h, 3)); }); }
+        for (i = 0; i < 4; i++) {
+          var x = -0.32 + i * 0.13, y = -0.02 - Math.abs(Math.sin(t * 8 + i)) * 0.005;
+          curve([[x, y - 0.02], [x + 0.13, y - 0.02]], step(h, 3), 0.008);
+          animal(x, y - 0.02, 0.1, step(h, i + 2), ["round", "point", "long", "pig"][i], { arms: 0.6 + 0.4 * Math.sin(t * 6 + i), look: 1 });
+          box(x, y, 0.105, 0.05, 0.008, step(h, i)); wheels(x);
+        }
+        box(0.2, -0.02, 0.12, 0.06, 0.02, h); box(0.165, -0.06, 0.06, 0.06, 0.006, step(h, 1)); box(0.232, -0.07, 0.022, 0.045, 0.004, step(h, 2));
+        box(0.165, -0.085, 0.034, 0.024, 0.003, step(h, 4)); shape([[0.255, -0.045], [0.295, -0.004], [0.255, -0.004]], step(h, 2)); wheels(0.2);
+        for (i = 0; i < 4; i++) { var q = frac(t * 1.2 + i / 4); al(0.5 * (1 - q)); ctx.fillStyle = "#ffffff"; dot(ctx, (0.232 - q * 0.12) * S, (-0.125 - q * 0.09) * S, (0.01 + 0.022 * q) * S); }
+        al(1);
+      }
     }
   };
   var visitorNames = shuffle(Object.keys(VISITORS)), guest = null, guests = 0, guestAt = performance.now() / 1000 + 9;
