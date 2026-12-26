@@ -819,6 +819,88 @@
     }
   });
 
+  // ---- Chicken: pecks, and lays eggs that hatch into chicks ----
+  addVoice("cluck", 0.5, function (v, f, t) {
+    var b = near(f, 480), w = through(v, "lowpass", 1800);
+    [0, 0.16].forEach(function (d) { cry(w, "sawtooth", t + d, 0.07, 0.7, [b * 0.8, b * 1.3, b * 0.9]); });
+  });
+  addVoice("bagawk", 0.9, function (v, f, t) {
+    var b = near(f, 480), w = through(v, "lowpass", 1900);
+    [0, 0.13].forEach(function (d) { cry(w, "sawtooth", t + d, 0.07, 0.6, [b * 0.8, b * 1.2, b * 0.9]); });
+    cry(w, "sawtooth", t + 0.27, 0.4, 0.7, [b, b * 1.75, b * 1.6, b]);
+  });
+  addVoice("crow", 1.3, function (v, f, t) {  // cock-a-doodle-doo
+    var b = near(f, 480), w = through(v, "lowpass", 1900);
+    cry(w, "sawtooth", t, 0.12, 0.6, [b, b * 1.2]);
+    cry(w, "sawtooth", t + 0.15, 0.1, 0.6, [b * 1.3, b * 1.35]);
+    cry(w, "sawtooth", t + 0.28, 0.16, 0.6, [b * 1.5, b * 1.6]);
+    cry(w, "sawtooth", t + 0.47, 0.6, 0.7, [b * 1.7, b * 1.9, b * 1.6, b * 1.1]);
+  });
+  addVoice("peep", 0.3, function (v, f, t) { tone(v, "sine", near(f, 1900), t, 0.008, 0.45, 0.035, [0.85, 1.2, 0.06]); });
+  // A little one hurries after whoever is in front of it.
+  function follow(p, lead, t, dt) {
+    if (p.toss || !lead) return;
+    var dx = lead.x - p.x, dy = lead.y + (lead.act ? lead.size * 0.3 : 0) - p.y, d = Math.hypot(dx, dy), gap = (lead.size + p.size) * (lead.act ? 0.45 : 0.42);
+    if (d > gap) {
+      var far = Math.min(d - gap, S * dt * (0.25 + 1.5 * (d - gap) / S));
+      p.x += dx / d * far; p.y += dy / d * far;
+      p.lift = Math.abs(Math.sin(t * 13 + p.born * 9)) * p.size * 0.18;
+      p.rot = 0.12 * Math.sin(t * 13 + p.born * 9);
+    } else { p.lift *= 0.8; p.rot *= 0.8; }
+  }
+  function hatch(p, t, dt) {
+    var u = t - p.laid;
+    if (u < 1.2) return;
+    if (u < 2) { p.rot = 0.25 * Math.sin(u * 30); return; }
+    if (p.stage === 0) { p.stage = 1; turnInto(p, "🐣"); say(p.owner, "crunch", 0.6); say(p.owner, "peep", 0.6, 0.15); sparkle(p.x, p.y, "#fff4d0", 8); }
+    if (u < 3) { p.rot = 0.1 * Math.sin(u * 12); return; }
+    if (p.stage === 1) { p.stage = 2; turnInto(p, "🐥"); say(p.owner, "peep", 0.6); p.owner.brood.push(p); }
+    var k = p.owner.brood.indexOf(p);
+    follow(p, k > 0 && there(p.owner.brood[k - 1]) ? p.owner.brood[k - 1] : p.owner, t, dt);
+  }
+  function turnInto(p, e) { var i = placeOf[plain(e)]; if (drawable(i)) p.i = i; p.rot = 0; poke(p); }
+  act("chicken", "🐔 🐓", {
+    voice: "cluck",
+    start: function (o) { o.eggs = 0; o.brood = []; o.rooster = ALL[o.i].e === "🐓"; o.to = spot(o, 0.2, 0.4); },
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello":
+          o.rot = 0.08 * Math.sin(u * 18);
+          if (u > 0.4) does(o, "strut");
+          break;
+        case "strut":  // a few steps, two pecks at the ground
+          k = u % 1.3;
+          if (k < 0.8) {
+            trot(o, u, 11, 0.04);
+            if (go(o, o.to.x, o.to.y, 0.2, dt)) o.to = spot(o, 0.2, 0.4);
+          } else {
+            o.rot = o.face * 0.4 * Math.abs(Math.sin((k - 0.8) / 0.5 * TAU));
+            if (counts(o, Math.floor(u / 1.3))) say(o, "cluck", 0.5);
+          }
+          if (u > 2.6 && o.eggs < 3) does(o, "lay");
+          break;
+        case "lay":
+          if (o.rooster) {  // crows, and up comes the sun
+            k = Math.sin(clamp(u / 1.2, 0, 1) * Math.PI);
+            o.sy = 1 + 0.15 * k; o.rot = -o.face * 0.25 * k;
+            if (counts(o, 0)) { say(o, "crow", 0.8); puff(o, "🌞", 1); o.eggs++; }
+            if (u > 1.4) does(o, "strut");
+            break;
+          }
+          o.sy = 0.88; o.sx = 1.08; o.rot = 0.05 * Math.sin(u * 40);
+          if (u < 0.7) break;
+          say(o, "bagawk", 0.7);
+          o.eggs++;
+          k = bring(o, "🥚", o.x - o.face * o.size * 0.35, o.y + o.size * 0.35, S * 0.09);
+          if (k) { k.laid = t; k.stage = 0; k.also = hatch; }
+          o.to = spot(o, 0.25, 0.45);
+          does(o, "strut");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
