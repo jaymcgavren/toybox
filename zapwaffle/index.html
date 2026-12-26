@@ -855,6 +855,23 @@
         c.lineWidth = w + S * 0.004; c.strokeStyle = "#20202a"; c.stroke();
         c.lineWidth = w * 0.8; c.strokeStyle = tint(h, 0.2); c.stroke();
       }
+    },
+    paper: {  // sheets of cut paper in a stack
+      ink: "#151515",
+      paint: function (c, build, h, x, y, r) {
+        var o = clamp(r * 0.09, S * 0.003, S * 0.011), base = c.globalAlpha;
+        [[2.6, "#000000", 0.45], [1.7, shade(h, 0.42), 1], [0.85, shade(h, 0.68), 1], [0, color(h), 1]].forEach(function (k) {
+          c.save(); c.translate(o * k[0] * 0.7, o * k[0]); path(c, build); c.restore();
+          c.globalAlpha = base * k[2]; c.fillStyle = k[1]; c.fill();
+        });
+        c.globalAlpha = base * 0.7; c.lineWidth = Math.max(1, S * 0.002); c.strokeStyle = tint(h, 0.6); c.stroke();
+        c.globalAlpha = base;
+      },
+      line: function (c, build, h, w) {
+        var o = Math.min(w * 0.3, S * 0.006);
+        c.save(); c.translate(o * 0.7, o); path(c, build); c.restore(); c.lineWidth = w; c.strokeStyle = shade(h, 0.45); c.stroke();
+        plainLine(c, build, h, w);
+      }
     }
   };
   var style = STYLES.flat;  // set before drawing each scene
