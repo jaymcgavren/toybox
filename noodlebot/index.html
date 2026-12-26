@@ -2,40 +2,1333 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>noodlebot</title>
 <style>
   html, body {
     margin: 0;
     height: 100%;
     overflow: hidden;
-    background: #37424a;
-    color: #ffffff;
-    font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
+    background: #000000;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
   }
-  body {
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #overlay {
+    position: fixed;
+    inset: 0;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
+    color: #ffffff;
+    text-shadow: 0 0 6px #000000, 0 0 12px #000000, 0 0 24px #000000;  /* readable over the garden */
+    font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
     font-size: 48px;
+    cursor: pointer;
   }
-  #emoji {
-    font-size: 200px;
-    line-height: 1.2;
-  }
-  #note {
-    margin-top: 1em;
-    padding: 0 1rem;
-    font-size: 32px;
-    text-align: center;
-  }
+  #overlay.hidden { display: none; }
 </style>
 </head>
 <body>
-  <!-- Placeholder: replace with the real activity. -->
-  <div id="emoji">🤖</div>
-  <div>noodlebot</div>
-  <div id="note">Placeholder page! Check back soon!</div>
+<canvas id="c"></canvas>
+<div id="overlay">Tap to start</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Music garden. A gentle beat always plays. Every tap plants a shape that
+  // sounds at once, then plays again on its spot in the loop and dances
+  // when it does. Old shapes fade away, so it never gets crowded. Every
+  // note comes from the song's scale, so random taps still make music.
+  // Higher on the screen is higher in pitch.
+
+  // ---- Tunables ----
+  var SONG_MS       = 60000; // tempo, key, scale and beat change at the first bar after this
+  var INSTRUMENT_MS = 25000; // new plants get a new instrument and rhythm this often
+  var FAMILY_MS     = 35000; // new plants get a new kind of shape, size and dance this often
+  var STYLE_MS      = 45000; // new plants get a new way of being drawn this often
+  var SCHEME_MS     = 10000; // new plants get a new color scheme this often
+  var MAX_PLANTS    = 8;     // when more are planted, the oldest fades away early
+  var MAX_SHAPES    = 15;    // the same, counting each shape of a group
+  var IDLE_PLANTS   = 5;     // how many stay when the garden plants by itself
+  var LIFE_BARS     = 5;     // a plant plays again this many times, fading over the last few
+  var MAX_VOICES    = 8;     // sounds playing at once; the oldest makes way
+  var VOLUME        = 0.75;  // overall loudness, 0 to 1
+  var BEAT_LEVEL    = 0.5;   // the beat, compared with the plants
+  var IDLE_LEVEL    = 0.65;  // plants the garden makes itself are a little quieter
+  var IDLE_MS       = 4000;  // after this long without a tap, the garden plants by itself
+  var LAND_MS       = 400;   // a hand may take this long to settle on the screen
+  var REST_MS       = 700;   // a touch held this long is a resting hand
+  var ROWS          = 9;     // pitch steps from the bottom of the screen to the top
+  var LOWEST = 43, HIGHEST = 86;  // note range (MIDI numbers), so nothing is boomy or shrill
+  var LOOKAHEAD     = 0.12;  // seconds of music scheduled ahead, so the beat never stumbles
+
+  var TAU = Math.PI * 2;
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+  function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  function shuffle(list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  // A shuffled order of the keys of groups ({ group: { key: ... } }) that
+  // loops, with no two neighbors (the last and first included) from one group.
+  function lineup(groups) {
+    var all = [], group = {};
+    Object.keys(groups).forEach(function (g) {
+      Object.keys(groups[g]).forEach(function (k) { all.push(k); group[k] = g; });
+    });
+    for (var tries = 0; tries < 1000; tries++) {
+      var left = shuffle(all), order = [left.pop()];
+      while (left.length) {
+        var i = left.findIndex(function (k) { return group[k] !== group[order[order.length - 1]]; });
+        if (i < 0) break;  // only one group left: start over
+        order.push(left.splice(i, 1)[0]);
+      }
+      if (!left.length && group[order[0]] !== group[order[order.length - 1]]) return order;
+    }
+    return shuffle(all);
+  }
+  function flatten(groups) {
+    var out = {};
+    Object.keys(groups).forEach(function (g) {
+      Object.keys(groups[g]).forEach(function (k) { out[k] = groups[g][k]; out[k].group = g; });
+    });
+    return out;
+  }
+
+  // ==================================================================
+  //  SOUNDS
+  //  An instrument recipe makes one instrument with its own random
+  //  settings: { reg: semitones up or down, figures: [...], note: f -> sound }.
+  //  A sound is { len: seconds, fn: function (t) returning a sample }.
+  //  Instruments are sorted into groups that sound very different, and
+  //  neighbors in the lineup never share a group.
+  // ==================================================================
+  /* SOUNDS-BEGIN */
+  function decay(t, attack, d) { return t < 0 ? 0 : Math.min(1, t / attack) * Math.exp(-t / d); }
+  function wave(type, phase) {
+    var p = phase - Math.floor(phase);
+    if (type === "square") return p < 0.5 ? 0.7 : -0.7;
+    if (type === "saw") return 2 * p - 1;
+    if (type === "triangle") return 4 * Math.abs(p - 0.5) - 1;
+    return Math.sin(TAU * p);
+  }
+  function noise() { return Math.random() * 2 - 1; }
+  // Oscillator that keeps its phase while the frequency moves.
+  function osc(type, sr) {
+    var ph = 0;
+    return function (f) { ph += f / sr; return wave(type, ph); };
+  }
+  // Resonant filter; q near 0 rings, q near 1 is gentle.
+  function filter(sr) {
+    var low = 0, band = 0;
+    return function (x, cutoff, q) {
+      var f = 2 * Math.sin(Math.PI * Math.min(cutoff, sr / 7) / sr);
+      low += f * band;
+      band += f * (x - low - q * band);
+      return { low: low, band: band };
+    };
+  }
+  function semis(n) { return Math.pow(2, n / 12); }
+  function midiHz(m) { return 440 * semis(m - 69); }
+  // Rises over attack, holds, then falls over the last release seconds.
+  function swellEnv(t, len, attack, release) { return Math.max(0, Math.min(1, t / attack, (len - t) / release)); }
+  // A plucked string: a loop of noise that softens as it goes round.
+  function string(sr, f, keep, warm) {
+    var size = Math.max(2, Math.round(sr / f)), line = new Float32Array(size), prev = 0, mean = 0, pos = 0, k;
+    for (k = 0; k < size; k++) { line[k] = prev = prev * warm + noise() * (1 - warm); mean += prev / size; }
+    for (k = 0; k < size; k++) line[k] -= mean;
+    return function () {
+      var next = (pos + 1) % size, v = line[pos];
+      line[pos] = keep * (v + line[next]);
+      pos = next;
+      return v;
+    };
+  }
+  // Two vowel resonances over a buzzy tone, for singing.
+  var VOWELS = { a: [800, 1250], e: [480, 2000], i: [310, 2300], o: [480, 850], u: [330, 700] };
+
+  // Rhythms an instrument can play each time its plant comes round:
+  // [steps after the plant's own step, scale steps up, which shape plays it].
+  // Each shape in a plant has its own note, so a plant with three notes
+  // is three shapes that light up in turn.
+  var FIGURES = {
+    one:   [[0, 0, 0]],
+    again: [[0, 0, 0], [2, 0, 0]],
+    echo:  [[0, 0, 0], [3, 0, 0], [6, 0, 0]],
+    up:    [[0, 0, 0], [1, 1, 1], [2, 2, 2]],
+    down:  [[0, 0, 0], [1, -1, 1], [2, -2, 2]],
+    chord: [[0, 0, 0], [0, 2, 1], [0, 4, 2]],
+    trill: [[0, 0, 0], [1, 1, 1], [2, 0, 0], [3, 1, 1]],
+    leap:  [[0, 0, 0], [2, 4, 1]],
+    skip:  [[0, 0, 0], [2, 2, 1], [3, 1, 2]]
+  };
+
+  // ---- Instruments: add, remove or edit freely ----
+  var INSTRUMENTS = {
+    plucked: {
+      harp: function (sr) {
+        var keep = rand(0.495, 0.4985), warm = rand(0.5, 0.75);
+        return { reg: 0, figures: ["up", "down", "chord", "one", "skip"], note: function (f) {
+          var s = string(sr, f, keep, warm);
+          return { len: 1.2, fn: function () { return s(); } };
+        } };
+      },
+      banjo: function (sr) {
+        var keep = rand(0.49, 0.494), twang = rand(0.3, 0.6);
+        return { reg: 0, figures: ["again", "up", "trill", "echo"], note: function (f) {
+          var s = string(sr, f, keep, 0.3), o = osc("triangle", sr);
+          return { len: 0.6, fn: function (t) { return s() + twang * o(f * 2) * decay(t, 0.002, 0.08); } };
+        } };
+      },
+      kalimba: function () {
+        var tine = rand(5.2, 6.4), d = rand(0.35, 0.6);
+        return { reg: 0, figures: ["one", "again", "up", "skip"], note: function (f) {
+          return { len: d * 3, fn: function (t) {
+            return (Math.sin(TAU * f * t) + 0.3 * Math.sin(TAU * f * tine * t) * Math.exp(-t / 0.02) + 0.15 * Math.sin(TAU * f * 3 * t) * Math.exp(-t / 0.1)) * decay(t, 0.002, d);
+          } };
+        } };
+      }
+    },
+    mallet: {
+      marimba: function () {
+        var d = rand(0.22, 0.38);
+        return { reg: 0, figures: ["again", "trill", "up", "echo", "skip"], note: function (f) {
+          return { len: d * 4, fn: function (t) {
+            return (Math.sin(TAU * f * t) + 0.3 * Math.sin(TAU * f * 4 * t) * Math.exp(-t / 0.03) + 0.08 * Math.sin(TAU * f * 10 * t) * Math.exp(-t / 0.006)) * decay(t, 0.002, d);
+          } };
+        } };
+      },
+      musicBox: function () {
+        var d = rand(0.25, 0.45);
+        return { reg: 12, figures: ["one", "up", "down", "skip"], note: function (f) {
+          return { len: d * 4, fn: function (t) {
+            return (Math.sin(TAU * f * t) + 0.4 * Math.sin(TAU * f * 3.98 * t) * Math.exp(-t / 0.05)) * decay(t, 0.002, d);
+          } };
+        } };
+      },
+      bell: function () {
+        var ratios = pick([[1, 2.76, 5.4], [1, 2, 3.01, 4.2], [1, 2.4, 4.1]]), d = rand(0.4, 0.6);
+        return { reg: 12, figures: ["one", "echo", "leap"], note: function (f) {
+          return { len: 1.3, fn: function (t) {
+            var s = 0;
+            for (var i = 0; i < ratios.length; i++) s += Math.sin(TAU * f * ratios[i] * t) * decay(t, 0.002, d / (1 + i)) / (i + 1);
+            return s;
+          } };
+        } };
+      },
+      steelDrum: function () {
+        var d = rand(0.3, 0.5), dip = rand(0.01, 0.025);
+        return { reg: 0, figures: ["again", "trill", "up", "echo"], note: function (f) {
+          return { len: d * 3.5, fn: function (t) {
+            var g = f * (1 - dip * Math.exp(-t / 0.02)), bloom = Math.min(1, t / 0.015);
+            return (Math.sin(TAU * g * t) + 0.5 * bloom * Math.sin(TAU * g * 2 * t) + 0.25 * bloom * Math.sin(TAU * g * 3.01 * t) * Math.exp(-t / 0.15)) * decay(t, 0.003, d);
+          } };
+        } };
+      }
+    },
+    blown: {
+      flute: function (sr) {
+        var len = rand(0.55, 0.8), breath = rand(0.15, 0.3);
+        return { reg: 0, figures: ["one", "leap", "again"], note: function (f) {
+          var o = osc("sine", sr), flt = filter(sr);
+          return { len: len, fn: function (t) {
+            var vib = 1 + 0.006 * Math.sin(TAU * 5.2 * t) * Math.min(1, t / 0.25);
+            return (o(f * vib) + 0.12 * Math.sin(TAU * f * 2 * t) + breath * flt(noise(), f * 2, 0.3).band) * swellEnv(t, len, 0.07, 0.18);
+          } };
+        } };
+      },
+      ocarina: function (sr) {
+        var len = rand(0.35, 0.55), swoop = rand(0.02, 0.05);
+        return { reg: 0, figures: ["one", "again", "leap", "down"], note: function (f) {
+          var o = osc("sine", sr);
+          return { len: len, fn: function (t) {
+            return (o(f * (1 - swoop * Math.exp(-t / 0.04))) + 0.08 * Math.sin(TAU * f * 3 * t)) * swellEnv(t, len, 0.04, 0.12);
+          } };
+        } };
+      },
+      panPipe: function (sr) {
+        var len = rand(0.4, 0.6), chiff = rand(0.4, 0.8);
+        return { reg: 0, figures: ["up", "down", "one", "leap"], note: function (f) {
+          var o = osc("sine", sr), flt = filter(sr);
+          return { len: len, fn: function (t) {
+            return (o(f) + 0.25 * Math.sin(TAU * f * 2 * t) + chiff * flt(noise(), f * 3, 0.2).band * Math.exp(-t / 0.04) + 0.15 * flt(noise(), f, 0.1).band) * swellEnv(t, len, 0.02, 0.2);
+          } };
+        } };
+      }
+    },
+    keys: {
+      ePiano: function () {
+        var depth = rand(1, 2.2), d = rand(0.45, 0.7);
+        return { reg: 0, figures: ["chord", "one", "leap", "up"], note: function (f) {
+          return { len: 1.3, fn: function (t) {
+            var mod = depth * Math.exp(-t / 0.25) * Math.sin(TAU * f * t);
+            return (Math.sin(TAU * f * t + mod) + 0.15 * Math.sin(TAU * f * 14 * t) * Math.exp(-t / 0.01)) * decay(t, 0.003, d);
+          } };
+        } };
+      },
+      toyPiano: function () {
+        var d = rand(0.3, 0.5), clink = rand(0.2, 0.4);
+        return { reg: 12, figures: ["one", "again", "up", "skip"], note: function (f) {
+          return { len: 1.1, fn: function (t) {
+            return (Math.sin(TAU * f * t) + 0.5 * Math.sin(TAU * f * 2.01 * t) * Math.exp(-t / 0.2) + clink * Math.sin(TAU * f * 6.3 * t) * Math.exp(-t / 0.03)) * decay(t, 0.002, d);
+          } };
+        } };
+      },
+      organ: function () {
+        var bars = [1, pick([0.4, 0.7]), pick([0, 0.3]), pick([0, 0.2])], len = rand(0.35, 0.5), spin = rand(5, 7);
+        return { reg: 0, figures: ["chord", "one", "again"], note: function (f) {
+          return { len: len, fn: function (t) {
+            var s = 0;
+            for (var h = 0; h < 4; h++) if (bars[h]) s += bars[h] * Math.sin(TAU * f * (h + 1) * t);
+            return s * (0.85 + 0.15 * Math.sin(TAU * spin * t)) * swellEnv(t, len, 0.012, 0.1);
+          } };
+        } };
+      }
+    },
+    synth: {
+      chip: function (sr) {
+        var duty = pick([0.5, 0.25, 0.125]), d = rand(0.12, 0.22), wob = pick([0, 0, 6]);
+        return { reg: 0, figures: ["up", "trill", "echo", "again", "down"], note: function (f) {
+          var ph = 0;
+          return { len: d * 4, fn: function (t) {
+            ph += f * (1 + (wob ? 0.01 * Math.sin(TAU * wob * t) : 0)) / sr;
+            return (ph % 1 < duty ? 0.6 : -0.6) * decay(t, 0.003, d);
+          } };
+        } };
+      },
+      softSaw: function (sr) {
+        var d = rand(0.3, 0.5), sweep = rand(1500, 3000), drift = rand(1.003, 1.008);
+        return { reg: 0, figures: ["one", "up", "chord", "skip"], note: function (f) {
+          var o = osc("saw", sr), o2 = osc("saw", sr), flt = filter(sr);
+          return { len: d * 3, fn: function (t) {
+            return flt(o(f) + o2(f * drift), f + sweep * Math.exp(-t / 0.12), 0.6).low * decay(t, 0.004, d);
+          } };
+        } };
+      },
+      glass: function () {
+        var len = rand(0.8, 1.1), wob = rand(4, 6), above = semis(pick([7, 12]));
+        return { reg: 0, figures: ["one", "leap"], note: function (f) {
+          return { len: len, fn: function (t) {
+            return (Math.sin(TAU * f * t) + 0.5 * Math.sin(TAU * f * above * t) + 0.15 * Math.sin(TAU * f * 3 * t)) *
+                   (0.8 + 0.2 * Math.sin(TAU * wob * t)) * swellEnv(t, len, 0.08, 0.4);
+          } };
+        } };
+      }
+    },
+    voice: {
+      choir: function (sr) {
+        var vowel = VOWELS[pick(["a", "o", "u"])], len = rand(0.6, 0.9);
+        return { reg: 0, figures: ["one", "leap", "chord"], note: function (f) {
+          var o = osc("saw", sr), o2 = osc("saw", sr), f1 = filter(sr), f2 = filter(sr);
+          return { len: len, fn: function (t) {
+            var vib = 1 + 0.008 * Math.sin(TAU * 5.5 * t) * Math.min(1, t / 0.3), x = o(f * vib) + o2(f * vib * 1.005);
+            return (f1(x, vowel[0], 0.15).band + 0.6 * f2(x, vowel[1], 0.12).band) * swellEnv(t, len, 0.09, 0.25);
+          } };
+        } };
+      },
+      doo: function (sr) {
+        var from = VOWELS[pick(["i", "e"])], to = VOWELS[pick(["o", "u", "a"])], len = rand(0.25, 0.35);
+        return { reg: 0, figures: ["again", "up", "down", "trill", "skip"], note: function (f) {
+          var o = osc("triangle", sr), f1 = filter(sr), f2 = filter(sr);
+          return { len: len, fn: function (t) {
+            var p = Math.min(1, t / 0.06), x = o(f);
+            return (f1(x, from[0] + (to[0] - from[0]) * p, 0.15).band + 0.6 * f2(x, from[1] + (to[1] - from[1]) * p, 0.12).band) * swellEnv(t, len, 0.01, 0.12);
+          } };
+        } };
+      }
+    },
+    water: {
+      drop: function (sr) {
+        var d = rand(0.07, 0.12), rise = rand(0.3, 0.5);
+        return { reg: 0, figures: ["again", "echo", "trill", "up"], note: function (f) {
+          var o = osc("sine", sr);
+          return { len: d * 5, fn: function (t) {
+            return o(f * (1 - rise * Math.exp(-t / 0.012))) * decay(t, 0.002, d);
+          } };
+        } };
+      },
+      plink: function (sr) {
+        var d = rand(0.18, 0.3), from = rand(1.5, 2);
+        return { reg: 12, figures: ["one", "echo", "down", "skip"], note: function (f) {
+          var o = osc("sine", sr);
+          return { len: d * 4, fn: function (t) {
+            return (o(f * (1 + (from - 1) * Math.exp(-t / 0.006))) + 0.2 * Math.sin(TAU * f * 2.9 * t) * Math.exp(-t / 0.04)) * decay(t, 0.001, d);
+          } };
+        } };
+      }
+    }
+  };
+
+  // ---- The beat: drum sounds, made fresh for each song ----
+  // p holds the song's own random settings; bass notes use p.bass (Hz).
+  var DRUMS = {
+    kick: function (sr, p) {
+      var o = osc("sine", sr);
+      return { len: 0.3, fn: function (t) { return (o(p.kick * (1 + 1.5 * Math.exp(-t / 0.025))) + 0.3 * Math.sin(TAU * p.kick * 2 * t)) * decay(t, 0.002, 0.09); } };
+    },
+    thump: function (sr, p) {
+      var o = osc("sine", sr), flt = filter(sr);
+      return { len: 0.35, fn: function (t) { return (o(p.kick * 0.8 * (1 + 0.6 * Math.exp(-t / 0.03))) + 0.4 * flt(noise(), 300, 0.4).band * Math.exp(-t / 0.02)) * decay(t, 0.008, 0.11); } };
+    },
+    shaker: function (sr, p) {
+      var flt = filter(sr);
+      return { len: 0.12, fn: function (t) { return flt(noise(), p.shaker, 0.5).band * decay(t, 0.012, 0.03); } };
+    },
+    brush: function (sr) {
+      var flt = filter(sr);
+      return { len: 0.3, fn: function (t) { return flt(noise(), 2600, 0.7).band * decay(t, 0.03, 0.08); } };
+    },
+    tick: function (sr, p) {
+      return { len: 0.08, fn: function (t) { return (Math.sin(TAU * p.tick * t) + 0.4 * Math.sin(TAU * p.tick * 2.6 * t)) * decay(t, 0.001, 0.012); } };
+    },
+    wood: function (sr, p) {
+      return { len: 0.12, fn: function (t) { return (Math.sin(TAU * p.wood * t) + 0.6 * Math.sin(TAU * p.wood * 2.63 * t)) * decay(t, 0.001, 0.02); } };
+    },
+    woodLow: function (sr, p) {
+      return { len: 0.12, fn: function (t) { return (Math.sin(TAU * p.wood * 0.7 * t) + 0.6 * Math.sin(TAU * p.wood * 0.7 * 2.63 * t)) * decay(t, 0.001, 0.022); } };
+    },
+    tablaHi: function (sr, p) {
+      var o = osc("sine", sr);
+      return { len: 0.3, fn: function (t) { return o(p.tabla * 2 * Math.max(0.5, 1 + p.bend * t)) * decay(t, 0.002, 0.09) + noise() * 0.3 * decay(t, 0.001, 0.005); } };
+    },
+    tablaLo: function (sr, p) {
+      var o = osc("sine", sr);
+      return { len: 0.4, fn: function (t) { return o(p.tabla * Math.max(0.5, 1 + 2 * t)) * decay(t, 0.003, 0.14) + noise() * 0.2 * decay(t, 0.001, 0.006); } };
+    },
+    blip: function (sr, p) {
+      var ph = 0;
+      return { len: 0.15, fn: function (t) { ph += p.kick * 1.5 * (1 + 3 * Math.exp(-t / 0.02)) / sr; return (ph % 1 < 0.5 ? 0.6 : -0.6) * decay(t, 0.001, 0.04); } };
+    },
+    hat: function (sr) {
+      var hold = 0, held = 0;
+      return { len: 0.06, fn: function (t) { if (hold-- <= 0) { hold = 3; held = noise(); } return held * decay(t, 0.001, 0.012); } };
+    },
+    root: function (sr, p) { return bassNote(sr, p, 0); },
+    fifth: function (sr, p) { return bassNote(sr, p, 7); },
+    octave: function (sr, p) { return bassNote(sr, p, 12); }
+  };
+  // A soft plucked bass, with enough overtones to be heard on small speakers.
+  function bassNote(sr, p, up) {
+    var f = p.bass * semis(up), o = osc(p.bassWave, sr), flt = filter(sr);
+    return { len: 0.6, fn: function (t) { return flt(o(f), f * 3 + 900 * Math.exp(-t / 0.08), 0.7).low * decay(t, 0.006, 0.22); } };
+  }
+
+  // ---- Beats: add, remove or edit freely ----
+  // make(steps, spb) returns, for each step of the bar, a list of
+  // [drum, loudness]. spb is steps per beat. Beats in one group sound alike.
+  function beatsOf(steps, spb) { var out = []; for (var s = 0; s < steps; s += spb) out.push(s); return out; }
+  function emptyBar(steps) { var p = []; for (var s = 0; s < steps; s++) p.push([]); return p; }
+  var KITS = {
+    low: {
+      heartbeat: { make: function (steps, spb) {
+        var p = emptyBar(steps), half = beatsOf(steps, spb)[Math.floor(steps / spb / 2)];
+        p[0].push(["thump", 1], ["root", 0.8]); p[1].push(["thump", 0.55]);
+        if (half) { p[half].push(["thump", 0.7], ["fifth", 0.5]); p[half + 1].push(["thump", 0.4]); }
+        return p;
+      } },
+      pulse: { make: function (steps, spb) {
+        var p = emptyBar(steps);
+        beatsOf(steps, spb).forEach(function (s, i) { p[s].push(["kick", i ? 0.6 : 1]); if (spb > 1) p[s + Math.floor(spb / 2)].push(["shaker", 0.6]); });
+        p[0].push(["root", 0.8]);
+        return p;
+      } },
+      walk: { make: function (steps, spb) {
+        var p = emptyBar(steps), notes = ["root", "fifth", "octave", "fifth"];
+        beatsOf(steps, spb).forEach(function (s, i) { p[s].push([notes[i % 4], i ? 0.6 : 0.85]); if (spb > 1) p[s + Math.floor(spb / 2)].push(["tick", 0.35]); });
+        return p;
+      } }
+    },
+    wood: {
+      tickTock: { make: function (steps, spb) {
+        var p = emptyBar(steps);
+        beatsOf(steps, spb).forEach(function (s, i) { p[s].push([i % 2 ? "woodLow" : "wood", i ? 0.65 : 0.9]); });
+        p[0].push(["root", 0.7]);
+        return p;
+      } },
+      clave: { make: function (steps) {
+        var p = emptyBar(steps);
+        [0, 3, 6, 10, 12].forEach(function (k) { p[Math.round(k / 16 * steps) % steps].push(["wood", 0.7]); });
+        p[0].push(["kick", 0.7], ["root", 0.7]);
+        p[Math.round(steps / 2)].push(["fifth", 0.5]);
+        return p;
+      } },
+      tabla: { make: function (steps, spb) {
+        var p = emptyBar(steps);
+        p[0].push(["tablaLo", 1], ["root", 0.6]);
+        p[beatsOf(steps, spb)[2] || spb].push(["tablaLo", 0.6]);
+        for (var i = 0, n = randInt(3, 5); i < n; i++) p[randInt(1, steps - 1)].push(["tablaHi", rand(0.4, 0.8)]);
+        return p;
+      } }
+    },
+    soft: {
+      brush: { make: function (steps, spb) {
+        var p = emptyBar(steps);
+        beatsOf(steps, spb).forEach(function (s, i) { p[s].push(i % 2 ? ["brush", 0.8] : ["kick", i ? 0.5 : 0.8]); });
+        for (var s = 0; s < steps; s++) if (s % spb) p[s].push(["shaker", 0.25]);
+        p[0].push(["root", 0.7]);
+        return p;
+      } },
+      shaker: { make: function (steps, spb) {
+        var p = emptyBar(steps);
+        for (var s = 0; s < steps; s++) p[s].push(["shaker", s % spb ? 0.3 : 0.7]);
+        p[0].push(["thump", 0.6], ["root", 0.6]);
+        return p;
+      } }
+    },
+    chip: {
+      chip: { make: function (steps, spb) {
+        var p = emptyBar(steps);
+        beatsOf(steps, spb).forEach(function (s, i) { p[s].push(["blip", i ? 0.6 : 0.9]); });
+        for (var s = 0; s < steps; s++) p[s].push(["hat", s % spb ? 0.3 : 0.15]);
+        p[0].push(["root", 0.7]);
+        return p;
+      } }
+    }
+  };
+
+  // Render a sound to samples, evening out loudness: loud is the level
+  // of its loudest moment, which keeps short and long sounds alike.
+  function render(sound, sr, loud) {
+    var n = Math.floor(sound.len * sr), out = new Float32Array(n);
+    var peak = 1e-6, top = 1e-6, sum = 0, win = Math.floor(sr * 0.05), i;
+    for (i = 0; i < n; i++) {
+      var v = out[i] = sound.fn(i / sr) * Math.min(1, (n - i) / (sr * 0.03));
+      peak = Math.max(peak, Math.abs(v));
+      sum += v * v;
+      if (i % win === win - 1) { top = Math.max(top, Math.sqrt(sum / win)); sum = 0; }
+    }
+    var gain = Math.min(0.95 / peak, loud / top);
+    for (i = 0; i < n; i++) out[i] *= gain;
+    return out;
+  }
+  // High notes sound louder than low ones at the same level.
+  function noteLoudness(f) { return 0.3 * clamp(Math.pow(440 / f, 0.2), 0.75, 1.2); }
+  /* SOUNDS-END */
+
+  var SCALES = {
+    pentaMajor: [0, 2, 4, 7, 9],
+    pentaMinor: [0, 3, 5, 7, 10],
+    suspended:  [0, 2, 5, 7, 10],
+    japanese:   [0, 2, 3, 7, 8],
+    major:      [0, 2, 4, 5, 7, 9, 11],
+    dorian:     [0, 2, 3, 5, 7, 9, 10],
+    mixolydian: [0, 2, 4, 5, 7, 9, 10],
+    lydian:     [0, 2, 4, 6, 7, 9, 11],
+    wholeTone:  [0, 2, 4, 6, 8, 10]
+  };
+  // Steps in a bar, and steps per beat.
+  var METERS = [{ steps: 16, spb: 4 }, { steps: 12, spb: 3 }, { steps: 12, spb: 4 }, { steps: 16, spb: 4 }];
+  var TEMPOS = [70, 80, 90, 100, 110];  // beats per minute
+
+  // ---- Audio engine ----
+  var AudioCtx = window.AudioContext || window.webkitAudioContext;
+  var audioCtx = null, master = null, playing = [], SAMPLE_RATE = 44100;
+
+  function initAudio() {
+    if (!AudioCtx || audioCtx) return;
+    audioCtx = new AudioCtx();
+    master = audioCtx.createGain();
+    master.gain.value = 0.5;  // level going into the compressor
+    var squash = audioCtx.createDynamicsCompressor(), out = audioCtx.createGain();
+    out.gain.value = VOLUME;  // last, so the compressor doesn't undo it
+    master.connect(squash);
+    squash.connect(out);
+    out.connect(audioCtx.destination);
+    wakeAudio();
+  }
+  // iPad Safari only reliably starts audio at the end of a touch, and may
+  // stop it when the app is left. The latest tap is heard once it starts,
+  // if it's still recent.
+  var waiting = null;
+  function wakeAudio() {
+    if (!audioCtx || audioCtx.state === "running") return;
+    var p = audioCtx.resume();
+    if (p && p.then) p.then(function () {
+      var w = waiting;
+      waiting = null;
+      if (w && audioCtx.state === "running" && performance.now() - w.at < 600) sing(w.plant, now(), w.plant.level);
+    }, function () {});
+  }
+
+  // One clock for sound and pictures: audio time while audio runs, page
+  // time otherwise (before the first tap, or when Safari has paused it),
+  // joined up so it never jumps when it switches.
+  var onAudio = false, shift = 0;
+  function rawTime(audio) { return audio ? audioCtx.currentTime : performance.now() / 1000; }
+  function now() {
+    var a = !!(audioCtx && audioCtx.state === "running");
+    if (a !== onAudio) { var t = rawTime(onAudio) + shift; onAudio = a; shift = t - rawTime(a); }
+    return rawTime(onAudio) + shift;
+  }
+
+  // A rendered sound, kept as samples until audio exists, then as a buffer.
+  function bufferOf(entry) {
+    if (!entry.buffer) {
+      entry.buffer = audioCtx.createBuffer(1, entry.samples.length, SAMPLE_RATE);
+      entry.buffer.getChannelData(0).set(entry.samples);
+      entry.samples = null;
+    }
+    return entry.buffer;
+  }
+  // Play at clock time at. pan is -1 (left) to 1 (right).
+  function play(entry, at, loudness, pan) {
+    if (!onAudio || !entry || loudness <= 0) return;
+    var t = audioCtx.currentTime, when = Math.max(t, at - shift), buf = bufferOf(entry);
+    playing = playing.filter(function (v) { return v.end > t; });
+    if (playing.length >= MAX_VOICES) {  // the oldest fades out quickly to make way
+      var old = playing.shift(), from = Math.max(t, old.start);
+      old.gain.gain.setTargetAtTime(0, from, 0.015);
+      try { old.src.stop(from + 0.1); } catch (e) {}
+    }
+    var src = audioCtx.createBufferSource(), gain = audioCtx.createGain(), last = gain;
+    src.buffer = buf;
+    gain.gain.value = loudness;
+    src.connect(gain);
+    if (audioCtx.createStereoPanner && pan) {
+      var p = audioCtx.createStereoPanner();
+      p.pan.value = clamp(pan, -1, 1) * 0.6;
+      gain.connect(p);
+      last = p;
+    }
+    last.connect(master);
+    src.start(when);
+    playing.push({ src: src, gain: gain, start: when, end: when + buf.duration });
+  }
+
+  // ---- Preparing sounds ahead ----
+  // Rendering waits in a queue and runs a few milliseconds per frame, so
+  // the next instrument and song are ready before they're needed and a tap
+  // never waits. Anything still missing is made on the spot.
+  var notes = {}, tasks = [];
+  function noteKey(inst, m) { return inst.id + ":" + m; }
+  function makeNote(inst, m) {
+    var key = noteKey(inst, m);
+    if (!notes[key]) { var f = midiHz(m); notes[key] = { samples: render(inst.def.note(f), SAMPLE_RATE, noteLoudness(f)), inst: inst.id }; }
+    return notes[key];
+  }
+  function wantNote(inst, m) {
+    if (!notes[noteKey(inst, m)]) tasks.push(function () { makeNote(inst, m); });
+  }
+  function work(ms) {
+    var until = performance.now() + ms;
+    while (tasks.length && performance.now() < until) tasks.shift()();
+  }
+
+  // ---- Instruments take turns ----
+  var instrumentNames = lineup(INSTRUMENTS), instrumentRecipes = flatten(INSTRUMENTS), instruments = {};
+  function instrumentTurn() { return Math.floor((performance.now() + INSTRUMENT_MS / 2) / INSTRUMENT_MS); }
+  function instrument(n) {
+    if (!instruments[n]) {
+      var name = instrumentNames[n % instrumentNames.length], def = instrumentRecipes[name](SAMPLE_RATE);
+      instruments[n] = { id: n, name: name, def: def, reg: def.reg, figure: FIGURES[pick(def.figures)] };
+    }
+    return instruments[n];
+  }
+  // Every note this instrument could play in this song.
+  function prepareInstrument(inst, sng) {
+    for (var deg = -5; deg <= ROWS + 3; deg++) wantNote(inst, midiOf(sng, inst, deg));
+  }
+
+  // ---- Songs take turns: tempo, key, scale, beat and backdrop ----
+  var kitNames = lineup(KITS), kits = flatten(KITS), scaleNames = shuffle(Object.keys(SCALES));
+  var tempoOrder = shuffle(TEMPOS), meterOrder = shuffle(METERS), songs = {};
+  function songTurn() { return Math.floor(performance.now() / SONG_MS); }
+  function song(n) {
+    if (songs[n]) return songs[n];
+    var before = songs[n - 1], meter = meterOrder[n % meterOrder.length], root;
+    do { root = randInt(55, 64); } while (before && Math.abs(root - before.root) < 2);
+    var s = songs[n] = {
+      n: n, root: root, scale: SCALES[scaleNames[n % scaleNames.length]], scaleName: scaleNames[n % scaleNames.length],
+      bpm: tempoOrder[n % tempoOrder.length] + randInt(-3, 3), steps: meter.steps, spb: meter.spb,
+      kitName: kitNames[n % kitNames.length], backdrop: backdropNames[n % backdropNames.length], drums: {}
+    };
+    s.pattern = kits[s.kitName].make(s.steps, s.spb);
+    var p = { kick: rand(70, 100), shaker: rand(5000, 8000), tick: rand(1800, 2600), wood: rand(900, 1500),
+              tabla: rand(140, 200), bend: pick([0, 2.5, -1.2]), bass: midiHz(root - 12), bassWave: pick(["triangle", "saw", "square"]) };
+    var used = {};
+    s.pattern.forEach(function (hits) { hits.forEach(function (h) { used[h[0]] = true; }); });
+    Object.keys(used).forEach(function (name) {
+      tasks.push(function () { if (!s.drums[name]) s.drums[name] = { samples: render(DRUMS[name](SAMPLE_RATE, p), SAMPLE_RATE, name === "root" || name === "fifth" || name === "octave" ? 0.22 : 0.2) }; });
+    });
+    s.drumMaker = function (name) { if (!s.drums[name]) s.drums[name] = { samples: render(DRUMS[name](SAMPLE_RATE, p), SAMPLE_RATE, 0.2) }; return s.drums[name]; };
+    return s;
+  }
+  function midiOf(sng, inst, deg) {
+    var sc = sng.scale, n = sc.length, o = Math.floor(deg / n), m = sng.root + inst.reg + 12 * o + sc[deg - o * n];
+    while (m > HIGHEST) m -= 12;
+    while (m < LOWEST) m += 12;
+    return m;
+  }
+
+  // ==================================================================
+  //  DRAWING
+  // ==================================================================
+  var canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W = 1, H = 1, S = 1, DPR = 1;  // S: short side of the screen; sizes scale from it
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight; S = Math.min(W, H);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // ---- Color schemes: add, remove or edit freely ----
+  var SCHEMES = {
+    rainbow:    ["#ff2a2a", "#ff9500", "#ffee00", "#2bff2b", "#00e5ff", "#3a6bff", "#b030ff", "#ff2ad4"],
+    pastel:     ["#ff9aa8", "#ffc890", "#fff090", "#98f5b0", "#98d0ff", "#cfa0ff"],
+    greens:     ["#00ff44", "#0a9a30", "#9dff6a", "#00c853", "#c8ffb0"],
+    blues:      ["#1e6bff", "#3050f0", "#66b8ff", "#0090ff", "#b8e0ff"],
+    reds:       ["#ff1a1a", "#c80020", "#ff6a5a", "#e8002a", "#ff9a90"],
+    warm:       ["#ff2a1a", "#ff7a00", "#ffd000", "#ff4a6a"],
+    cool:       ["#00e0c0", "#1e90ff", "#6a4aff", "#00e676"],
+    fire:       ["#d82000", "#ff4a00", "#ffb000", "#fff4c0"],
+    ice:        ["#ffffff", "#a8e8ff", "#00d4ff", "#e0f8ff"],
+    vaporwave:  ["#ff2ec4", "#8a3aff", "#00f0ff"],
+    sunset:     ["#7a2aff", "#ff2a9a", "#ff7a1a", "#ffcf40"],
+    aurora:     ["#2aff8a", "#00c8b0", "#8a4aff"],
+    watermelon: ["#ff3355", "#1fd14a", "#c8ffb8"],
+    candy:      ["#ff5fa2", "#ffffff", "#5fd8ff", "#ffe45f"]
+  };
+  Object.keys(SCHEMES).forEach(function (name) {
+    SCHEMES[name] = SCHEMES[name].map(function (hex) {
+      return [1, 3, 5].map(function (i) { return parseInt(hex.substr(i, 2), 16); });
+    });
+  });
+  var scheme = SCHEMES.rainbow;  // set before drawing anything
+  // Colors are picked by angle, 0 to 360, around a loop of the scheme's
+  // colors, mostly landing on a color itself rather than between two.
+  function color(angle, alpha) {
+    var list = scheme, at = (((angle % 360) + 360) % 360) / 360 * list.length;
+    var i = Math.floor(at) % list.length, mix = Math.max(0, (at - Math.floor(at)) * 4 - 3), from = list[i], to = list[(i + 1) % list.length];
+    var c = from.map(function (v, k) { return Math.round(v + (to[k] - v) * mix); });
+    return "rgba(" + c.join() + "," + (alpha === undefined ? 1 : alpha) + ")";
+  }
+  function step(h, k) { return h + k * 360 / scheme.length; }  // the k-th color along from h
+  function easeOut(p) { return 1 - Math.pow(1 - p, 3); }
+  function dot(c, x, y, r) { c.beginPath(); c.arc(x, y, Math.max(0, r), 0, TAU); c.fill(); }
+  function trace(c, pts, k, dx, dy) {
+    k = k || 1; dx = dx || 0; dy = dy || 0;
+    c.beginPath();
+    for (var i = 0; i < pts.length; i++) c.lineTo(pts[i][0] * k + dx, pts[i][1] * k + dy);
+    c.closePath();
+  }
+
+  // ---- Shape families: add, remove or edit freely ----
+  // Each returns an outline as a list of points, scaled afterwards to fit
+  // a circle of radius 1. Upright shapes aren't turned at random.
+  function polar(fn, n) {
+    var pts = [];
+    n = n || 120;
+    for (var i = 0; i < n; i++) { var a = i / n * TAU, r = fn(a); pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    return pts;
+  }
+  function param(fn, n) {
+    var pts = [];
+    n = n || 120;
+    for (var i = 0; i < n; i++) pts.push(fn(i / n * TAU));
+    return pts;
+  }
+  var FAMILIES = {
+    round: {
+      blob: { make: function () {
+        var w = [[randInt(2, 3), rand(0.08, 0.14), rand(0, TAU)], [randInt(4, 5), rand(0.03, 0.07), rand(0, TAU)]];
+        return polar(function (a) { return 1 + w[0][1] * Math.sin(w[0][0] * a + w[0][2]) + w[1][1] * Math.sin(w[1][0] * a + w[1][2]); });
+      } },
+      cloud: { upright: true, make: function () {
+        var n = randInt(5, 7);
+        return polar(function (a) { var r = 0.78 + 0.22 * Math.pow(Math.abs(Math.sin(n * a / 2)), 0.5); return Math.sin(a) > 0.5 ? Math.min(r, 0.55 / Math.sin(a)) : r; });
+      } },
+      egg: { upright: true, make: function () {
+        var k = rand(0.1, 0.2);
+        return param(function (a) { return [Math.sin(a) * (0.78 + k * Math.cos(a)), -Math.cos(a)]; });
+      } },
+      bubble: { make: function () { return polar(function () { return 1; }, 72); } }
+    },
+    pointy: {
+      star: { make: function () {
+        var n = randInt(4, 7), inner = rand(0.4, 0.55), pts = [];
+        for (var i = 0; i < n * 2; i++) { var a = i / (n * 2) * TAU - TAU / 4, r = i % 2 ? inner : 1; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+        return pts;
+      } },
+      sun: { make: function () {
+        var n = randInt(10, 16), inner = rand(0.72, 0.82), pts = [];
+        for (var i = 0; i < n * 2; i++) { var a = i / (n * 2) * TAU, r = i % 2 ? inner : 1; pts.push([Math.cos(a) * r, Math.sin(a) * r]); }
+        return pts;
+      } },
+      gem: { make: function () {
+        var n = randInt(5, 8), pts = [];
+        for (var i = 0; i < n; i++) { var a = i / n * TAU - TAU / 4; pts.push([Math.cos(a), Math.sin(a) * (n === 5 ? 1 : 1.15)]); }
+        return pts;
+      } },
+      gear: { make: function () {
+        var n = randInt(7, 11);
+        return polar(function (a) { return Math.cos(n * a) > 0 ? 1 : 0.8; }, n * 16);
+      } },
+      snowflake: { make: function () {
+        return polar(function (a) { return 0.32 + 0.68 * Math.pow(Math.abs(Math.cos(3 * a)), 18); }, 240);
+      } }
+    },
+    petals: {
+      flower: { make: function () {
+        var n = randInt(5, 8), sharp = rand(0.5, 1.5);
+        return polar(function (a) { return 0.45 + 0.55 * Math.pow(Math.abs(Math.cos(n * a / 2)), sharp); }, 180);
+      } },
+      clover: { make: function () {
+        var n = randInt(3, 4);
+        return polar(function (a) { return 0.2 + 0.8 * Math.pow(Math.abs(Math.cos(n * a / 2)), 0.6); }, 160);
+      } },
+      butterfly: { upright: true, make: function () {
+        return polar(function (a) { return (0.25 + 0.75 * Math.pow(Math.abs(Math.sin(2 * a)), 0.6)) * (Math.sin(a) < 0 ? 1 : 0.75); }, 160);
+      } },
+      propeller: { make: function () {
+        var n = randInt(2, 3);
+        return polar(function (a) { return 0.18 + 0.82 * Math.pow(Math.max(0, Math.cos(n * a)), 0.8); }, 160);
+      } }
+    },
+    organic: {
+      heart: { upright: true, make: function () {
+        return param(function (t) {
+          var s = Math.sin(t);
+          return [16 * s * s * s, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))];
+        });
+      } },
+      drop: { upright: true, make: function () {
+        return param(function (t) { return [Math.sin(t) * Math.pow(Math.sin(t / 2), 1.4), -Math.cos(t)]; });
+      } },
+      leaf: { make: function () {
+        return param(function (t) { return [0.55 * Math.sin(t) * (1 - 0.25 * Math.cos(t)), Math.cos(t)]; });
+      } },
+      mushroom: { upright: true, make: function () {
+        var pts = [], stem = rand(0.25, 0.35), i;
+        for (i = 0; i <= 40; i++) { var a = Math.PI + i / 40 * Math.PI; pts.push([Math.cos(a), Math.sin(a) * 0.75 + 0.05]); }
+        pts.push([stem, 0.05], [stem * 1.1, 0.75]);
+        for (i = 0; i <= 12; i++) { var b = i / 12 * Math.PI; pts.push([Math.cos(b) * stem * 1.1, 0.75 + Math.sin(b) * 0.15]); }
+        pts.push([-stem, 0.05]);
+        return pts;
+      } },
+      moon: { make: function () {
+        var pts = [], i, cut = rand(0.35, 0.55);
+        for (i = 0; i <= 60; i++) { var a = 0.9 + i / 60 * (TAU - 1.8); pts.push([Math.cos(a), Math.sin(a)]); }
+        for (i = 60; i >= 0; i--) { var b = 1.25 + i / 60 * (TAU - 2.5); pts.push([cut + Math.cos(b) * 0.85, Math.sin(b) * 0.85]); }
+        return pts;
+      } }
+    }
+  };
+  // Center a shape and scale it to fit a circle of radius 1.
+  function fit(pts) {
+    var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, far = 1e-6;
+    pts.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+    var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    pts.forEach(function (p) { far = Math.max(far, Math.hypot(p[0] - cx, p[1] - cy)); });
+    return pts.map(function (p) { return [(p[0] - cx) / far, (p[1] - cy) / far]; });
+  }
+
+  // ---- Drawing styles: add, remove or edit freely ----
+  // Each draws a shape's outline pts (radius 1) on c, in colors from h.
+  // Shapes are drawn once into their own little canvas and reused.
+  var STYLES = {
+    lines: {
+      neon: function (c, pts, h) {
+        c.lineJoin = c.lineCap = "round";
+        trace(c, pts, 0.85);
+        [[0.32, 0.12], [0.18, 0.3], [0.07, 1]].forEach(function (w) { c.strokeStyle = color(h, w[1]); c.lineWidth = w[0]; c.stroke(); });
+        c.strokeStyle = "rgba(255,255,255,0.7)"; c.lineWidth = 0.025; c.stroke();
+      },
+      rings: function (c, pts, h) {
+        c.lineJoin = "round";
+        for (var i = 0; i < 4; i++) { trace(c, pts, 0.95 - i * 0.24); c.strokeStyle = color(step(h, i)); c.lineWidth = 0.08; c.stroke(); }
+      },
+      sketch: function (c, pts, h) {
+        c.lineJoin = c.lineCap = "round";
+        c.save(); trace(c, pts, 0.92); c.clip();
+        c.strokeStyle = color(step(h, 1), 0.7); c.lineWidth = 0.04;
+        for (var x = -2; x < 2; x += 0.17) { c.beginPath(); c.moveTo(x, -1.2); c.lineTo(x + 1.1, 1.2); c.stroke(); }
+        c.restore();
+        for (var k = 0; k < 3; k++) {
+          c.beginPath();
+          pts.forEach(function (p) { c.lineTo(p[0] * 0.92 + rand(-0.03, 0.03), p[1] * 0.92 + rand(-0.03, 0.03)); });
+          c.closePath();
+          c.strokeStyle = color(h, 0.9); c.lineWidth = 0.05; c.stroke();
+        }
+      }
+    },
+    solid: {
+      flat: function (c, pts, h) {
+        trace(c, pts, 0.95); c.fillStyle = color(h); c.fill();
+        trace(c, pts, 0.5, 0, -0.06); c.fillStyle = color(step(h, 1)); c.fill();
+      },
+      sticker: function (c, pts, h) {
+        c.lineJoin = "round";
+        trace(c, pts, 0.85); c.strokeStyle = color(step(h, 2)); c.lineWidth = 0.22; c.stroke();
+        c.fillStyle = color(h); c.fill();
+        c.fillStyle = "rgba(255,255,255,0.55)"; dot(c, -0.3, -0.35, 0.12);
+      },
+      soft: function (c, pts, h) {
+        var g = c.createRadialGradient(-0.25, -0.3, 0.05, 0, 0, 1);
+        g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, color(h)); g.addColorStop(1, color(step(h, 1)));
+        trace(c, pts, 1.1); c.fillStyle = color(h, 0.12); c.fill();
+        trace(c, pts, 0.92); c.fillStyle = g; c.fill();
+      }
+    },
+    texture: {
+      dots: function (c, pts, h) {
+        c.save(); trace(c, pts, 0.95); c.clip();
+        for (var y = -1, row = 0; y < 1.1; y += 0.19, row++) {
+          for (var x = -1 + (row % 2) * 0.095; x < 1.1; x += 0.19) { c.fillStyle = color(step(h, (row + Math.round(x * 5)) % 2)); dot(c, x, y, 0.075); }
+        }
+        c.restore();
+        trace(c, pts, 0.95); c.strokeStyle = color(h); c.lineWidth = 0.05; c.stroke();
+      },
+      stripes: function (c, pts, h) {
+        var a = rand(0, Math.PI);
+        c.save(); trace(c, pts, 0.95); c.clip();
+        c.fillStyle = color(h); c.fillRect(-1.2, -1.2, 2.4, 2.4);
+        c.rotate(a); c.fillStyle = color(step(h, 2));
+        for (var y = -1.6; y < 1.6; y += 0.3) c.fillRect(-1.6, y, 3.2, 0.14);
+        c.restore();
+      },
+      yarn: function (c, pts, h) {
+        c.save(); trace(c, pts, 0.95); c.clip();
+        c.lineWidth = 0.07; c.lineCap = "round";
+        for (var y = -1.1, i = 0; y < 1.2; y += 0.1, i++) {
+          c.beginPath();
+          for (var x = -1.1; x <= 1.1; x += 0.05) c.lineTo(x, y + 0.04 * Math.sin(x * 12 + i));
+          c.strokeStyle = color(step(h, i % 3 ? 0 : 1)); c.stroke();
+        }
+        c.restore();
+      },
+      mosaic: function (c, pts, h) {
+        c.save(); trace(c, pts, 0.95); c.clip();
+        for (var y = -1; y < 1; y += 0.25) for (var x = -1; x < 1; x += 0.25) { c.fillStyle = color(step(h, randInt(0, 2))); c.fillRect(x + 0.02, y + 0.02, 0.21, 0.21); }
+        c.restore();
+      }
+    },
+    blocky: {
+      pixels: function (c, pts, h) {
+        var n = randInt(11, 15), tiny = document.createElement("canvas"), t = tiny.getContext("2d");
+        tiny.width = tiny.height = n;
+        t.setTransform(n / 2.7, 0, 0, n / 2.7, n / 2, n / 2);
+        trace(t, pts, 0.95); t.fillStyle = color(h); t.fill();
+        trace(t, pts, 0.45); t.fillStyle = color(step(h, 1)); t.fill();
+        var img = t.getImageData(0, 0, n, n), d = img.data;
+        for (var i = 3; i < d.length; i += 4) d[i] = d[i] > 110 ? 255 : 0;  // hard edges
+        t.putImageData(img, 0, 0);
+        c.imageSmoothingEnabled = false;
+        c.drawImage(tiny, -1.35, -1.35, 2.7, 2.7);
+      },
+      glass: function (c, pts, h) {
+        var n = randInt(5, 8), cx = rand(-0.2, 0.2), cy = rand(-0.2, 0.2), a0 = rand(0, TAU);
+        c.save(); trace(c, pts, 0.92); c.clip();
+        for (var i = 0; i < n; i++) {
+          c.beginPath(); c.moveTo(cx, cy);
+          c.arc(cx, cy, 2, a0 + i / n * TAU, a0 + (i + 1) / n * TAU);
+          c.closePath(); c.fillStyle = color(step(h, i)); c.fill();
+          c.strokeStyle = "#000000"; c.lineWidth = 0.07; c.stroke();
+        }
+        c.restore();
+        trace(c, pts, 0.92); c.strokeStyle = "#000000"; c.lineWidth = 0.1; c.stroke();
+        trace(c, pts, 0.98); c.strokeStyle = color(step(h, 1)); c.lineWidth = 0.05; c.stroke();
+      }
+    }
+  };
+
+  // Draw a shape once into its own canvas.
+  var PAD = 1.4;  // room around the shape, in radii
+  function bake(pts, style, h, r) {
+    var size = Math.max(4, Math.ceil(r * 2 * PAD * DPR)), cv = document.createElement("canvas"), c = cv.getContext("2d");
+    cv.width = cv.height = size;
+    c.setTransform(size / (2 * PAD), 0, 0, size / (2 * PAD), size / 2, size / 2);
+    styles[style](c, pts, h);
+    return cv;
+  }
+
+  // ---- Dances: how a shape moves when its note plays ----
+  // u: seconds since its note; beat: 0 to 1 through the current beat;
+  // o: the shape. Returns [x, y (in radii), turn, width, height].
+  function jump(p) { return p < 1 ? 4 * p * (1 - p) : 0; }
+  var DANCES = {
+    hop:    function (u) { var j = jump(u / 0.35), land = u > 0.35 ? Math.exp(-(u - 0.35) / 0.06) * 0.2 : 0; return [0, -0.9 * j, 0, 1 + land, 1 - land]; },
+    spin:   function (u, beat, o) { return [0, 0, (o.count - 1 + easeOut(Math.min(1, u / 0.4))) * TAU / o.sides, 1, 1]; },
+    squash: function (u) { var e = Math.exp(-u / 0.15) * Math.cos(u * 30); return [0, 0, 0, 1 + 0.3 * e, 1 - 0.3 * e]; },
+    pulse:  function (u) { var e = 1 + 0.45 * Math.exp(-u / 0.12); return [0, 0, 0, e, e]; },
+    wiggle: function (u) { return [0, 0, 0.5 * Math.exp(-u / 0.25) * Math.sin(u * 28), 1, 1]; },
+    sway:   function (u, beat, o) { var e = 1 + 0.2 * Math.exp(-u / 0.1); return [0, 0, 0.3 * Math.sin(TAU * (o.beats + beat) / 2), e, e]; },
+    bob:    function (u, beat) { var e = 1 + 0.2 * Math.exp(-u / 0.1); return [0, -0.25 * Math.sin(Math.PI * beat), 0, e, e]; },
+    flip:   function (u) { return [0, 0, 0, Math.cos(Math.PI * easeOut(Math.min(1, u / 0.4))), 1]; },
+    shake:  function (u) { return [0.25 * Math.exp(-u / 0.2) * Math.sin(u * 45), 0, 0, 1, 1]; },
+    orbit:  function (u, beat, o) { var a = (o.count - 1 + easeOut(Math.min(1, u / 0.35))) * TAU / 4; return [0.4 * Math.cos(a) - 0.4, 0.4 * Math.sin(a), 0, 1, 1]; }
+  };
+  // ---- Flashes: what bursts from a shape when its note plays ----
+  var FLASHES = {
+    ring: function (o, u, a) {
+      var p = u / 0.6; if (p >= 1) return;
+      ctx.beginPath(); ctx.arc(0, 0, o.r * (1 + 1.6 * easeOut(p)), 0, TAU);
+      ctx.strokeStyle = color(o.h, a * (1 - p) * 0.8); ctx.lineWidth = S * 0.012 * (1 - p); ctx.stroke();
+    },
+    sparks: function (o, u, a) {
+      var p = u / 0.55; if (p >= 1) return;
+      ctx.fillStyle = color(step(o.h, 1), a * (1 - p));
+      for (var i = 0; i < 7; i++) { var ang = o.seed + i / 7 * TAU, d = o.r * (1.1 + 1.5 * easeOut(p)); dot(ctx, Math.cos(ang) * d, Math.sin(ang) * d, S * 0.012 * (1 - p)); }
+    },
+    ghost: function (o, u, a) {  // a faint copy of the shape's outline grows away
+      var p = u / 0.6; if (p >= 1) return;
+      trace(ctx, o.pts, o.r * (1.1 + 1.2 * easeOut(p)));
+      ctx.strokeStyle = color(o.h, a * (1 - p) * 0.7); ctx.lineWidth = S * 0.008; ctx.stroke();
+    },
+    halo: function (o, u, a) {
+      var p = u / 0.45; if (p >= 1) return;
+      var k = 1.15 + 0.5 * p, size = o.r * 2 * PAD * k;
+      ctx.globalAlpha = a * 0.45 * (1 - p);
+      ctx.drawImage(o.img, -size / 2, -size / 2, size, size);
+      ctx.globalAlpha = 1;
+    },
+    twinkle: function (o, u, a) {
+      var p = u / 0.5; if (p >= 1) return;
+      var l = o.r * 0.9 * Math.sin(Math.PI * p), x = o.r * 0.7 * Math.cos(o.seed), y = -o.r * 0.7 * Math.abs(Math.sin(o.seed));
+      ctx.strokeStyle = "rgba(255,255,255," + a * 0.9 + ")"; ctx.lineWidth = S * 0.006; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x - l, y); ctx.lineTo(x + l, y); ctx.moveTo(x, y - l); ctx.lineTo(x, y + l); ctx.stroke();
+    }
+  };
+
+  // ---- Backdrops: something faint that keeps the beat, one per song ----
+  // beat: 0 to 1 through the current beat; strong: the latest beat was a downbeat.
+  var dust = [];
+  for (var i = 0; i < 60; i++) dust.push({ x: Math.random(), y: Math.random(), k: Math.random() });
+  var BACKDROPS = {
+    floor: function (beat, strong, bar) {
+      var n = 24, lift = Math.exp(-beat * 4) * (strong ? 1 : 0.6);
+      for (var i = 0; i < n; i++) {
+        var x = (i + 0.5) / n * W, hop = lift * S * 0.03 * (0.6 + 0.4 * Math.sin(i * 1.7 + bar));
+        ctx.fillStyle = color(i * 360 / n, 0.35); dot(ctx, x, H - S * 0.04 - hop, S * 0.008);
+      }
+    },
+    ripple: function (beat, strong) {
+      ctx.beginPath(); ctx.arc(W / 2, H / 2, easeOut(beat) * Math.hypot(W, H) * 0.55, 0, TAU);
+      ctx.strokeStyle = color(0, (strong ? 0.16 : 0.08) * (1 - beat)); ctx.lineWidth = S * 0.01; ctx.stroke();
+    },
+    stars: function (beat, strong, bar, beats) {
+      dust.forEach(function (d, i) {
+        var lit = (i * 7 + beats * 3) % 9 === 0 ? Math.exp(-beat * 3) : 0;
+        ctx.fillStyle = color(d.k * 360, 0.12 + 0.5 * lit); dot(ctx, d.x * W, d.y * H, S * (0.003 + 0.004 * lit));
+      });
+    },
+    grid: function (beat, strong) {
+      var gap = S * 0.12, a = 0.05 + (strong ? 0.12 : 0.06) * Math.exp(-beat * 4);
+      ctx.fillStyle = color(0, a);
+      for (var y = gap / 2; y < H; y += gap) for (var x = gap / 2; x < W; x += gap) dot(ctx, x, y, S * 0.004);
+    },
+    orbit: function (beat, strong, bar, beats, barPos) {  // dots go round once a bar
+      for (var i = 0; i < 4; i++) {
+        var a = (barPos + i / 4) * TAU - TAU / 4;
+        ctx.fillStyle = color(i * 90, 0.3); dot(ctx, W / 2 + Math.cos(a) * S * 0.42, H / 2 + Math.sin(a) * S * 0.42, S * 0.008);
+      }
+    }
+  };
+  var backdropNames = shuffle(Object.keys(BACKDROPS));
+
+  // ---- Shapes, styles, dances and schemes take turns ----
+  // Each changes at its own moments, never together with another.
+  var familyNames = lineup(FAMILIES), families = flatten(FAMILIES), styleNames = lineup(STYLES), styles = flatten(STYLES);
+  var danceNames = shuffle(Object.keys(DANCES)), flashNames = shuffle(Object.keys(FLASHES)), schemeNames = shuffle(Object.keys(SCHEMES));
+  var SIZES = [0.085, 0.11, 0.065, 0.1];  // shape radius, times S
+  function familyTurn() { return Math.floor((performance.now() + FAMILY_MS * 0.4) / FAMILY_MS); }
+  function styleTurn() { return Math.floor((performance.now() + STYLE_MS * 0.36) / STYLE_MS); }
+  function schemeTurn() { return Math.floor(performance.now() / SCHEME_MS + 0.5); }
+  function looks() {
+    var f = familyTurn(), s = styleTurn();
+    return {
+      family: familyNames[f % familyNames.length], dance: danceNames[f % danceNames.length], flash: flashNames[(f + 2) % flashNames.length],
+      size: SIZES[f % SIZES.length], style: styleNames[s % styleNames.length], scheme: schemeNames[schemeTurn() % schemeNames.length]
+    };
+  }
+
+  // ==================================================================
+  //  THE GARDEN
+  // ==================================================================
+  var plants = [], beatsSeen = [], bars = [];
+  var current = song(songTurn()), bar = -1, stepNo = 0, nextAt = 0, stepDur = 0.15;
+
+  // Plant at x, y at clock time at. Its shapes sound now and then each
+  // time the loop comes round to its step, for LIFE_BARS bars.
+  function plant(x, y, at, idle) {
+    var inst = instrument(instrumentTurn()), look = looks(), fig = inst.figure;
+    var where = position(at), row = clamp(Math.floor((1 - y / H) * ROWS), 0, ROWS - 1), deg = row - 2;
+    var count = 0, offs = [], ds = [];
+    fig.forEach(function (n) { if (offs[n[2]] === undefined) { offs[n[2]] = n[0]; ds[n[2]] = n[1]; count++; } });
+    var r = look.size * S * (count > 1 ? 0.72 : 1), fam = families[look.family], h0 = rand(0, 360);
+    var meanO = offs.reduce(function (a, b) { return a + b; }, 0) / count, meanD = ds.reduce(function (a, b) { return a + b; }, 0) / count;
+    var p = { inst: inst, born: at, bar0: where.bar, endBar: where.bar + LIFE_BARS, level: idle ? IDLE_LEVEL : 1, idle: idle,
+              dance: look.dance, flash: look.flash, scheme: SCHEMES[look.scheme], deg: deg, shapes: [], notes: [] };
+    scheme = p.scheme;
+    // A plant with several notes is a little group of shapes: later notes
+    // to the right, higher notes higher, like a tiny score.
+    for (var k = 0; k < count; k++) {
+      var pts = fit(fam.make());
+      p.shapes.push({ pts: pts, r: r, h: step(h0, k), seed: rand(0, TAU), x: (offs[k] - meanO) * r * 1.9, y: -(ds[k] - meanD) * r * 1.05,
+                      turn: fam.upright ? rand(-0.15, 0.15) : rand(0, TAU), sides: pick([2, 3, 4, 6]), count: 0, beats: 0, hits: [] });
+      p.shapes[k].img = bake(pts, look.style, p.shapes[k].h, r);
+    }
+    // Keep the whole group on the screen.
+    var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    p.shapes.forEach(function (s) { x0 = Math.min(x0, s.x - r); x1 = Math.max(x1, s.x + r); y0 = Math.min(y0, s.y - r); y1 = Math.max(y1, s.y + r); });
+    p.x = clamp(x, -x0 + S * 0.02, W - x1 - S * 0.02);
+    p.y = clamp(y, -y0 + S * 0.02, H - y1 - S * 0.02);
+    if (x1 - x0 > W) p.x = W / 2;
+    if (y1 - y0 > H) p.y = H / 2;
+    fig.forEach(function (n) {
+      var at = where.step + n[0];
+      p.notes.push({ slot: at % current.steps, bar0: where.bar + Math.floor(at / current.steps), off: n[0], d: n[1], shape: p.shapes[n[2]] });
+    });
+    plants.push(p);
+    // Too many: the oldest go quiet and fade away quickly.
+    var most = idle ? IDLE_PLANTS : MAX_PLANTS, staying = plants.filter(function (q) { return !q.cut; }), shapes = 0;
+    staying.forEach(function (q) { shapes += q.shapes.length; });
+    while (staying.length > most || shapes > MAX_SHAPES) {
+      var old = staying.shift();
+      old.cutFrom = clamp((old.endBar + 0.5 - bar) / 2, 0, 1);  // how faded it was already
+      old.cut = at; old.endBar = bar - 1;
+      shapes -= old.shapes.length;
+    }
+    prepareInstrument(inst, current);
+    sing(p, at, p.level);
+    return p;
+  }
+  // The plant's notes, starting now, without waiting for the loop.
+  function sing(p, at, loudness) {
+    if (audioCtx && audioCtx.state !== "running") { waiting = { plant: p, at: performance.now() }; wakeAudio(); }
+    p.notes.forEach(function (n) {
+      var t = at + n.off * stepDur;
+      play(makeNote(p.inst, midiOf(current, p.inst, p.deg + n.d)), t, 0.8 * loudness, pan(p, n.shape));
+      n.shape.hits.push(t);
+    });
+  }
+  function pan(p, s) { return (p.x + s.x) / W * 2 - 1; }
+
+  // Where the music is at clock time t: bar, and the nearest step.
+  function position(t) {
+    var stepsAgo = (nextAt - t) / stepDur, abs = bar * current.steps + stepNo - stepsAgo, s = Math.round(abs);
+    if (bar < 0) s = 0;
+    return { bar: Math.floor(s / current.steps), step: ((s % current.steps) + current.steps) % current.steps };
+  }
+
+  // ---- The beat keeper ----
+  // Runs often and schedules every step that falls within the next
+  // LOOKAHEAD seconds on the clock, so timing never depends on frames.
+  function tick() {
+    var t = now();
+    if (bar < 0 || nextAt < t - 0.3) {  // the start, or the page was asleep: begin a fresh bar
+      nextAt = t + 0.05; stepNo = 0;
+    }
+    while (nextAt < t + LOOKAHEAD) {
+      doStep(nextAt);
+      nextAt += stepDur;
+      stepNo = (stepNo + 1) % current.steps;
+    }
+  }
+  function startBar(at) {
+    bar++;
+    var want = songTurn();
+    if (want !== current.n) {
+      var old = current;
+      current = song(want);
+      if (current.steps !== old.steps) plants.forEach(function (p) {
+        p.notes.forEach(function (n) { n.slot = Math.round(n.slot * current.steps / old.steps) % current.steps; });
+      });
+    }
+    stepDur = 60 / current.bpm / current.spb;
+    bars.push({ bar: bar, at: at, dur: stepDur * current.steps, steps: current.steps, spb: current.spb });
+    if (bars.length > 4) bars.shift();
+    plants = plants.filter(function (p) { return bar <= p.endBar + 1 && (p.cut === undefined || at < p.cut + 1); });
+  }
+  function doStep(at) {
+    if (stepNo === 0) startBar(at);
+    var hits = current.pattern[stepNo];
+    hits.forEach(function (h) { play(current.drumMaker(h[0]), at, BEAT_LEVEL * h[1], 0); });
+    if (stepNo % current.spb === 0) {
+      beatsSeen.push({ at: at, strong: stepNo === 0 });
+      if (beatsSeen.length > 8) beatsSeen.shift();
+    }
+    plants.forEach(function (p) {
+      if (bar > p.endBar) return;
+      var fadeOut = Math.min(1, (p.endBar - bar + 1) / 3);
+      p.notes.forEach(function (n) {
+        if (n.slot !== stepNo || bar <= n.bar0) return;
+        play(makeNote(p.inst, midiOf(current, p.inst, p.deg + n.d)), at, 0.8 * p.level * fadeOut, pan(p, n.shape));
+        n.shape.hits.push(at);
+      });
+    });
+    // With no taps, the garden plants by itself, on a beat, for as long as
+    // the page is open. Also runs, silently, before the start. A resting
+    // hand doesn't count as a tap, so it never stops the show.
+    if (stepNo % current.spb === 0 && performance.now() > idleAt) {
+      var spot = openSpot();
+      plant(spot.x, spot.y, at, true);
+      idleAt = performance.now() + stepDur * current.steps * 1000 * rand(1, 1.8);
+    }
+  }
+  setInterval(tick, 25);
+
+  // A place for a plant that arrives by itself: away from hands and others.
+  function openSpot() {
+    var best = null, most = -1;
+    for (var i = 0; i < 14; i++) {
+      var p = { x: rand(0.1, 0.9) * W, y: rand(0.12, 0.88) * H }, room = 1e9;
+      plants.concat(Array.from(touches.values())).forEach(function (o) { room = Math.min(room, Math.hypot(o.x - p.x, o.y - p.y)); });
+      if (room > most) { most = room; best = p; }
+    }
+    return best;
+  }
+
+  // ---- Main loop ----
+  var running = false, last = 0, idleAt = 0;
+
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, Math.max(0, (ms - last) / 1000));
+    last = ms;
+    tick();
+    var t = now(), pnow = performance.now();
+    touches.forEach(function (h) { h.resting = pnow - h.since > REST_MS; });
+    // Get upcoming sounds ready: the next instrument, the next song's beat,
+    // and every plant's notes in the next song's key.
+    var nextInst = instrument(instrumentTurn() + 1), nextSong = song(songTurn() + 1);
+    if (!nextInst.ready) { nextInst.ready = true; prepareInstrument(nextInst, current); prepareInstrument(instrument(instrumentTurn()), current); }
+    if (SONG_MS - pnow % SONG_MS < 5000 && !nextSong.ready) {
+      nextSong.ready = true;
+      prepareInstrument(instrument(instrumentTurn()), nextSong);
+      plants.forEach(function (p) { prepareInstrument(p.inst, nextSong); });
+    }
+    work(4);
+    forget();
+
+    // Where the music is now, for the pictures.
+    var b = bars[0];
+    for (var i = 0; i < bars.length; i++) if (bars[i].at <= t) b = bars[i];
+    var barPos = b ? clamp((t - b.at) / b.dur, 0, 0.9999) : 0, curBar = b ? b.bar + barPos : 0;
+    var spb = b ? b.spb : 4, steps = b ? b.steps : 16, beatPos = barPos * steps / spb, beat = beatPos % 1;
+    var lastBeat = { strong: false }, beatCount = 0;
+    beatsSeen.forEach(function (x) { if (x.at <= t) { lastBeat = x; beatCount++; } });
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, W, H);
+    scheme = SCHEMES[schemeNames[schemeTurn() % schemeNames.length]];
+    BACKDROPS[current.backdrop](beat, lastBeat.strong, b ? b.bar : 0, Math.floor(beatPos) + (b ? b.bar * 4 : 0), barPos);
+
+    plants.forEach(function (p) {
+      // Fades in quickly, out over the last bars.
+      var age = t - p.born, a = clamp((p.endBar + 1 - curBar) / 2, 0, 1);
+      if (p.cut !== undefined) a = p.cutFrom * clamp(1 - (t - p.cut) / 0.5, 0, 1);
+      if (age < 0) return;
+      var grow = Math.min(1, age / 0.18), pop = grow < 1 ? 0.4 + 0.6 * easeOut(grow) + 0.25 * Math.sin(Math.PI * grow) : 1;
+      scheme = p.scheme;
+      // Shapes drift away from a resting hand.
+      touches.forEach(function (h) {
+        if (!h.resting) return;
+        var dx = p.x - h.x, dy = p.y - h.y, d = Math.hypot(dx, dy) || 1;
+        if (d < S * 0.3) { p.x += dx / d * S * 0.25 * dt; p.y += dy / d * S * 0.25 * dt; }
+      });
+      p.x = clamp(p.x, S * 0.05, W - S * 0.05);
+      p.y = clamp(p.y, S * 0.05, H - S * 0.05);
+      p.shapes.forEach(function (o) {
+        while (o.hits.length > 1 && o.hits[1] <= t) o.hits.shift();
+        var hitAt = o.hits.length && o.hits[0] <= t ? o.hits[0] : -1;
+        if (hitAt >= 0 && o.lastHit !== hitAt) { o.lastHit = hitAt; o.count++; }
+        var u = hitAt >= 0 ? t - hitAt : 99;
+        o.beats = Math.floor(beatPos);
+        var m = DANCES[p.dance](u, beat, o);
+        ctx.save();
+        ctx.translate(p.x + o.x, p.y + o.y);
+        ctx.globalAlpha = a;
+        if (u < 1) FLASHES[p.flash](o, u, a);
+        ctx.translate(m[0] * o.r, m[1] * o.r);
+        ctx.rotate(o.turn + m[2]);
+        ctx.scale(m[3] * pop, m[4] * pop);
+        var size = o.r * 2 * PAD;
+        ctx.globalAlpha = a;
+        ctx.drawImage(o.img, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      });
+    });
+    ctx.globalAlpha = 1;
+  }
+  // Let go of sounds no plant can play any more.
+  var forgotAt = 0;
+  function forget() {
+    if (performance.now() - forgotAt < 5000) return;
+    forgotAt = performance.now();
+    var keep = {}, it = instrumentTurn();
+    keep[it] = keep[it + 1] = true;
+    plants.forEach(function (p) { keep[p.inst.id] = true; });
+    Object.keys(notes).forEach(function (k) { if (!keep[notes[k].inst]) delete notes[k]; });
+    Object.keys(instruments).forEach(function (k) { if (!keep[k]) delete instruments[k]; });
+    Object.keys(songs).forEach(function (k) { if (+k < songTurn()) delete songs[k]; });
+  }
+
+  // ---- Input ----
+  var touches = new Map();  // fingers and palms now on the screen
+
+  function down(e) {
+    e.preventDefault();
+    var pnow = performance.now(), x = e.clientX, y = e.clientY, same = false;
+    // A hand lands as several touches at once, and shifts as it rests. Those
+    // near one that's still down are part of it and not new taps.
+    touches.forEach(function (h) {
+      var d = Math.hypot(h.x - x, h.y - y);
+      if (d < S * (pnow - h.since < LAND_MS ? 0.3 : 0.12)) same = true;
+    });
+    touches.set(e.pointerId, { x: x, y: y, since: pnow, resting: false });
+    if (same) return;
+    idleAt = pnow + IDLE_MS;
+    if (!running) {  // starts on touching, so a hand that stays down can start it too
+      running = true;
+      document.getElementById("overlay").className = "hidden";
+      initAudio();
+    }
+    tick();
+    plant(x, y, now(), false);
+  }
+  function up(e) { touches.delete(e.pointerId); }
+  window.addEventListener("pointerdown", down);
+  window.addEventListener("pointermove", function (e) { var h = touches.get(e.pointerId); if (h) { h.x = e.clientX; h.y = e.clientY; } });
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
+  // In case an "up" was missed: no fingers left means no touches.
+  function lifted(e) { if (!e.touches.length) touches.clear(); wakeAudio(); }
+  window.addEventListener("touchend", lifted);
+  window.addEventListener("touchcancel", lifted);
+  window.addEventListener("blur", function () { touches.clear(); });
+  window.addEventListener("click", wakeAudio);
+  // Stop Safari scrolling, zooming or opening menus under small hands.
+  document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  prepareInstrument(instrument(instrumentTurn()), current);
+  requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>
