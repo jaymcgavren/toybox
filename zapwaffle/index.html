@@ -979,13 +979,13 @@
       c.strokeStyle = style.ink; c.lineWidth = Math.max(1, s * 0.1); c.lineCap = "round";
       c.beginPath(); c.arc(x, y + s * 0.25, s * 0.32, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke();
     }
-    if (outfit) outfit.forEach(function (o) { OUTFITS[o.name](x, y, s, o, beak); });
+    if (outfit) outfit.forEach(function (o) { OUTFITS[o.name](x, y, s, o); });
     al(1);
   }
   // ---- Dressing up: add, remove or edit freely ----
   // Things for every face in a scene to wear, placed by its eyes: (x, y)
   // is between them, s the gap. o.h is their color, o.kind a number to
-  // choose between shapes. A beak has no smile under it.
+  // choose between shapes.
   var OUTFITS = {
     glasses: function (x, y, s, o) {
       var c = ctx, k;
@@ -1005,11 +1005,6 @@
       var by = y + s * 1.02;
       [-1, 1].forEach(function (k) { paint(poly([[x, by], [x + k * s * 0.52, by - s * 0.27], [x + k * s * 0.52, by + s * 0.27]]), o.h, x + k * s * 0.3, by, s * 0.3); });
       paint(circ(x, by, s * 0.13), step(o.h, 1), x, by, s * 0.13);
-    },
-    scarf: function (x, y, s, o) {
-      var by = y + s * 1.02, sway = Math.sin(T * 2 + x * 0.01) * s * 0.1;
-      paint(poly([[x + s * 0.3, by], [x + s * 0.62, by], [x + s * 0.7 + sway, by + s * 0.95], [x + s * 0.32 + sway, by + s * 0.95]]), step(o.h, 1), x + s * 0.5, by + s * 0.5, s * 0.45);
-      line(function (c) { c.moveTo(x - s * 0.8, by - s * 0.14); c.quadraticCurveTo(x, by + s * 0.24, x + s * 0.8, by - s * 0.14); }, o.h, s * 0.34);
     },
     hat: function (x, y, s, o) {
       var by = y - s * 0.55, h = o.h, h2 = step(o.h, 1);
@@ -1035,7 +1030,7 @@
   var hatted = false;  // true while drawing someone who already has a hat
   var outfit = null;  // what the scene being drawn wears: a list of { name, h, kind }
   // Scenes that come dressed already, and what they can still wear.
-  var DRESSED = { snowball: ["glasses"], moon: ["glasses", "bowtie"], aladdin: ["glasses"], cactus: ["glasses", "bowtie", "scarf"], frogprince: ["glasses", "bowtie", "scarf"] };
+  var DRESSED = { snowball: ["glasses"], moon: ["glasses", "bowtie"], aladdin: ["glasses"], cactus: ["glasses", "bowtie"], frogprince: ["glasses", "bowtie"] };
   function dressUp(h, scene) {
     var names = shuffle(Object.keys(OUTFITS)).filter(function (name) { return !DRESSED[scene] || DRESSED[scene].indexOf(name) >= 0; }).slice(0, pick([0, 0, 1, 1, 1, 2]));
     return names.map(function (name, i) { return { name: name, h: step(h, 1 + i), kind: randInt(0, 11) }; });
