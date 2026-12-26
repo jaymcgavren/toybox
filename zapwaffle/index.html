@@ -974,10 +974,41 @@
     [-1, 1].forEach(function (k) { c.beginPath(); c.arc(x + k * s * 0.5, y, s * 0.3, 0, TAU); c.fill(); c.stroke(); });
     c.fillStyle = "#151515";
     [-1, 1].forEach(function (k) { dot(c, x + k * s * 0.5 + look * s * 0.1, y + s * 0.04, s * 0.15); });
-    if (beak) return;
-    c.strokeStyle = style.ink; c.lineWidth = Math.max(1, s * 0.1); c.lineCap = "round";
-    c.beginPath(); c.arc(x, y + s * 0.25, s * 0.32, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke();
+    if (!beak) {
+      c.strokeStyle = style.ink; c.lineWidth = Math.max(1, s * 0.1); c.lineCap = "round";
+      c.beginPath(); c.arc(x, y + s * 0.25, s * 0.32, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke();
+    }
+    if (outfit) outfit.forEach(function (o) { OUTFITS[o.name](x, y, s, o, beak); });
+    al(1);
   }
+  // ---- Dressing up: add, remove or edit freely ----
+  // Things for every face in a scene to wear, placed by its eyes: (x, y)
+  // is between them, s the gap. o.h is their color, o.kind a number to
+  // choose between shapes. A beak has no smile under it.
+  var OUTFITS = {
+    glasses: function (x, y, s, o) {
+      var c = ctx, k;
+      [["#151515", 0.2], [tint(o.h, 0.15), 0.12]].forEach(function (q) {
+        c.strokeStyle = q[0]; c.lineWidth = Math.max(1, s * q[1]); c.beginPath();
+        for (k = -1; k <= 1; k += 2) {
+          var gx = x + k * s * 0.52;
+          if (o.kind % 3 === 0) circ(gx, y, s * 0.42)(c);
+          else if (o.kind % 3 === 1) rrect(gx - s * 0.44, y - s * 0.36, s * 0.88, s * 0.74, s * 0.12)(c);
+          else starPath(gx, y, s * 0.66, s * 0.4, 5, 0)(c);
+          c.moveTo(x + k * s * 0.94, y - s * 0.06); c.lineTo(x + k * s * 1.12, y - s * 0.14);
+        }
+        c.stroke();
+      });
+    }
+  };
+  var outfit = null;  // what the scene being drawn wears: a list of { name, h, kind }
+  // Scenes that come dressed already, and what they can still wear.
+  var DRESSED = { snowball: ["glasses", "moustache"], moon: ["glasses", "bowtie", "moustache"], aladdin: ["glasses", "moustache"], cactus: ["glasses", "bowtie", "scarf", "moustache"], frogprince: ["glasses", "bowtie", "scarf"] };
+  function dressUp(h, scene) {
+    var names = shuffle(Object.keys(OUTFITS)).filter(function (name) { return !DRESSED[scene] || DRESSED[scene].indexOf(name) >= 0; }).slice(0, pick([0, 0, 1, 1, 1, 2]));
+    return names.map(function (name, i) { return { name: name, h: step(h, 1 + i), kind: randInt(0, 11) }; });
+  }
+
   // One eye, seen from the side.
   function eye(x, y, s) {
     var c = ctx;
@@ -3633,6 +3664,7 @@
     var top = sc.n + 4, L = sc.scale.length, span = 12 * Math.floor(top / L) + sc.scale[top % L];
     sc.m0 = clamp(randInt(55, 64) + inst.reg, LOWEST + 7, HIGHEST - span);
     scheme = SCHEMES[sc.schemeName];
+    sc.outfit = dressUp(sc.h, name);
     def.make(sc);
     for (var d = -4; d <= top; d++) (function (d) { tasks.push(function () { noteFor(sc, d); }); })(d);
     return sc;
@@ -3755,6 +3787,7 @@
       A = sc === prev ? clamp(1 - (T - sc.goneAt) / FADE_S, 0, 1) : clamp((T - sc.born) / FADE_S, 0, 1);
       scheme = SCHEMES[sc.schemeName];
       style = sc.style;
+      outfit = sc.outfit;
       c.lineCap = "round"; c.lineJoin = "round";
       c.globalAlpha = A;
       if (style.blocks) inBlocks(style.blocks, function () { sc.def.draw(sc); });
