@@ -304,7 +304,7 @@
         var wob = rand(0.04, 0.09);
         return {
           grav: 1, drag: 0.2, bounce: 0.25, grip: 0.5, squish: 1, wobHz: 6, size: [0.07, 0.11], per: [1, 1],
-          gravity: ["down", "sway", "low"], clears: ["melt", "pop"], kinds: 3, reg: 0,
+          gravity: ["down", "low"], clears: ["melt", "pop"], kinds: 3, reg: 0,
           draw: function (c, r, cols, kind, rnd) {
             if (kind === 0) {  // a jelly cube
               var h = r * 0.8, q = r * 0.3;
@@ -335,7 +335,7 @@
       slime: function () {
         return {
           grav: 1, drag: 0.4, bounce: 0.03, grip: 1, squish: 0.75, wobHz: 4, size: [0.065, 0.1], per: [1, 2],
-          gravity: ["down", "sway", "left", "right"], clears: ["drain", "melt"], kinds: 3, reg: -5, sticky: true, bridges: true,
+          gravity: ["down"], clears: ["drain", "melt"], kinds: 3, reg: -5, sticky: true, bridges: true,
           draw: function (c, r, cols, kind, rnd) {
             c.fillStyle = ballFill(c, r, cols[0], 1);
             blob(c, r * 0.95, 3 + kind, 0.05, rnd() * TAU); c.fill();
@@ -364,7 +364,7 @@
       hearts: function () {
         return {
           grav: 0.9, drag: 0.3, bounce: 0.35, grip: 0.5, squish: 0.55, wobHz: 7, size: [0.065, 0.095], per: [1, 2],
-          gravity: ["down", "low", "sway"], clears: ["float", "pop"], kinds: 2, reg: 7, upright: true,
+          gravity: ["down", "low"], clears: ["float", "pop"], kinds: 2, reg: 7, upright: true,
           draw: function (c, r, cols, kind) {
             heart(c, r * 1.08);
             c.fillStyle = ballFill(c, r, cols[0], 1); c.fill();
@@ -386,7 +386,7 @@
         var ratios = pick([[1, 2.76, 5.4], [1, 2.4, 4.1]]);
         return {
           grav: 1.1, drag: 0.05, bounce: 0.55, grip: 0.04, squish: 0, size: [0.05, 0.075], per: [1, 3], launch: 0.4,
-          gravity: ["down", "sway", "tiltLeft", "tiltRight"], clears: ["shatter"], kinds: 3, reg: 7, hitMin: 0.35,
+          gravity: ["down"], clears: ["shatter"], kinds: 3, reg: 7, hitMin: 0.35,
           draw: function (c, r, cols, kind, rnd) {
             circle(c, 0, 0, r);
             c.fillStyle = ballFill(c, r, cols[0], 0.95); c.fill();
@@ -416,7 +416,7 @@
       coins: function () {
         return {
           grav: 1.1, drag: 0.1, bounce: 0.3, grip: 0.4, squish: 0, size: [0.055, 0.075], per: [1, 3], launch: 0.5, flips: true,
-          gravity: ["down", "tiltLeft", "tiltRight"], clears: ["sparkle", "drain"], kinds: 3, reg: 7,
+          gravity: ["down"], clears: ["sparkle", "drain"], kinds: 3, reg: 7,
           colors: [["#ffd34d", "#b07800"], ["#e8eef5", "#8a96a8"], ["#ff9a50", "#a8501a"]],
           draw: function (c, r, cols, kind) {
             var face = hex(this.colors[kind][0]), edge = hex(this.colors[kind][1]);
@@ -439,7 +439,7 @@
       pebbles: function () {
         return {
           grav: 1.3, drag: 0.1, bounce: 0.15, grip: 0.8, squish: 0, size: [0.05, 0.1], per: [1, 2],
-          gravity: ["down", "left", "right"], clears: ["drain", "wind"], kinds: 4, reg: -2,
+          gravity: ["down"], clears: ["drain", "wind"], kinds: 4, reg: -2,
           draw: function (c, r, cols, kind, rnd) {
             var ph = rnd() * TAU;
             blob(c, r * 0.96, 2, 0.06, ph, 0.03);
@@ -579,7 +579,7 @@
       balls: function () {
         return {
           grav: 1.1, drag: 0.05, bounce: 0.85, grip: 0.25, squish: 0.2, wobHz: 9, size: [0.05, 0.09], per: [1, 2], launch: 0.6,
-          gravity: ["down", "low", "sway"], clears: ["drain", "wind"], kinds: 3, reg: 0, hitMin: 0.5,
+          gravity: ["down", "low"], clears: ["drain", "wind"], kinds: 3, reg: 0, hitMin: 0.5,
           draw: function (c, r, cols, kind, rnd) {
             circle(c, 0, 0, r);
             c.fillStyle = rgb(cols[0]); c.fill();
@@ -610,7 +610,7 @@
         var vowel = pick(["o", "u", "a"]);
         return {
           grav: 0.9, drag: 0.2, bounce: 0.5, grip: 0.4, squish: 0.45, wobHz: 6, size: [0.07, 0.1], per: [1, 1],
-          gravity: ["down", "low", "sway"], clears: ["float", "pop"], kinds: 3, reg: 5, upright: true, eyes: true,
+          gravity: ["down", "low"], clears: ["float", "pop"], kinds: 3, reg: 5, upright: true, eyes: true,
           draw: function (c, r, cols, kind) {
             circle(c, 0, 0, r);
             c.fillStyle = ballFill(c, r, cols[0], 1); c.fill();
@@ -639,7 +639,7 @@
       popcorn: function () {
         return {
           grav: 1, drag: 0.3, bounce: 0.35, grip: 0.6, squish: 0.1, wobHz: 10, size: [0.045, 0.06], per: [3, 4], launch: 1.1,
-          gravity: ["down", "sway"], clears: ["wind", "float"], kinds: 4, reg: 12,
+          gravity: ["down"], clears: ["wind", "float"], kinds: 4, reg: 12,
           colors: [["#fff6dc", "#ffcf4a"], ["#ffffff", "#ffd36a"], ["#fff0c8", "#ffb830"], ["#ffe9b0", "#ffd000"]],
           draw: function (c, r, cols, kind, rnd) {
             var face = hex(this.colors[kind][0]), mid = hex(this.colors[kind][1]);
@@ -671,7 +671,7 @@
       fruit: function () {
         return {
           grav: 1.1, drag: 0.1, bounce: 0.3, grip: 0.5, squish: 0.15, wobHz: 8, size: [0.065, 0.09], per: [1, 1],
-          gravity: ["down", "tiltLeft", "tiltRight"], clears: ["wind", "drain"], kinds: 4, reg: -5, box: [-1.35, -1.35, 1.35, 1.1],
+          gravity: ["down"], clears: ["wind", "drain"], kinds: 4, reg: -5, box: [-1.35, -1.35, 1.35, 1.1],
           colors: [["#ff8a00"], ["#ff1f3a"], ["#ffe600"], ["#7ad100"]],
           draw: function (c, r, cols, kind) {
             var col = hex(this.colors[kind][0]);
@@ -704,7 +704,7 @@
       donuts: function () {
         return {
           grav: 1, drag: 0.15, bounce: 0.3, grip: 0.5, squish: 0.2, wobHz: 7, size: [0.07, 0.095], per: [1, 1],
-          gravity: ["down", "sway"], clears: ["wind", "drain"], kinds: 3, reg: -3,
+          gravity: ["down"], clears: ["wind", "drain"], kinds: 3, reg: -3,
           draw: function (c, r, cols, kind, rnd) {
             c.fillStyle = ballFill(c, r, hex("#e0a050"), 1);
             c.beginPath(); c.arc(0, 0, r, 0, TAU); c.arc(0, 0, r * 0.32, 0, TAU, true); c.fill();
@@ -739,7 +739,7 @@
       stars: function () {
         return {
           grav: 0.8, drag: 0.3, bounce: 0.4, grip: 0.5, squish: 0.1, wobHz: 8, size: [0.06, 0.085], per: [1, 2], box: [-1.35, -1.35, 1.35, 1.35],
-          gravity: ["down", "sway", "low"], clears: ["sparkle", "float"], kinds: 2, reg: 7,
+          gravity: ["down", "low"], clears: ["sparkle", "float"], kinds: 2, reg: 7,
           draw: function (c, r, cols, kind) {
             c.lineJoin = "round";
             star(c, r * 1.2, kind ? 0.5 : 0.42, kind ? 5 : 6, -Math.PI / 2);
@@ -760,19 +760,15 @@
   };
   var stuffNames = lineup(STUFF), stuffRecipes = flatten(STUFF);
 
-  // ---- Pulls: which way gravity goes ----
-  // angle: the way things fall (0 right, PI / 2 down); sway: how far it
-  // slowly rocks either side; k: strength. Rising stuff goes the other way.
+  // ---- Pulls: how strong gravity is ----
+  // Things that fall always fall straight down. Only floating stuff (up:
+  // true), which goes the other way, may sway.
+  // angle: the way things fall (PI / 2 is down); sway: how far it slowly
+  // rocks either side; k: strength.
   var PULLS = {
-    down:      { angle: Math.PI / 2, sway: 0, k: 1 },
-    low:       { angle: Math.PI / 2, sway: 0, k: 0.45 },
-    sway:      { angle: Math.PI / 2, sway: 0.45, k: 1 },
-    tiltLeft:  { angle: Math.PI / 2 + 0.4, sway: 0, k: 1 },
-    tiltRight: { angle: Math.PI / 2 - 0.4, sway: 0, k: 1 },
-    left:      { angle: Math.PI, sway: 0, k: 1 },
-    right:     { angle: 0, sway: 0, k: 1 },
-    up:        { angle: -Math.PI / 2, sway: 0, k: 1 },
-    upSway:    { angle: -Math.PI / 2, sway: 0.45, k: 1 }
+    down: { angle: Math.PI / 2, sway: 0, k: 1 },
+    low:  { angle: Math.PI / 2, sway: 0, k: 0.45 },
+    sway: { angle: Math.PI / 2, sway: 0.45, k: 1 }
   };
   var SWAY_SECONDS = 9;  // one slow rock back and forth
 
