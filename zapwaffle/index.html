@@ -1004,6 +1004,11 @@
       var by = y + s * 1.02;
       [-1, 1].forEach(function (k) { paint(poly([[x, by], [x + k * s * 0.52, by - s * 0.27], [x + k * s * 0.52, by + s * 0.27]]), o.h, x + k * s * 0.3, by, s * 0.3); });
       paint(circ(x, by, s * 0.13), step(o.h, 1), x, by, s * 0.13);
+    },
+    scarf: function (x, y, s, o) {
+      var by = y + s * 1.02, sway = Math.sin(T * 2 + x * 0.01) * s * 0.1;
+      paint(poly([[x + s * 0.3, by], [x + s * 0.62, by], [x + s * 0.7 + sway, by + s * 0.95], [x + s * 0.32 + sway, by + s * 0.95]]), step(o.h, 1), x + s * 0.5, by + s * 0.5, s * 0.45);
+      line(function (c) { c.moveTo(x - s * 0.8, by - s * 0.14); c.quadraticCurveTo(x, by + s * 0.24, x + s * 0.8, by - s * 0.14); }, o.h, s * 0.34);
     }
   };
   var outfit = null;  // what the scene being drawn wears: a list of { name, h, kind }
