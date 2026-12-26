@@ -1420,6 +1420,13 @@
         var u = frac(T * 1.1 + hash(i)), n = Math.floor(T * 1.1 + hash(i)), r = S * 0.035 * u;
         ctx.strokeStyle = color(step(h, i % 3)); al(0.5 * (1 - u)); ctx.beginPath(); ctx.ellipse(W * hash(i + n * 13), g + S * (0.02 + 0.08 * hash(i + 4)), r, r * 0.3, 0, 0, TAU); ctx.stroke();
       }
+    },
+    fireflies: function (h) {
+      for (var i = 0; i < 16; i++) {
+        var x = W * (0.5 + 0.48 * Math.sin(T * 0.13 * (1 + hash(i)) + i * 2.4)), y = H * (0.45 + 0.4 * Math.sin(T * 0.17 * (1 + hash(i + 3)) + i * 4.1)), on = Math.max(0, Math.sin(T * 1.6 + i * 1.9));
+        ctx.fillStyle = tint(step(h, i % 3), 0.35);
+        al(0.12 * on); dot(ctx, x, y, S * 0.045); al(0.22 * on); dot(ctx, x, y, S * 0.024); al(0.25 + 0.75 * on); dot(ctx, x, y, S * 0.008);
+      }
     }
   };
 
