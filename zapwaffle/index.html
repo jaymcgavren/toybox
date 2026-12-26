@@ -999,6 +999,11 @@
         }
         c.stroke();
       });
+    },
+    bowtie: function (x, y, s, o) {
+      var by = y + s * 1.02;
+      [-1, 1].forEach(function (k) { paint(poly([[x, by], [x + k * s * 0.52, by - s * 0.27], [x + k * s * 0.52, by + s * 0.27]]), o.h, x + k * s * 0.3, by, s * 0.3); });
+      paint(circ(x, by, s * 0.13), step(o.h, 1), x, by, s * 0.13);
     }
   };
   var outfit = null;  // what the scene being drawn wears: a list of { name, h, kind }
