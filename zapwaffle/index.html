@@ -2548,6 +2548,44 @@
           aim(sc, 0, -tall);
         })
       }
+    },
+    nature: {
+      crystals: {
+        steps: [6, 8], endings: ["ring", "beams"], sfx: "crack", fin: "shimmer",
+        make: function (sc) {
+          sc.at = [];
+          var off = Math.random();
+          for (var i = 0; i < sc.n; i++) sc.at.push({ u: (off + i * 0.618034) % 1, l: [rand(0.7, 1), rand(0.9, 1.2), rand(0.6, 0.9)], t: rand(-0.12, 0.12) });
+        },
+        draw: local(function (sc, p, f, h) {
+          var e = edges(sc), w = e.r - e.l, t = e.b - e.t, all = 2 * (w + t), cx = (e.l + e.r) / 2, cy = (e.t + e.b) / 2, next = [0, cy], i;
+          sc.at.forEach(function (g, i) {
+            var d = g.u * all, x, y, q = f >= 0 ? 1.05 : got(sc, i);
+            if (d < w) { x = e.l + d; y = e.b; } else if (d < w + t) { x = e.r; y = e.b - (d - w); } else if (d < 2 * w + t) { x = e.r - (d - w - t); y = e.t; } else { x = e.l; y = e.t + (d - 2 * w - t); }
+            var a = Math.atan2(cy - y, cx - x) + Math.PI / 2, turn = f * (sc.ending === "ring" ? 6 : 3) - i, on = f < 0 ? 0 : clamp(1 - Math.abs((turn % 5 + 5) % 5 - 1), 0, 1);
+            if (i === Math.min(sc.k, sc.n - 1)) next = [lerp(x, cx, 0.2), lerp(y, cy, 0.2)];
+            if (q <= 0) return;
+            if (sc.ending === "ring" && f > 0.4 && f < 4.6 && turn > 1 && once(sc, "r" + i + Math.floor((turn - 1) / 5))) sound(function () { play(noteFor(sc, i % (sc.n + 3)), 0, (sc.loud || 0) * 0.35, panOf(sc.x + x * S)); });
+            if (on > 0) halo(lerp(x, cx, 0.15), lerp(y, cy, 0.15), 0.22, step(h, i), 0.85 * on);
+            [[-0.45, 0.8], [0.42, 0.75], [0, 1.15]].forEach(function (c, j) {
+              turned(x, y, a + c[0] + g.t, 1, 1, function () {
+                var l = 0.37 * c[1] * g.l[j] * q * (1 + on * 0.12), z = 0.046 + 0.015 * j;
+                shape([[-z, 0.04], [-z * 1.15, -l * 0.72], [0, -l], [z * 1.15, -l * 0.72], [z, 0.04]], step(h, i + j));
+                mark([[-z * 0.35, -l * 0.1], [-z * 0.4, -l * 0.68], [0, -l * 0.95]], 0.004, "#ffffff", 0.45 + 0.55 * on);
+              });
+            });
+          });
+          // A little gem in the middle, watching.
+          var r = 0.07 + 0.03 * p + (f > 0 ? 0.08 * popUp(f / 0.6) : 0), gy = cy + Math.sin(T * 2) * 0.015;
+          if (f > 0 && sc.ending === "beams") for (i = 0; i < 10; i++) {
+            var b = i / 10 * TAU + f * 0.7, far = 1.2 * fp(sc, 0.3, 1);
+            plain([[cx + Math.cos(b) * r, gy + Math.sin(b) * r], [cx + Math.cos(b - 0.07) * far, gy + Math.sin(b - 0.07) * far], [cx + Math.cos(b + 0.07) * far, gy + Math.sin(b + 0.07) * far]], color(step(h, i)), 0.4);
+          }
+          halo(cx, gy, r * 2.4, step(h, 1), 0.3 + 0.4 * p);
+          turned(cx, gy, f > 0 ? Math.sin(f * 4) * 0.2 : 0, 1, 1, function () { shape([[-r * 0.62, -r * 0.75], [r * 0.62, -r * 0.75], [r * 1.1, -r * 0.2], [0, r * 1.15], [-r * 1.1, -r * 0.2]], step(h, 1)); mark([[-r * 1.05, -r * 0.24], [r * 1.05, -r * 0.24]], 0.003, "#ffffff", 0.4); smile(0, -r * 0.05, r * 0.7, Math.sin(T)); });
+          aim(sc, next[0], next[1]);
+        })
+      }
     }
   };
 
