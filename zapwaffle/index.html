@@ -2779,6 +2779,36 @@
           });
           aim(sc, x, y - 0.2);
         })
+      },
+      noodle: {
+        steps: [6, 9], endings: ["slurp", "dance"], sfx: "bloop", fin: { slurp: "slurp", dance: "boing" },
+        make: function (sc) { sc.turn = pick([-1, 1]); },
+        draw: local(function (sc, p, f, h) {
+          var e = edges(sc), top = e.t + 0.1, wide = Math.min(0.62, (e.r - e.l) / 2 - 0.12), N = 300, M = [0, -0.17], pts = [], i, rows = 4;
+          var show = clamp(p, 0, 1) * (f > 0 && sc.ending === "slurp" ? 1 - easeInOut(fp(sc, 0.2, 2.6)) : 1), wig = f > 0 && sc.ending === "dance" ? 0.035 : 0.006;
+          for (i = 0; i <= N * show; i++) {
+            var u = i / N, x, y;
+            if (u < 0.08) { var q = u / 0.08; x = sc.turn * wide * Math.sin(q * Math.PI / 2); y = lerp(M[1], -0.34, q) - 0.05 * Math.sin(q * Math.PI); }
+            else {
+              var v = (u - 0.08) / 0.92 * rows, row = Math.min(rows - 1, Math.floor(v)), k = v - row, a = k * TAU * 4, dir = (row % 2 ? -1 : 1) * sc.turn;
+              x = dir * wide * lerp(1, -1, k) - dir * Math.sin(a) * 0.1; y = lerp(-0.34, top, (row + easeInOut(clamp(k * 6 - 5, 0, 1))) / (rows - 1 || 1) * 0.96) - (1 - Math.cos(a)) * 0.062;
+              if (row === rows - 1) y = top - (1 - Math.cos(a)) * 0.02 + 0.03;
+            }
+            pts.push([x + Math.sin(T * 5 + i * 0.1) * wig * 0.6, y + Math.cos(T * 6 + i * 0.13) * wig]);
+          }
+          if (pts.length > 2) curve(pts, h, 0.028);
+          var tip = pts[pts.length - 1], full = f > 2.6 && sc.ending === "slurp", hop = f > 0 && !full ? Math.abs(Math.sin(f * 6)) * 0.015 : 0, fat = sc.ending === "slurp" ? fp(sc, 0.4, 2.6) : 0;
+          if (full && once(sc, "yum")) { effect(sc, "boing", 0, 0.7); for (i = 0; i < 16; i++) toss(sc, { k: "heart", x: rand(-0.2, 0.2), y: -0.2, vx: rand(-0.5, 0.5), vy: rand(-0.9, -0.3), g: 0.6, s: rand(0.018, 0.03), c: color(step(h, i)), life: 1.8 }); }
+          // The bowl it comes from, with a face.
+          turned(0, 0.05 - hop, full ? Math.sin(f * 6) * 0.07 : 0, 1 + fat * 0.14, 1 + fat * 0.05, function () {
+            if (!full) for (i = -2; i <= 2; i++) curve([[i * 0.05 - 0.05, -0.19], [i * 0.05, -0.235 - 0.01 * Math.sin(T * 3 + i)], [i * 0.05 + 0.05, -0.19]], h, 0.026);
+            blob([[-0.25, -0.21], [0, -0.2], [0.25, -0.21], [0.2, -0.02], [0.09, 0.02], [-0.09, 0.02], [-0.2, -0.02]], step(h, 1));
+            curve([[-0.22, -0.195], [0, -0.185], [0.22, -0.195]], step(h, 2), 0.028);
+            smile(0, -0.11, 0.12, tip && !full ? clamp(tip[0] * 3, -1, 1) : 0);
+          });
+          if (f > 0 && sc.ending === "dance") for (i = 0; i < 6; i++) { var b = popUp((f - 0.2 - i * 0.12) / 0.4), bx = (i - 2.5) * 0.17; if (b > 0) { var by = -0.36 - Math.abs(Math.sin(f * 4.5 + i * 0.8)) * 0.22; ball(bx, by, 0.05 * b, step(h, i + 2)); smile(bx, by, 0.045 * b, 0); } }
+          aim(sc, tip ? tip[0] : 0, tip ? tip[1] : -0.2);
+        })
       }
     }
   };
