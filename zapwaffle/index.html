@@ -2889,6 +2889,42 @@
           }
           aim(sc, next[0], next[1]);
         })
+      },
+      cinderella: {
+        steps: [6, 9], endings: ["ride", "ball"], sfx: "shimmer", fin: "shimmer",
+        make: function () {},
+        draw: local(function (sc, p, f, h) {
+          var i, e = edges(sc), r = 0.07 + 0.13 * p, done = f > 0.5, go = f > 1.3 ? f - 1.3 : 0, ball1 = sc.ending === "ball", x = ball1 ? -0.42 + easeInOut(fp(sc, 1.2, 3.2)) * 0.18 : go * go * 0.09 + go * 0.05, wheels = clamp((p - 0.45) / 0.45, 0, 1), wr = 0.075 * popUp(wheels), turn = x / 0.075, bob = done ? Math.sin(f * 9) * 0.006 : 0, y = -wr * 0.9 - bob;
+          if (ball1) x = f < 0 ? 0 : lerp(0, x, easeInOut(fp(sc, 0.9, 1.8)));
+          curve([[e.l, 0.012], [e.r, 0.012]], step(h, 4), 0.018);
+          if (ball1 && f > 0.9) { var up = popUp((f - 0.9) / 0.7); turned(0.26, 0, 0, up, up, function () { halo(0, -0.25, 0.4, step(h, 1), 0.5); castle(0, 0, 0.52, step(h, 2), 1); }); }
+          if (f > 0) halo(x, y - r, 0.5, step(h, 1), 0.7 * fp(sc, 0, 0.6));
+          function wheel(wx, z) {
+            if (z < 0.004) return;
+            ball(wx, -z, z, step(h, 1)); ball(wx, -z, z * 0.7, step(h, 3));
+            for (var j = 0; j < 4; j++) { var a = turn + j * Math.PI / 4; mark([[wx - Math.cos(a) * z * 0.7, -z - Math.sin(a) * z * 0.7], [wx + Math.cos(a) * z * 0.7, -z + Math.sin(a) * z * 0.7]], 0.006, "#ffffff", 0.8); }
+            ball(wx, -z, z * 0.22, step(h, 1));
+          }
+          if (done) for (i = 0; i < 2; i++) {  // two mice pull it
+            var q = popUp((f - 0.6 - i * 0.15) / 0.4), mx = x + 0.34 + i * 0.13, my = -Math.abs(Math.sin(f * 8 + i)) * 0.025;
+            if (q > 0) { curve([[x + r * 0.9, y - r * 0.4], [mx, my - 0.07]], step(h, 4), 0.01); animal(mx, my, 0.17 * q, step(h, i + 3), "round", { look: 1, arms: 0.4 }); }
+          }
+          pumpkin(x, y, r * (1 + wob(sc, 16, 5) * 0.06), h, done ? 0 : -1);
+          if (done) {  // window, door and gold on top
+            var z = r * popUp((f - 0.5) / 0.4);
+            box(x, y - r * 0.3, z * 0.95, z * 0.95, z * 0.4, step(h, 2)); plain([[x - z * 0.38, y - r * 0.36], [x - z * 0.38, y - r * 1.0], [x - z * 0.2, y - r * 1.17], [x + z * 0.2, y - r * 1.17], [x + z * 0.38, y - r * 1.0], [x + z * 0.38, y - r * 0.36]], "rgb(255,240,170)", 0.95);
+            ball(x, y - r * 0.76, z * 0.3, step(h, 3)); ball(x, y - r * 0.7, z * 0.25, step(h, 4)); smile(x, y - r * 0.72, z * 0.24, 1); crown(x, y - r * 0.93, z * 0.15, step(h, 1));
+            crown(x, y - r * 1.5, z * 0.3, step(h, 1));
+            curve([[x - r * 1.1, y - r * 0.15], [x - r * 0.5, y + r * 0.04], [x + r * 0.5, y + r * 0.04], [x + r * 1.1, y - r * 0.15]], step(h, 1), 0.02);
+          }
+          wheel(x - r * 0.72, wr); wheel(x + r * 0.72, wr);
+          if (wheels > 0 && !done) for (i = -1; i <= 1; i += 2) curve([[x + i * r * 0.9, y - r * 0.3], [x + i * r * 1.25, y - r * 0.55 * wheels - 0.02], [x + i * r * 1.15, y - r * 0.85 * wheels]], step(h, 3), 0.012);
+          if (f > 0.4 && once(sc, "poof")) for (i = 0; i < 36; i++) { var a = i / 36 * TAU; toss(sc, { k: i % 2 ? "star" : "dot", x: 0, y: -0.25, vx: Math.cos(a) * rand(0.4, 0.8), vy: Math.sin(a) * rand(0.4, 0.8), s: rand(0.012, 0.024), c: color(step(h, i)), life: 1.4, drag: 2, vr: 4 }); }
+          // A magic wand goes round while it grows.
+          if (f < 0.9) { var o = T * 2, wx = Math.cos(o) * (r + 0.13), wy = y - r * 0.8 + Math.sin(o) * (r * 0.8 + 0.08); curve([[wx, wy], [wx + 0.09, wy + 0.11]], step(h, 4), 0.012, 1 - fp(sc, 0.4, 0.9)); paint(starPath(wx * S, wy * S, 0.042 * S, 0.019 * S, 5, T), step(h, 1), wx * S, wy * S, 0.042 * S, 1 - fp(sc, 0.4, 0.9)); if (Math.random() < 0.25) toss(sc, { k: "star", x: wx, y: wy, vy: 0.1, s: rand(0.007, 0.013), c: color(step(h, randInt(0, 4))), life: 0.9 }); }
+          else if (Math.random() < 0.4) toss(sc, { k: "star", x: x - r, y: rand(-0.25, 0), vx: -0.2, s: 0.015, c: color(step(h, randInt(0, 5))), life: 0.9, vr: 3 });
+          aim(sc, x, y - r * 0.8);
+        })
       }
     },
     nature: {
