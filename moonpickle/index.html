@@ -26,22 +26,20 @@
     position: fixed;
     inset: 0;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: #000000;
     color: #ffffff;
+    text-shadow: 0 0 6px #000000, 0 0 12px #000000, 0 0 24px #000000;  /* readable over effects */
     font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
     font-size: 48px;
     cursor: pointer;
   }
   #overlay.hidden { display: none; }
-  #emoji { font-size: 200px; line-height: 1.2; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="overlay"><div id="emoji">🥒</div><div>Tap to start</div></div>
+<div id="overlay">Tap to start</div>
 
 <script>
 (function () {
@@ -583,7 +581,7 @@
     requestAnimationFrame(frame);
     var dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (!running) return;
+    // Also runs behind "Tap to start", silently: no audio until a tap.
     if (now > idleAt) {
       spawn(rand(0.2, 0.8) * W, rand(0.2, 0.8) * H);
       idleAt = now + rand(2400, 3600);
