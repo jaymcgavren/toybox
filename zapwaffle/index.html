@@ -1438,11 +1438,14 @@
     c.beginPath(); c.arc(r * 0.82, r * 0.2, r * (0.05 + 0.07 * (mouth || 0)), 0, TAU); c.stroke();
     c.restore();
   }
-  function eggPath(w, h) {
+  function eggPath(w, h) {  // round at both ends, widest a little below the middle
+    var a = w * 0.42, m = -h * 0.42;
     return function (c) {
       c.moveTo(0, 0);
-      c.bezierCurveTo(w * 0.55, 0, w * 0.52, -h * 0.62, 0, -h);
-      c.bezierCurveTo(-w * 0.52, -h * 0.62, -w * 0.55, 0, 0, 0);
+      c.bezierCurveTo(a * 0.58, 0, a, m * 0.45, a, m);
+      c.bezierCurveTo(a, -h * 0.76, a * 0.52, -h, 0, -h);
+      c.bezierCurveTo(-a * 0.52, -h, -a, -h * 0.76, -a, m);
+      c.bezierCurveTo(-a, m * 0.45, -a * 0.58, 0, 0, 0);
       c.closePath();
     };
   }
