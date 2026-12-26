@@ -60,25 +60,41 @@
     var MAX_VOICES        = 8;     // cap on sounds playing at once
     var VOLUME            = 0.5;
 
-    var SAMPLE_FILES = [
-      "../sounds/mixkit-access-allowed-tone-2869.mp3",
-      "../sounds/mixkit-atm-cash-machine-key-press-2841.mp3",
-      "../sounds/mixkit-bubble-pop-up-alert-notification-2357.mp3",
-      "../sounds/mixkit-correct-answer-tone-2870.mp3",
-      "../sounds/mixkit-digital-quick-tone-2866.mp3",
-      "../sounds/mixkit-doorbell-single-press-333.mp3",
-      "../sounds/mixkit-dry-pop-up-notification-alert-2356.mp3",
-      "../sounds/mixkit-elevator-tone-2863.mp3",
-      "../sounds/mixkit-game-notification-wave-alarm-987.mp3",
-      "../sounds/mixkit-gaming-lock-2848.mp3",
-      "../sounds/mixkit-guitar-notification-alert-2320.mp3",
-      "../sounds/mixkit-interface-hint-notification-911.mp3",
-      "../sounds/mixkit-interface-option-select-2573.mp3",
-      "../sounds/mixkit-light-button-2580.mp3",
-      "../sounds/mixkit-message-pop-alert-2354.mp3",
-      "../sounds/mixkit-sci-fi-click-900.mp3",
-      "../sounds/mixkit-software-interface-back-2575.mp3"
-    ];
+    // ----------------------------------------------------------------
+    //  Fish sounds, made in the page. Add, remove or edit freely. Each
+    //  load gives every fish a different one, at a pitch of its own.
+    //  Each gives the wave at t seconds for a note of pitch f (in Hz).
+    //  len: seconds. Loudness is evened out later.
+    // ----------------------------------------------------------------
+    var TAU = Math.PI * 2;
+    function sine(f, t) { return Math.sin(TAU * f * t); }
+    function fade(t, s) { return t < 0 ? 0 : Math.min(1, t / 0.004) * Math.exp(-t / s); }
+    // Plays several notes, gap seconds apart. steps: semitones above f.
+    function tune(steps, gap, note) {
+      return function (f, t) {
+        var sum = 0;
+        for (var i = 0; i < steps.length; i++) {
+          var u = t - i * gap;
+          if (u >= 0) sum += note(f * Math.pow(2, steps[i] / 12), u);
+        }
+        return sum;
+      };
+    }
+    var FISH_SOUNDS = {
+      doorbell:  { len: 1.3, wave: tune([4, 0], 0.32, function (f, t) { return (sine(f, t) + 0.3 * sine(f * 2, t) + 0.15 * sine(f * 3, t)) * fade(t, 0.28); }) },
+      musicBox:  { len: 1.1, wave: tune([12, 16, 19, 24], 0.11, function (f, t) { return sine(f, t) * fade(t, 0.18) + 0.25 * sine(f * 3.01, t) * fade(t, 0.06); }) },
+      harp:      { len: 1.2, wave: tune([0, 4, 7, 12, 16, 19], 0.06, function (f, t) { return (sine(f, t) + 0.35 * sine(f * 2, t) * fade(t, 0.1) + 0.15 * sine(f * 3, t) * fade(t, 0.06)) * fade(t, 0.22); }) },
+      marimba:   { len: 0.8, wave: tune([0, 7, 12], 0.13, function (f, t) { return sine(f, t) * fade(t, 0.1) + 0.3 * sine(f * 3.9, t) * fade(t, 0.02); }) },
+      steelDrum: { len: 1.0, wave: tune([7, 4, 12], 0.15, function (f, t) { return (sine(f, t) + 0.5 * sine(f * 2, t + 0.0006 * sine(6, t)) + 0.2 * sine(f * 3, t)) * fade(t, 0.17); }) },
+      ding:      { len: 1.2, wave: function (f, t) { return sine(f * 2, t) * fade(t, 0.3) + 0.35 * sine(f * 5.4, t) * fade(t, 0.1) + 0.25 * sine(f * 4, t) * fade(t, 0.18); } },
+      coin:      { len: 0.8, wave: function (f, t) { var g = f * (t < 0.08 ? 3 : 4); return (sine(g, t) + sine(g * 3, t) / 6) * (t < 0.08 ? 0.8 : fade(t - 0.08, 0.16) + 0.2 * fade(t, 0.02)); } },
+      flute:     { len: 0.9, wave: tune([0, 5, 9], 0.2, function (f, t) { return (Math.sin(TAU * f * t + 0.25 * sine(6, t)) + 0.15 * sine(f * 2, t)) * Math.min(1, t / 0.04) * Math.max(0, 1 - t / 0.4); }) },
+      burble:    { len: 0.9, wave: tune([0, 5, 2, 9, 7, 12], 0.1, function (f, t) { return Math.sin(TAU * f * (t + 3 * t * t)) * fade(t, 0.035); }) },
+      whale:     { len: 1.3, wave: function (f, t) { return Math.sin(TAU * f * 0.5 * (t + 0.35 * (1 - Math.cos(Math.PI * t / 1.3))) + 0.6 * sine(5, t)) * Math.pow(Math.sin(Math.PI * t / 1.3), 1.5); } },
+      giggle:    { len: 0.8, wave: tune([12, 9, 12, 9, 7], 0.12, function (f, t) { return (Math.sin(TAU * f * (t - 1.2 * t * t)) + 0.3 * sine(f * 2, t)) * fade(t, 0.045); }) },
+      frog:      { len: 0.6, wave: tune([-12, -7], 0.22, function (f, t) { return (sine(f, t) + 0.5 * sine(f * 2, t) + 0.3 * sine(f * 3, t)) * (0.6 + 0.4 * sine(32, t)) * Math.min(1, t / 0.02) * Math.max(0, 1 - t / 0.2); }) }
+    };
+    var FISH_LEVEL = 0.1; // how loud a fish sound is on average
 
     function rand(min, max) { return Math.random() * (max - min) + min; }
     function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -106,20 +122,21 @@
     }
 
     // ----------------------------------------------------------------
-    //  Audio. Same approach as typewriter: one AudioContext, each mp3
-    //  decoded once, a cheap BufferSource per sound. On top of a random
-    //  handful of the mp3 files, each load invents its own synthesized
-    //  voices (random pitch, waveform and shape), so the mix of sounds
-    //  is different every time the page loads.
+    //  Audio, all made in the page: one AudioContext, and a cheap node per
+    //  sound. On top of a random handful of the fish sounds, each load
+    //  invents its own synthesized voices (random pitch, waveform and
+    //  shape), so the mix of sounds is different every time.
     // ----------------------------------------------------------------
     var AudioCtx = window.AudioContext || window.webkitAudioContext;
     var audioCtx = null;
     var master = null;
-    var buffers = {};
     var liveVoices = 0;
 
-    // One mp3 per fish, re-picked every load. Bubbles use only synth voices.
-    var chosenSamples = shuffle(SAMPLE_FILES).slice(0, FISH_COUNT);
+    // One sound per fish, re-picked every load, all in the same key so they
+    // get along. Bubbles use only synth voices.
+    var fishKey = rand(262, 392);
+    var chosenSounds = shuffle(Object.keys(FISH_SOUNDS)).slice(0, FISH_COUNT);
+    var fishBuffers = {};
 
     function makeSynthVoice() {
       return {
@@ -131,14 +148,20 @@
     }
     var bubbleVoices = [makeSynthVoice(), makeSynthVoice(), makeSynthVoice()];
 
-    function loadSample(url) {
-      fetch(url)
-        .then(function (r) { return r.arrayBuffer(); })
-        .then(function (data) {
-          // Callback form for older Safari.
-          audioCtx.decodeAudioData(data, function (buf) { buffers[url] = buf; }, function () {});
-        })
-        .catch(function () {});
+    function makeFishSound(name) {
+      var sound = FISH_SOUNDS[name], rate = audioCtx.sampleRate, n = Math.round(sound.len * rate);
+      var buf = audioCtx.createBuffer(1, n, rate), data = buf.getChannelData(0);
+      var i, t, power = 0, peak = 0;
+      for (i = 0; i < n; i++) {
+        t = i / rate;
+        // Eased in and out, so it never starts or stops with a snap.
+        data[i] = sound.wave(fishKey, t) * Math.min(1, t / 0.003, (sound.len - t) / 0.05);
+        power += data[i] * data[i];
+        peak = Math.max(peak, Math.abs(data[i]));
+      }
+      var gain = Math.min(FISH_LEVEL / Math.sqrt(power / n), 0.7 / peak);
+      for (i = 0; i < n; i++) data[i] *= gain;
+      fishBuffers[name] = buf;
     }
 
     function voiceStart() {
@@ -149,8 +172,8 @@
     }
     function voiceEnd() { liveVoices = Math.max(0, liveVoices - 1); }
 
-    function playSample(url, rate) {
-      var buf = buffers[url];
+    function playFishSound(name, rate) {
+      var buf = fishBuffers[name];
       if (!buf || !voiceStart()) return;
       var src = audioCtx.createBufferSource();
       src.buffer = buf;
@@ -235,7 +258,7 @@
         phase: rand(0, Math.PI * 2),
         bobPhase: rand(0, Math.PI * 2),
         colors: fishColors(i),
-        sample: chosenSamples[i],
+        sound: chosenSounds[i],
         synth: makeSynthVoice(),
         spin: 0,    // > 0 while doing a loop-the-loop after a tap
         dash: 0,    // extra speed after a tap, decays
@@ -350,7 +373,7 @@
       } else {
         f.squish = 1;                                 // giggle wiggle
       }
-      if (Math.random() < 0.6) playSample(f.sample, rand(0.85, 1.25));
+      if (Math.random() < 0.6) playFishSound(f.sound, pick([0.84, 0.94, 1, 1.06, 1.19]));
       else playSynth(f.synth, rand(0.8, 1.4));
       for (var k = 0; k < 3; k++) addBubble(f.x, f.baseY, true);
     }
@@ -524,7 +547,7 @@
         master = audioCtx.createGain();
         master.gain.value = VOLUME;
         master.connect(audioCtx.destination);
-        chosenSamples.forEach(loadSample);
+        chosenSounds.forEach(makeFishSound);
       }
       running = true;
     }
