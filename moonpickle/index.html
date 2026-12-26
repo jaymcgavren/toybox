@@ -51,7 +51,7 @@
   var MAX_EFFECTS = 12;    // effects on screen at once
   var MAX_VOICES  = 8;     // sounds playing at once
   var VOLUME      = 0.5;
-  var IDLE_MS     = 3000;  // after this long without a tap, play silent effects
+  var IDLE_MS     = 3000;  // after this long without a tap, play effects on its own
 
   var TAU = Math.PI * 2;
   function rand(a, b) { return a + Math.random() * (b - a); }
@@ -568,12 +568,12 @@
     }
     return (lastName = deck.pop());
   }
-  function spawn(x, y, audible) {
+  function spawn(x, y) {
     var name = nextName(), fx = EFFECTS[name](x, y);
     fx.x = x; fx.y = y; fx.age = 0;
     live.push(fx);
     if (live.length > MAX_EFFECTS) live.shift();
-    if (audible) playSound(names.indexOf(name) % 4, y);
+    playSound(names.indexOf(name) % 4, y);
   }
 
   // ---- Main loop ----
@@ -585,7 +585,7 @@
     last = now;
     if (!running) return;
     if (now > idleAt) {
-      spawn(rand(0.2, 0.8) * W, rand(0.2, 0.8) * H, false);
+      spawn(rand(0.2, 0.8) * W, rand(0.2, 0.8) * H);
       idleAt = now + rand(1400, 2600);
     }
     ctx.globalCompositeOperation = "source-over";
@@ -607,7 +607,7 @@
     e.preventDefault();
     if (!running) return;
     idleAt = performance.now() + IDLE_MS;
-    spawn(e.clientX, e.clientY, true);
+    spawn(e.clientX, e.clientY);
   });
   window.addEventListener("touchend", wakeAudio);
   window.addEventListener("click", wakeAudio);
@@ -624,7 +624,7 @@
     initAudio();
     running = true;
     idleAt = performance.now() + IDLE_MS;
-    spawn(e.clientX || W / 2, e.clientY || H / 2, true);
+    spawn(e.clientX || W / 2, e.clientY || H / 2);
   });
 })();
 </script>
