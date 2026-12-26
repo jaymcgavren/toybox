@@ -3751,7 +3751,17 @@
   var LEAVES = {
     fade: { time: 0.7, move: function () {} },
     melt: { time: 1, move: function (u) { ctx.scale(1 + u * u * 0.7, Math.max(0.01, 1 - u * u)); } },
-    fly: { time: 1.1, move: function (u) { ctx.translate(S * 0.5 * u * u, S * 0.04 * jump(u / 0.3) - H * 1.3 * Math.pow(u, 3)); ctx.rotate(0.5 * u * u); ctx.scale(1 - 0.4 * u, 1 - 0.4 * u); } }
+    fly: { time: 1.1, move: function (u) { ctx.translate(S * 0.5 * u * u, S * 0.04 * jump(u / 0.3) - H * 1.3 * Math.pow(u, 3)); ctx.rotate(0.5 * u * u); ctx.scale(1 - 0.4 * u, 1 - 0.4 * u); } },
+    star: {
+      time: 1.1,
+      move: function (u) { var k = Math.max(0.01, 1 - easeInOut(clamp(u / 0.6, 0, 1))); ctx.translate(0, -S * 0.38 * (1 - k)); ctx.rotate(u * 2); ctx.scale(k, k); },
+      over: function (u, sc) {
+        var r = S * 0.13 * (u < 0.6 ? clamp((u - 0.3) / 0.3, 0, 1) : 1 - (u - 0.6) / 0.4);
+        if (r < 1) return;
+        halo(0, -0.38, r / S * 2.5, step(sc.h, 1), 0.8);
+        paint(starPath(0, -0.38 * S, r, r * 0.45, 5, u * 5), step(sc.h, 1), 0, -0.38 * S, r);
+      }
+    }
   };
   function comeOrGo(sc, draw) {
     var gone = sc.goneAt !== undefined, way = gone ? LEAVES[sc.leave] : ENTERS[sc.enter], u = clamp((T - (gone ? sc.goneAt : sc.born)) / way.time, 0, 1);
