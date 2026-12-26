@@ -45,14 +45,17 @@
 (function () {
   "use strict";
 
-  // Creature party. Made for taps at random places: every tap anywhere brings
-  // a creature or a reaction, and nothing needs holding, dragging or aim.
+  // Creature party. Made for taps at random places, by someone who may rest
+  // a hand on the screen: every tap anywhere brings a creature or a reaction,
+  // other fingers can stay down, and nothing needs holding, dragging or aim.
 
   // ---- Tunables ----
   var TURN_MS      = 20000; // each family of creatures arrives for this long
   var MAX_CREATURES = 8;    // when more arrive, the oldest leaves
   var MAX_VOICES   = 6;     // sounds playing at once
   var VOLUME       = 0.75;  // overall loudness, 0 to 1
+  var LAND_MS      = 400;   // a hand may take this long to settle on the screen
+  var REST_MS      = 700;   // a touch held this long is a resting hand
 
   var TAU = Math.PI * 2;
   function rand(a, b) { return a + Math.random() * (b - a); }
@@ -554,6 +557,12 @@
     if (rest) { speed = 0; if (m === "leap") c.air = 0; }
     var ax = dx / d * speed, ay = dy / d * speed;
 
+    // Come out from under a resting hand, to where they can be seen.
+    touches.forEach(function (h) {
+      if (!h.resting) return;
+      var hx = c.x - h.x, hy = c.y - h.y, hd = Math.hypot(hx, hy) || 1, room = S * 0.24 + r;
+      if (hd < room) { var push = (1 - hd / room) * S * 1.1 + S * 0.05; ax += hx / hd * push; ay += hy / hd * push; }
+    });
     party.forEach(function (o) {
       if (o === c || o.leaving) return;
       var ox = c.x - o.x, oy = c.y - o.y, od = Math.hypot(ox, oy) || 1, room = (r + radius(o)) * 1.25;
@@ -640,6 +649,8 @@
     requestAnimationFrame(frame);
     var dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
+    var t = performance.now();
+    touches.forEach(function (h) { h.resting = t - h.since > REST_MS; });
     party = party.filter(function (c) { update(c, dt); return c.leaving < 0.8; });
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, W, H);
@@ -657,17 +668,36 @@
   }
 
   // ---- Input ----
+  var touches = new Map();  // fingers and palms now on the screen
+
   function down(e) {
     e.preventDefault();
-    if (!running) {
+    var now = performance.now(), x = e.clientX, y = e.clientY, same = false;
+    // A hand lands as several touches at once, and shifts as it rests. Those
+    // near one that's still down are part of it and not new taps.
+    touches.forEach(function (h) {
+      var d = Math.hypot(h.x - x, h.y - y);
+      if (d < S * (now - h.since < LAND_MS ? 0.3 : 0.12)) same = true;
+    });
+    touches.set(e.pointerId, { x: x, y: y, since: now, resting: false });
+    if (same) return;
+    if (!running) {  // starts on touching, so a hand that stays down can start it too
       running = true;
       document.getElementById("overlay").className = "hidden";
       initAudio();
     }
-    tapAt(e.clientX, e.clientY);
+    tapAt(x, y);
   }
+  function up(e) { touches.delete(e.pointerId); }
   window.addEventListener("pointerdown", down);
-  window.addEventListener("touchend", wakeAudio);
+  window.addEventListener("pointermove", function (e) { var h = touches.get(e.pointerId); if (h) { h.x = e.clientX; h.y = e.clientY; } });
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
+  // In case an "up" was missed: no fingers left means no touches.
+  function lifted(e) { if (!e.touches.length) touches.clear(); wakeAudio(); }
+  window.addEventListener("touchend", lifted);
+  window.addEventListener("touchcancel", lifted);
+  window.addEventListener("blur", function () { touches.clear(); });
   window.addEventListener("click", wakeAudio);
   // Stop Safari scrolling, zooming or opening menus under small hands.
   document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
