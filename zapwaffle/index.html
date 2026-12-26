@@ -3871,6 +3871,41 @@
     ctx.restore();
   }
 
+  // ---- Visitors: add, remove or edit freely ----
+  // Now and then one crosses in front. { time: seconds to cross, wide: its
+  // length, y: where, 0 at its usual ground and 1 at the top of the screen,
+  // draw(h, t) }. Drawn facing right, with (0, 0) at its foot and in units
+  // of S. t is seconds since it came.
+  var VISITORS = {
+    snail: {
+      time: 15, wide: 0.2,
+      draw: function (h, t) {
+        var s = 1 + 0.1 * Math.sin(t * 5), pts = [];
+        blob([[-0.09 * s, 0.002], [-0.06, -0.022], [0.04, -0.022], [0.06 * s, -0.06], [0.09 * s, -0.05], [0.085 * s, 0.002]], step(h, 1));
+        [0, 1].forEach(function (k) { curve([[0.065 * s + k * 0.015, -0.05], [0.07 * s + k * 0.022, -0.085]], step(h, 1), 0.005); eye((0.07 * s + k * 0.022) * S, -0.088 * S, 0.009 * S); });
+        ball(-0.015, -0.055, 0.048, h);
+        for (var i = 0; i <= 16; i++) pts.push([-0.015 + Math.cos(i * 0.75) * 0.0025 * i, -0.055 + Math.sin(i * 0.75) * 0.0025 * i]);
+        mark(pts, 0.006, "#ffffff", 0.85);
+      }
+    }
+  };
+  var visitorNames = shuffle(Object.keys(VISITORS)), guest = null, guests = 0, guestAt = performance.now() / 1000 + 9;
+  function drawVisitor() {
+    if (!guest && T > guestAt) {
+      guest = { def: VISITORS[visitorNames[guests % visitorNames.length]], born: T, dir: pick([-1, 1]), h: rand(0, 360), scheme: SCHEMES[cur.schemeName], style: cur.style, sway: rand(0, TAU) };
+      guests++;
+    }
+    if (!guest) return;
+    var t = T - guest.born, u = t / guest.def.time, far = W / 2 + guest.def.wide * S * 0.6;
+    if (u > 1) { guest = null; guestAt = T + rand(7, 16); return; }
+    scheme = guest.scheme; style = guest.style; outfit = null; A = 1;
+    ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.translate(W / 2 + guest.dir * far * (u * 2 - 1), lerp(Math.min(H - S * 0.012, H / 2 + S * 0.47), 0, guest.def.y || 0));
+    ctx.scale(guest.dir, 1);
+    guest.def.draw(guest.h, t, guest);
+    ctx.restore();
+  }
+
   // ==================================================================
   //  THE SHOW
   // ==================================================================
@@ -4040,6 +4075,7 @@
       c.setTransform(DPR, 0, 0, DPR, 0, 0);
       if (sc.fin >= 0) PARTIES[sc.party](sc, sc.fin, dt);
     });
+    drawVisitor();
     A = 1;
     drawParts(dt);
   }
