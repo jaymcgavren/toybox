@@ -2655,6 +2655,39 @@
           if (f > 0 && once(sc, "out")) for (i = 0; i < 24; i++) toss(sc, { k: "dot", x: tx + rand(-0.1, 0.1), y: top, vx: rand(-0.6, 0.6), vy: rand(-1, -0.3), g: 2, s: rand(0.008, 0.018), c: color(step(h, 4)), life: 1.2 });
           aim(sc, tx, ty);
         })
+      },
+      sleepingbeauty: {
+        steps: [6, 9], endings: ["roses", "wake"], fin: "shimmer",
+        make: function (sc) { sc.vines = []; for (var i = 0; i < 9; i++) sc.vines.push([(i - 4) * 0.115 + rand(-0.02, 0.02), rand(0.62, 1) * (i % 2 ? 0.52 : 0.62), rand(0, 9)]); },
+        draw: local(function (sc, p, f, h) {
+          var lit = fp(sc, 0.4, 1.2), i, j, tip = [0, 0];
+          if (f > 0) halo(0, -0.35, 0.75, step(h, 1), 0.4 * lit);
+          castle(0, 0, 0.8, step(h, 3), lit);
+          curve([[edges(sc).l, 0.02], [edges(sc).r, 0.02]], h, 0.02);
+          if (f < 0.4 && Math.random() < 0.03) toss(sc, { k: "bubble", x: 0.05, y: -0.45, vx: 0.05, vy: -0.12, s: rand(0.01, 0.02), c: color(step(h, 2)), life: 2, a: 0.7 });
+          sc.vines.forEach(function (v, i) {
+            var tall = v[1] * clamp(p * 1.35 - (i * 5 % 9) * 0.04, 0.05, 1), pts = [], n = Math.max(2, Math.ceil(tall / 0.035));
+            for (j = 0; j <= n; j++) { var y = tall * j / n; pts.push([v[0] + Math.sin(y * 17 + v[2]) * 0.035 + Math.sin(T + y * 6) * 0.004, 0.02 - y]); }
+            curve(pts, h, 0.014);
+            for (j = 1; j < n; j += 2) leaf(pts[j][0], pts[j][1], 0.042, j % 4 === 1 ? -0.4 : Math.PI + 0.4, step(h, 0));
+            if (i === sc.k % 9) tip = pts[n];
+            if (f > 0) for (j = 2; j <= n; j += 3) {
+              var q = popUp((f - 0.1 - j * 0.06 - i * 0.03) / 0.4), x = pts[j][0], y2 = pts[j][1], z = 0.036 * q;
+              if (q <= 0) continue;
+              ball(x, y2, z, step(h, 1 + (i + j) % 2));
+              var curl = [];  // a rose is a ball with a curl in it
+              for (var k = 0; k <= 12; k++) curl.push([x + Math.cos(k * 0.75 + i) * z * k / 15, y2 + Math.sin(k * 0.75 + i) * z * k / 15]);
+              mark(curl, 0.005, "#ffffff", 0.85);
+            } else ball(pts[n][0], pts[n][1], 0.012, step(h, 1));
+          });
+          if (sc.ending === "wake" && f > 0.9) {  // she steps out on top and waves
+            var up = popUp((f - 0.9) / 0.5);
+            [[-0.09, 0], [0.09, 1]].forEach(function (d) { person(d[0], -0.27 - Math.abs(Math.sin(f * 4 + d[1])) * 0.015, 0.25 * up, step(h, d[1] ? 2 : 1), d[1] ? { crown: step(h, 1), arms: 1, look: -1 } : { hair: step(h, 4), long: true, dress: true, crown: step(h, 2), arms: 1, look: 1 }); });
+            if (Math.random() < 0.15) toss(sc, { k: "heart", x: rand(-0.12, 0.12), y: -0.55, vx: rand(-0.12, 0.12), vy: -0.22, s: rand(0.018, 0.032), c: color(step(h, randInt(0, 5))), life: 1.5 });
+          }
+          if (sc.ending === "roses" && f > 0.6 && Math.random() < 0.4) toss(sc, { k: "petal", x: rand(-0.6, 0.6), y: -0.85, vy: 0.2, s: 0.018, c: color(step(h, randInt(1, 2))), life: 3.5, vr: 2, fl: 3 });
+          aim(sc, tip[0], tip[1]);
+        })
       }
     },
     nature: {
