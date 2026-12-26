@@ -1427,6 +1427,12 @@
         ctx.fillStyle = tint(step(h, i % 3), 0.35);
         al(0.12 * on); dot(ctx, x, y, S * 0.045); al(0.22 * on); dot(ctx, x, y, S * 0.024); al(0.25 + 0.75 * on); dot(ctx, x, y, S * 0.008);
       }
+    },
+    spotlight: function (h, g, sc) {
+      [-1, 1].forEach(function (k, n) {
+        var x0 = W / 2 + k * W * 0.42, x = W / 2 + Math.sin(T * 0.5 + n * 2.2) * W * 0.3, y = g + S * 0.02, c = color(step(h, n + 1));
+        for (var j = 0; j < 3; j++) { var w = S * (0.2 - 0.05 * j); ctx.fillStyle = c; al(0.06); path(ctx, poly([[x0 - S * 0.01, -S * 0.02], [x0 + S * 0.01, -S * 0.02], [x + w, y], [x - w, y]])); ctx.fill(); al(0.09); path(ctx, ell(x, y, w, w * 0.22)); ctx.fill(); }
+      });
     }
   };
 
