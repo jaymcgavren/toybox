@@ -1981,6 +1981,42 @@
           }
           aim(sc, 0, cy);
         })
+      },
+      dandelion: {
+        steps: [5, 8], endings: ["blow", "swirl"], sfx: "puff", fin: "fwoosh",
+        make: function (sc) {
+          sc.seeds = [];
+          for (var i = 0; i < 70; i++) sc.seeds.push([i * 2.39996, Math.sqrt((i + 0.5) / 70), rand(0.7, 1.3), rand(0, TAU)]);
+        },
+        draw: local(function (sc, p, f, h) {
+          var tall = 0.16 + 0.36 * p, r = 0.05 + 0.2 * p, x = Math.sin(T * 1.1) * 0.02 + wob(sc, 12, 4) * 0.03, y = -tall, i;
+          curve([[0, 0], [-0.03, y * 0.5], [x, y]], step(h, 3), 0.016);
+          for (i = -2; i <= 2; i++) if (i) leaf(0, 0, 0.16, -Math.PI / 2 + i * 0.55, step(h, 3), 0.2);
+          halo(x, y, r * 1.5, step(h, 1), 0.25);
+          var groups = [[], [], []];
+          sc.seeds.forEach(function (s, j) {
+            var a = s[0], d = r * (0.35 + 0.65 * s[1]), sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d, go = f - 0.3 - s[2] * 1.2 + Math.cos(a) * 0.3, ang = a, fade = 1;
+            if (f > 0 && go > 0) {
+              if (sc.ending === "blow") { sx += go * go * 0.25 * s[2] + go * 0.2; sy += -go * 0.12 * s[2] + Math.sin(go * 3 + s[3]) * 0.03; }
+              else { var b = a + go * 2.2; d += go * 0.22 * s[2]; sx = x + Math.cos(b) * d * 1.3; sy = y + Math.sin(b) * d * 0.75; }
+              ang = -Math.PI / 2 + Math.sin(go * 3 + s[3]) * 0.4;
+              fade = clamp(5 - go, 0, 1);
+            }
+            groups[j % 3].push([sx, sy, ang, f > 0 && go > 0 ? 0.035 : r * 0.3 + 0.008, fade]);
+          });
+          groups.forEach(function (list, k) {  // each seed is a stalk with a little parasol
+            line(function (c) {
+              list.forEach(function (s) {
+                var ex = (s[0] + Math.cos(s[2]) * s[3]) * S, ey = (s[1] + Math.sin(s[2]) * s[3]) * S, z = s[3] * 0.45 * S;
+                c.moveTo(s[0] * S, s[1] * S); c.lineTo(ex, ey);
+                for (var j = -1; j <= 1; j++) { c.moveTo(ex, ey); c.lineTo(ex + Math.cos(s[2] + j * 0.7) * z, ey + Math.sin(s[2] + j * 0.7) * z); }
+              });
+            }, step(h, k), 0.004 * S);
+          });
+          ball(x, y, r * 0.36, step(h, 2));
+          smile(x, y - r * 0.03, r * 0.32, Math.sin(T));
+          aim(sc, x, y);
+        })
       }
     },
     fill: {
