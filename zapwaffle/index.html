@@ -1084,6 +1084,174 @@
     paint(circ(x, y, s * 0.35 * (0.5 + 0.5 * open)), step(h, 1), x, y, s * 0.35);
   }
 
+  // ---- Shorthand for scenes with characters ----
+  // A scene whose draw is local(function (sc, p, f, h) {...}) works in units
+  // of S around its foot: (0, 0) is the middle of the ground, and (0, -0.5)
+  // is half the screen's short side above it. p is the level, 0 to 1; f is
+  // seconds into the finale, or -1; h the scene's main color.
+  function local(draw) {
+    return function (sc) {
+      ctx.save(); ctx.translate(sc.x, sc.g);
+      draw(sc, level(sc), sc.fin, sc.h);
+      ctx.restore();
+    };
+  }
+  function aim(sc, x, y) { sc.fx = sc.x + x * S; sc.fy = sc.g + y * S; }  // where the next step happens
+  function scaled(pts) { return pts.map(function (q) { return [q[0] * S, q[1] * S]; }); }
+  function ball(x, y, r, h, a) { paint(circ(x * S, y * S, r * S), h, x * S, y * S, r * S, a); }
+  function oval(x, y, rx, ry, h, rot, a) { paint(ell(x * S, y * S, rx * S, ry * S, rot), h, x * S, y * S, Math.max(rx, ry) * S, a); }
+  function box(x, y, w, t, r, h, a) { paint(rrect((x - w / 2) * S, (y - t) * S, w * S, t * S, r * S), h, x * S, (y - t / 2) * S, Math.max(w, t) / 2 * S, a); }  // x is the middle, y the bottom
+  function around(pts, build, h, a) {
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    pts.forEach(function (q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); });
+    paint(build(pts), h, (x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) / 2, a);
+  }
+  function shape(pts, h, a) { around(scaled(pts), poly, h, a); }  // straight sides
+  function blob(pts, h, a) {  // the same, with rounded corners
+    around(scaled(pts), function (q) {
+      return function (c) {
+        var n = q.length;
+        c.moveTo((q[n - 1][0] + q[0][0]) / 2, (q[n - 1][1] + q[0][1]) / 2);
+        for (var i = 0; i < n; i++) { var b = q[(i + 1) % n]; c.quadraticCurveTo(q[i][0], q[i][1], (q[i][0] + b[0]) / 2, (q[i][1] + b[1]) / 2); }
+        c.closePath();
+      };
+    }, h, a);
+  }
+  function through(q) {  // a smooth line through points
+    return function (c) {
+      c.moveTo(q[0][0], q[0][1]);
+      for (var i = 1; i < q.length - 1; i++) c.quadraticCurveTo(q[i][0], q[i][1], (q[i][0] + q[i + 1][0]) / 2, (q[i][1] + q[i + 1][1]) / 2);
+      c.lineTo(q[q.length - 1][0], q[q.length - 1][1]);
+    };
+  }
+  function curve(pts, h, w, a) { if (pts.length > 1) line(through(scaled(pts)), h, w * S, a); }
+  function leaf(x, y, len, a, h, fat) {
+    fat = fat || 0.35;
+    if (len < 0.004) return;
+    var ux = Math.cos(a) * len, uy = Math.sin(a) * len;
+    blob([[x, y], [x + ux * 0.35 - uy * fat, y + uy * 0.35 + ux * fat], [x + ux * 1.15, y + uy * 1.15], [x + ux * 0.35 + uy * fat, y + uy * 0.35 - ux * fat]], h);
+  }
+  // Plain details, the same in every style.
+  function plain(pts, col, a, rim) { path(ctx, poly(scaled(pts))); al(a === undefined ? 1 : a); ctx.fillStyle = col; ctx.fill(); if (rim) { ctx.strokeStyle = "#151515"; ctx.lineWidth = Math.max(1, S * 0.004); ctx.stroke(); } al(1); }
+  function spot(x, y, r, col, a) { al(a === undefined ? 1 : a); ctx.fillStyle = col || style.ink; dot(ctx, x * S, y * S, r * S); al(1); }
+  function mark(pts, w, col, a) { path(ctx, through(scaled(pts))); al(a === undefined ? 1 : a); ctx.strokeStyle = col || style.ink; ctx.lineWidth = Math.max(1, w * S); ctx.stroke(); al(1); }
+  function smile(x, y, s, look, beak) { face(x * S, y * S, s * S, look, beak); }
+  function halo(x, y, r, h, a) { glow(x * S, y * S, r * S, h, a); }
+  function turned(x, y, rot, kx, ky, draw) {
+    ctx.save(); ctx.translate(x * S, y * S); ctx.rotate(rot);
+    ctx.scale(Math.abs(kx) < 0.001 ? 0.001 : kx, Math.abs(ky) < 0.001 ? 0.001 : ky);
+    draw(); ctx.restore();
+  }
+  // Particles, with places, speeds and sizes in the same units.
+  function toss(sc, o) {
+    o.x = sc.x + o.x * S; o.y = sc.g + o.y * S; o.s *= S;
+    o.vx = (o.vx || 0) * S; o.vy = (o.vy || 0) * S; o.g = (o.g || 0) * S;
+    emit(o);
+  }
+  function spray(sc, x, y, count, speed) { burst(sc.x + x * S, sc.g + y * S, sc.h, count, speed); }
+  function got(sc, i) { return clamp(sc.lv - i, 0, 1.15); }  // how far in the thing added by step i + 1 is
+  function popUp(q) { return q <= 0 ? 0 : q < 1 ? easeOut(q) : 1 + squash(q - 1); }  // 0 to 1, with a wobble
+  function edges(sc) { return { l: -sc.x / S, r: (W - sc.x) / S, t: -sc.g / S, b: (H - sc.g) / S }; }  // the screen's edges
+
+  function cloud(x, y, s, h, a) {
+    paint(function (c) { circ((x - s) * S, y * S, s * 0.7 * S)(c); circ(x * S, (y - s * 0.4) * S, s * S)(c); circ((x + s) * S, y * S, s * 0.7 * S)(c); }, h, x * S, y * S, s * 1.6 * S, a);
+  }
+  function bird(x, y, s, h, flap, dir) {
+    turned(x, y, 0, dir || 1, 1, function () {
+      var up = Math.sin(flap);
+      blob([[-s * 0.3, -s * 0.15], [-s * 1.25, -s * 0.35], [-s * 1.15, s * 0.05], [-s * 0.3, s * 0.2]], step(h, 1));
+      blob([[-s * 0.6, 0], [-s * 0.2, -s * 0.5], [s * 0.35, -s * 0.75], [s * 0.75, -s * 0.4], [s * 0.45, s * 0.35], [-s * 0.2, s * 0.5]], h);
+      shape([[s * 0.55, -s * 0.48], [s * 1.0, -s * 0.28], [s * 0.55, -s * 0.18]], step(h, 2));
+      blob([[-s * 0.35, -s * 0.15], [s * 0.25, -s * 0.1], [s * 0.05, -s * 0.1 - s * 0.6 * up], [-s * 0.5, -s * 0.1 - s * 1.1 * up]], step(h, 1));
+      eye(s * 0.33 * S, -s * 0.36 * S, s * 0.13 * S);
+    });
+  }
+  function crown(x, y, s, h) {  // y is its bottom edge
+    shape([[x - s, y], [x - s * 1.1, y - s], [x - s * 0.5, y - s * 0.5], [x, y - s * 1.25], [x + s * 0.5, y - s * 0.5], [x + s * 1.1, y - s], [x + s, y]], h);
+  }
+  // A person standing at (x, y), s tall. o: hair, crown, hat (colors), long
+  // (hair), dress, arms (0 down to 1 up, -1 for none), look (-1 to 1).
+  function person(x, y, s, h, o) {
+    o = o || {};
+    var r = s * 0.2, hy = y - s * 0.78, up = o.arms || 0, sw = Math.sin(T * 7 + x * 20) * s * 0.04 * up;
+    if (o.hair !== undefined) {
+      if (o.long) box(x, y - s * 0.32, r * 2.3, s * 0.5, r * 0.7, o.hair);
+      ball(x, hy - r * 0.18, r * 1.16, o.hair);
+    }
+    if (o.dress) shape([[x - s * 0.07, y - s * 0.6], [x + s * 0.07, y - s * 0.6], [x + s * 0.25, y], [x - s * 0.25, y]], step(h, 1));
+    else {
+      curve([[x - s * 0.07, y - s * 0.22], [x - s * 0.08, y - s * 0.03]], step(h, 2), s * 0.08);
+      curve([[x + s * 0.07, y - s * 0.22], [x + s * 0.08, y - s * 0.03]], step(h, 2), s * 0.08);
+      box(x, y - s * 0.2, s * 0.28, s * 0.4, s * 0.09, step(h, 1));
+    }
+    if (up >= 0) [-1, 1].forEach(function (k) { curve([[x + k * s * 0.1, y - s * 0.52], [x + k * s * 0.24, y - s * (0.42 + 0.2 * up)], [x + k * s * 0.31 + sw, y - s * (0.3 + 0.55 * up)]], h, s * 0.07); });
+    ball(x, hy, r, h);
+    smile(x, hy - r * 0.05, r * 0.95, o.look || 0);
+    if (o.hat !== undefined) shape([[x - r * 1.2, hy - r * 0.55], [x + r * 1.2, hy - r * 0.55], [x + r * 0.2, hy - r * 2]], o.hat);
+    if (o.crown !== undefined) crown(x, hy - r * 0.7, r * 0.75, o.crown);
+  }
+  // An animal standing up. ears: "point", "round", "long",
+  // "pig" or "wolf". o: snout, arms, look.
+  function animal(x, y, s, h, ears, o) {
+    o = o || {};
+    var r = s * 0.25, hy = y - s * 0.65, up = o.arms || 0;
+    var wag = 0.04 * Math.sin(T * 8 + x * 9);
+    if (ears === "pig") curve([[x + s * 0.18, y - s * 0.2], [x + s * 0.3, y - s * 0.17], [x + s * 0.32, y - s * 0.29], [x + s * 0.24, y - s * 0.27], [x + s * 0.3, y - s * 0.18], [x + s * 0.38, y - s * (0.24 + wag)]], step(h, 1), s * 0.035);
+    else if (ears === "wolf") leaf(x + s * 0.15, y - s * 0.12, s * 0.38, -0.7 + wag * 3, step(h, 1), 0.3);
+    else curve([[x + s * 0.15, y - s * 0.12], [x + s * 0.34, y - s * 0.12], [x + s * 0.36, y - s * (0.3 + wag)]], step(h, 1), s * 0.06);
+    [-1, 1].forEach(function (k) {
+      if (ears === "point") shape([[x + k * r * 0.9, hy - r * 0.3], [x + k * r * 0.95, hy - r * 1.55], [x + k * r * 0.15, hy - r * 0.8]], step(h, 1));
+      else if (ears === "wolf") shape([[x + k * r * 1.0, hy - r * 0.1], [x + k * r * 0.8, hy - r * 1.75], [x + k * r * 0.1, hy - r * 0.85]], step(h, 1));
+      else if (ears === "pig") blob([[x + k * r * 0.3, hy - r * 0.85], [x + k * r * 0.75, hy - r * 1.35], [x + k * r * 1.4, hy - r * 0.55], [x + k * r * 0.95, hy - r * 0.4]], step(h, 1));
+      else if (ears === "long") oval(x + k * r * 0.45, hy - r * 1.6, r * 0.28, r * 0.95, step(h, 1), k * 0.15);
+      else ball(x + k * r * 0.85, hy - r * 0.75, r * 0.5, step(h, 1));
+      oval(x + k * s * 0.12, y - s * 0.04, s * 0.1, s * 0.05, step(h, 1));
+    });
+    oval(x, y - s * 0.24, s * 0.21, s * 0.24, h);
+    [-1, 1].forEach(function (k) { curve([[x + k * s * 0.15, y - s * 0.36], [x + k * s * 0.3, y - s * (0.28 + 0.35 * up)]], h, s * 0.08); });
+    ball(x, hy, r, h);
+    if (ears === "pig") {  // a big round snout, with the smile under it
+      smile(x, hy - r * 0.32, r * 0.95, o.look || 0, true);
+      oval(x, hy + r * 0.18, r * 0.42, r * 0.3, step(h, 1));
+      spot(x - r * 0.15, hy + r * 0.18, r * 0.09); spot(x + r * 0.15, hy + r * 0.18, r * 0.09);
+      mark([[x - r * 0.3, hy + r * 0.56], [x, hy + r * 0.72], [x + r * 0.3, hy + r * 0.56]], r * 0.09);
+      return;
+    }
+    if (o.snout) oval(x, hy + r * 0.32, r * 0.55, r * (ears === "wolf" ? 0.5 : 0.36), step(h, 1));
+    smile(x, hy - r * 0.15, r * 0.95, o.look || 0);
+    if (o.snout) oval(x, hy + r * 0.12, r * 0.15, r * 0.1, step(h, 3));
+  }
+  // lit: how brightly a carved face glows, or -1 for a friendly face.
+  function pumpkin(x, y, r, h, lit) {
+    box(x, y - r * 1.45, r * 0.22, r * 0.35, r * 0.05, step(h, 3));
+    if (lit > 0) halo(x, y - r * 0.75, r * 2.2, step(h, 1), 0.5 * lit);
+    [-2, 2, -1, 1, 0].forEach(function (k) { oval(x + k * r * 0.33, y - r * 0.77, r * (0.5 - 0.05 * Math.abs(k)), r * (0.79 - 0.05 * Math.abs(k)), step(h, k % 2 ? 1 : 0)); });
+    if (lit < 0) return smile(x, y - r * 0.9, r * 0.6, Math.sin(T));
+    if (!lit) return;
+    var cy = y - r * 0.85, m = [], i, col = "rgb(255," + Math.round(225 + 25 * Math.sin(T * 17)) + ",120)";
+    [-1, 1].forEach(function (k) { plain([[x + k * r * 0.18, cy], [x + k * r * 0.62, cy], [x + k * r * 0.4, cy - r * 0.38]], col, lit, true); });
+    plain([[x - r * 0.1, cy + r * 0.16], [x + r * 0.1, cy + r * 0.16], [x, cy]], col, lit, true);
+    for (i = 0; i <= 8; i++) m.push([x + (i / 4 - 1) * r * 0.72, cy + r * (0.26 + 0.12 * (i % 2)) + r * 0.12 * (1 - Math.pow(i / 4 - 1, 2))]);
+    for (i = 8; i >= 0; i--) m.push([x + (i / 4 - 1) * r * 0.72, cy + r * (0.26 + 0.38 * (1 - Math.pow(i / 4 - 1, 2)))]);
+    plain(m, col, lit, true);
+  }
+  // Four towers and a gate, s tall. lit: how bright the windows are, 0 to 1.
+  function castle(x, y, s, h, lit) {
+    var col = "rgb(255,235,140)";
+    [[-0.42, 0.62, 0.22], [0.42, 0.62, 0.22], [-0.17, 0.82, 0.2], [0.17, 0.82, 0.2]].forEach(function (t, i) {
+      var tx = x + t[0] * s, w = t[2] * s, top = y - t[1] * s * 0.8;
+      box(tx, y, w, t[1] * s * 0.8, 0, step(h, i < 2 ? 0 : 1));
+      shape([[tx - w * 0.65, top], [tx + w * 0.65, top], [tx, top - s * 0.24]], step(h, 2));
+      curve([[tx, top - s * 0.24], [tx, top - s * 0.31]], step(h, 3), s * 0.012);
+      shape([[tx, top - s * 0.32], [tx + s * 0.09, top - s * 0.29], [tx, top - s * 0.26]], step(h, 3));
+      if (lit > 0) halo(tx, top + s * 0.1, s * 0.14, step(h, 3), lit);
+      plain([[tx - w * 0.16, top + s * 0.16], [tx - w * 0.16, top + s * 0.07], [tx, top + s * 0.03], [tx + w * 0.16, top + s * 0.07], [tx + w * 0.16, top + s * 0.16]], lit > 0 ? col : "#151515", lit > 0 ? 0.25 + 0.75 * lit : 0.6);
+    });
+    box(x, y, s * 0.72, s * 0.34, 0, h);
+    for (var k = -3; k <= 3; k++) box(x + k * s * 0.105, y - s * 0.33, s * 0.06, s * 0.05, 0, h);
+    plain([[x - s * 0.1, y], [x - s * 0.1, y - s * 0.14], [x, y - s * 0.22], [x + s * 0.1, y - s * 0.14], [x + s * 0.1, y]], lit > 0.5 ? col : "#151515", 0.8);
+  }
+
   var SCENES = {
     swell: {
       balloon: {
@@ -1589,6 +1757,24 @@
           var hy = sc.g - S * 0.19 * (1 + sc.shrink + sc.shrink * sc.shrink) * 0.8;
           sc.fx = sc.x; sc.fy = Math.max(hy, sc.g - S * 0.19 * Math.min(lv, 4) * 0.7);
         }
+      },
+      pumpkin: {
+        steps: [5, 8], endings: ["lantern", "patch"], sfx: "bloop", fin: "fwoosh",
+        make: function () {},
+        draw: local(function (sc, p, f, h) {
+          var r = 0.06 + 0.2 * p, w = wob(sc, 16, 5) * 0.08, lit = f < 0 ? 0 : fp(sc, 0.3, 0.8), i;
+          if (sc.ending === "patch" && f > 0) {  // little ones light up all around
+            for (i = 0; i < 6; i++) {
+              var q = popUp((f - 0.9 - i * 0.25) / 0.4), side = i % 2 ? 1 : -1;
+              if (q > 0) pumpkin(side * (0.36 + 0.13 * Math.floor(i / 2)), -0.02 - 0.05 * (i % 3) - Math.abs(Math.sin(f * 5 + i)) * 0.02, 0.065 * q, step(h, i), 1);
+            }
+          }
+          curve([[-0.42, 0], [-0.3, -0.05], [-0.2, 0.01], [-0.08, -r * 0.6], [0, -r * 1.7]], step(h, 3), 0.014);
+          [[-0.36, -0.03, -2.2], [-0.25, -0.03, -1], [-0.15, -0.05, -2]].forEach(function (l, j) { leaf(l[0], l[1], 0.07 + 0.05 * clamp(p * 2 - j * 0.3, 0, 1), l[2] + Math.sin(T * 1.5 + j) * 0.1, step(h, 3)); });
+          turned(0, 0, f > 0 ? Math.sin(f * 5) * 0.05 : 0, 1 + w, 1 - w, function () { pumpkin(0, 0, r, h, f < 0 ? -1 : lit); });
+          if (f > 0.5 && f < 4 && Math.random() < 0.2) toss(sc, { k: "star", x: rand(-r, r), y: -r * 1.4, vy: -0.25, s: 0.014, c: color(step(h, 1)), life: 1.2, vr: 3 });
+          aim(sc, 0, -r);
+        })
       }
     },
     fill: {
