@@ -1125,13 +1125,25 @@
         ctx.fill();
       });
       dim(step(h, 1), 0.2); path(ctx, hillPath(g + S * 0.04, 0.012, 14, 2)); ctx.fill();
+    },
+    desert: function (h, g) {
+      for (var k = 0; k < 4; k++) { dim(step(h, 1), 0.14 + 0.05 * k); dot(ctx, W * 0.76, g - S * 0.2, S * (0.3 - 0.05 * k)); }
+      [[-0.06, 0.05, 4, 0, 0.13], [0.02, 0.03, 6, 2, 0.2]].forEach(function (d, n) { dim(step(h, n * 2), d[4]); path(ctx, hillPath(g + S * d[0], d[1], d[2], d[3])); ctx.fill(); });
+      ctx.lineCap = "round"; al(1); ctx.strokeStyle = shade(step(h, 3), 0.24);
+      [[0.08, 0.2], [0.24, 0.12], [0.93, 0.16]].forEach(function (q) {
+        var x = W * q[0], t = S * q[1], y = g + S * 0.03;
+        ctx.lineWidth = t * 0.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - t);
+        ctx.moveTo(x, y - t * 0.35); ctx.lineTo(x - t * 0.35, y - t * 0.35); ctx.lineTo(x - t * 0.35, y - t * 0.7);
+        ctx.moveTo(x, y - t * 0.5); ctx.lineTo(x + t * 0.33, y - t * 0.5); ctx.lineTo(x + t * 0.33, y - t * 0.8); ctx.stroke();
+      });
     }
   };
   // Backdrops that suit certain scenes; the rest take turns.
   var SUITS = {
     rocket: "stars", moon: "none", stars: "none", crystals: "none",
     puffer: "underwater", reef: "underwater", octopus: "underwater",
-    snowball: "snowfall"
+    snowball: "snowfall",
+    cactus: "desert"
   };
   function drawBackdrop(sc) {
     var draw = BACKDROPS[sc.backdrop];
