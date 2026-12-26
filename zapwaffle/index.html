@@ -1059,6 +1059,23 @@
         var up = frac(hash(i) + T * (0.04 + 0.05 * hash(i + 2)));
         ctx.beginPath(); ctx.arc(W * hash(i + 7) + Math.sin(T * 2 + i) * S * 0.01, H * (1 - up), S * (0.006 + 0.01 * hash(i + 4)), 0, TAU); ctx.stroke();
       }
+    },
+    city: function (h, g) {
+      [0, 1].forEach(function (row) {
+        for (var i = 0, x = -S * 0.05 * row; x < W; i++) {
+          var n = i + row * 50, w = S * (0.09 + 0.07 * hash(n)), tall = S * (0.2 + 0.32 * hash(n + 0.5)) * (row ? 0.65 : 1), top = g - tall;
+          dim(step(h, n % 3), row ? 0.2 : 0.12); ctx.fillRect(x, top, w * 0.94, H - top);
+          if (n % 4 === 1) { path(ctx, poly([[x, top], [x + w * 0.94, top], [x + w * 0.47, top - w * 0.5]])); ctx.fill(); }
+          if (row) {
+            ctx.beginPath();
+            for (var wy = top + S * 0.025, q = 0; wy < g - S * 0.03; wy += S * 0.045) for (var k = 0; k < 3; k++, q++) {
+              if (hash(n * 9 + q + Math.floor(T / 5 + hash(q + n) * 9)) > 0.45) ctx.rect(x + w * (0.13 + 0.26 * k), wy, w * 0.15, S * 0.02);  // windows go on and off
+            }
+            ctx.fillStyle = tint(step(h, 1), 0.3); al(0.4); ctx.fill();
+          }
+          x += w;
+        }
+      });
     }
   };
   // Backdrops that suit certain scenes; the rest take turns.
