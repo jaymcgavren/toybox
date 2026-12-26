@@ -805,6 +805,31 @@
         path(c, build); c.lineWidth = w + S * 0.012; c.strokeStyle = "#ffffff"; c.stroke();
         c.lineWidth = w; c.strokeStyle = color(h); c.stroke();
       }
+    },
+    crayon: {  // scribbled in, not quite inside the lines
+      ink: "#151515",
+      paint: function (c, build, h, x, y, r) {
+        var base = c.globalAlpha, z = Math.max(5, S * 0.014, r * 0.09), R = r * 1.45, q, n = 0;
+        path(c, build); c.fillStyle = shade(h, 0.72); c.fill();
+        c.save(); c.clip(); c.lineJoin = "round";
+        c.beginPath(); c.moveTo(x - R, y - R);
+        for (q = -2 * R; q <= 2 * R; q += z, n++) { var o = (hash(n) - 0.5) * z; if (n % 2) c.lineTo(x + q + R + o, y - R); else c.lineTo(x + q - R + o, y + R); }
+        c.lineWidth = z * 0.75; c.strokeStyle = tint(h, 0.12); c.stroke();
+        c.restore();
+        [[0.6, 0.3], [-0.5, -0.6]].forEach(function (d) {
+          var o = S * 0.004; c.save(); c.translate(d[0] * o, d[1] * o); path(c, build); c.restore();
+          c.globalAlpha = base * 0.75; c.lineWidth = Math.max(1.5, S * 0.006); c.strokeStyle = tint(h, 0.45); c.stroke();
+        });
+        c.globalAlpha = base;
+      },
+      line: function (c, build, h, w) {
+        var base = c.globalAlpha, o = w * 0.14;
+        [[o, -o, 0.8], [-o, o, 0.8], [0, 0, 0.5]].forEach(function (d, i) {
+          c.save(); c.translate(d[0], d[1]); path(c, build); c.restore();
+          c.globalAlpha = base * d[2]; c.lineWidth = Math.max(1, w * (i < 2 ? 0.75 : 0.3)); c.strokeStyle = i < 2 ? color(h) : tint(h, 0.5); c.stroke();
+        });
+        c.globalAlpha = base;
+      }
     }
   };
   var style = STYLES.flat;  // set before drawing each scene
