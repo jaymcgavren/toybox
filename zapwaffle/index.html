@@ -1040,11 +1040,31 @@
         dim(step(h, 3), 0.16); ctx.fillRect(x - r * 0.12, y, r * 0.24, r * 2.4);
         dim(step(h, i % 3), 0.3); dot(ctx, x + Math.sin(T + i) * r * 0.06, y, r);
       }
+    },
+    underwater: function (h, g) {
+      for (var i = 0; i < 5; i++) {  // light from above
+        var x = W * (0.1 + 0.2 * i) + Math.sin(T * 0.4 + i * 2) * S * 0.06;
+        dim(step(h, i % 2), 0.9, 0.07 + 0.03 * Math.sin(T * 0.7 + i)); path(ctx, poly([[x - S * 0.03, 0], [x + S * 0.04, 0], [x + S * 0.2, H], [x - S * 0.12, H]])); ctx.fill();
+      }
+      dim(step(h, 1), 0.2); path(ctx, hillPath(g + S * 0.05, 0.02, 9, 2)); ctx.fill();
+      ctx.lineCap = "round"; al(1);
+      for (i = 0; i < 12; i++) {  // seaweed
+        var wx = W * (i + 0.2 + 0.6 * hash(i)) / 12, tall = S * (0.12 + 0.22 * hash(i + 5));
+        ctx.strokeStyle = shade(step(h, i % 3), 0.28); ctx.lineWidth = S * 0.016; ctx.beginPath(); ctx.moveTo(wx, H);
+        for (var j = 1; j <= 8; j++) ctx.lineTo(wx + Math.sin(T * 1.2 + j * 0.8 + i) * S * 0.004 * j, H - (H - g + tall) * j / 8);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = shade(step(h, 2), 0.6); ctx.lineWidth = Math.max(1, S * 0.003);
+      for (i = 0; i < 14; i++) {  // bubbles
+        var up = frac(hash(i) + T * (0.04 + 0.05 * hash(i + 2)));
+        ctx.beginPath(); ctx.arc(W * hash(i + 7) + Math.sin(T * 2 + i) * S * 0.01, H * (1 - up), S * (0.006 + 0.01 * hash(i + 4)), 0, TAU); ctx.stroke();
+      }
     }
   };
   // Backdrops that suit certain scenes; the rest take turns.
   var SUITS = {
-    rocket: "stars", moon: "none", stars: "none", crystals: "none"
+    rocket: "stars", moon: "none", stars: "none", crystals: "none",
+    puffer: "underwater", reef: "underwater", octopus: "underwater"
   };
   function drawBackdrop(sc) {
     var draw = BACKDROPS[sc.backdrop];
