@@ -2,40 +2,631 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>moonpickle</title>
 <style>
   html, body {
     margin: 0;
     height: 100%;
     overflow: hidden;
-    background: #2b2250;
-    color: #ffffff;
-    font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
+    background: #000000;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
   }
-  body {
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #overlay {
+    position: fixed;
+    inset: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    background: #000000;
+    color: #ffffff;
+    font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
     font-size: 48px;
+    cursor: pointer;
   }
-  #emoji {
-    font-size: 200px;
-    line-height: 1.2;
-  }
-  #note {
-    margin-top: 1em;
-    padding: 0 1rem;
-    font-size: 32px;
-    text-align: center;
-  }
+  #overlay.hidden { display: none; }
+  #emoji { font-size: 200px; line-height: 1.2; }
 </style>
 </head>
 <body>
-  <!-- Placeholder: replace with the real activity. -->
-  <div id="emoji">🥒</div>
-  <div>moonpickle</div>
-  <div id="note">Placeholder page! Check back soon!</div>
+<canvas id="c"></canvas>
+<div id="overlay"><div id="emoji">🥒</div><div>Tap to start</div></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- Tunables ----
+  var MAX_EFFECTS = 12;    // effects on screen at once
+  var MAX_VOICES  = 8;     // sounds playing at once
+  var VOLUME      = 0.5;
+  var IDLE_MS     = 3000;  // after this long without a tap, play silent effects
+
+  var TAU = Math.PI * 2;
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  // ==================================================================
+  //  SOUNDS
+  //  Each recipe returns { len: seconds, fn: function (t) -> sample }
+  //  with its own random settings. Recipes are sorted into four very
+  //  different groups, and each page load renders one from each group,
+  //  so the four sounds never resemble one another.
+  // ==================================================================
+  /* SOUNDS-BEGIN */
+  function decay(t, attack, d) {
+    return t < 0 ? 0 : Math.min(1, t / attack) * Math.exp(-t / d);
+  }
+  function wave(type, phase) {
+    var p = phase - Math.floor(phase);
+    if (type === "square") return p < 0.5 ? 0.7 : -0.7;
+    if (type === "saw") return 2 * p - 1;
+    if (type === "triangle") return 4 * Math.abs(p - 0.5) - 1;
+    return Math.sin(TAU * p);
+  }
+  function noise() { return Math.random() * 2 - 1; }
+  // Oscillator that keeps its phase while the frequency moves.
+  function osc(type, sr) {
+    var ph = 0;
+    return function (f) { ph += f / sr; return wave(type, ph); };
+  }
+  // Resonant filter; q near 0 rings, q near 1 is gentle.
+  function filter(sr) {
+    var low = 0, band = 0;
+    return function (x, cutoff, q) {
+      var f = 2 * Math.sin(Math.PI * Math.min(cutoff, sr / 7) / sr);
+      low += f * band;
+      band += f * (x - low - q * band);
+      return { low: low, band: band };
+    };
+  }
+  var SCALES = [[0, 2, 4, 7, 9, 12, 14, 16], [0, 3, 5, 7, 10, 12, 15, 17], [0, 2, 4, 6, 8, 10, 12, 14]];
+  function semis(n) { return Math.pow(2, n / 12); }
+
+  var RECIPES = {
+    ringing: {
+      bell: function () {
+        var f = rand(260, 1000), d = rand(0.35, 0.8);
+        var ratios = pick([[1, 2.76, 5.4, 8.9], [1, 2, 3, 4.2], [1, 1.5, 2.74, 3.6]]);
+        return { len: d * 3, fn: function (t) {
+          var s = 0;
+          for (var i = 0; i < ratios.length; i++) {
+            s += Math.sin(TAU * f * ratios[i] * t) * decay(t, 0.002, d / (1 + i * 0.7)) / (i + 1);
+          }
+          return s;
+        } };
+      },
+      sparkle: function () {
+        var pings = [], n = randInt(8, 16), span = rand(0.5, 1), root = rand(900, 1500), scale = pick(SCALES);
+        for (var i = 0; i < n; i++) pings.push({ at: rand(0, span), f: root * semis(pick(scale)) });
+        return { len: span + 0.5, fn: function (t) {
+          var s = 0;
+          for (var i = 0; i < n; i++) {
+            var u = t - pings[i].at;
+            if (u > 0 && u < 0.5) s += Math.sin(TAU * pings[i].f * u) * decay(u, 0.002, 0.09);
+          }
+          return s;
+        } };
+      },
+      strum: function (sr) {
+        var n = randInt(1, 4), gap = rand(0.05, 0.14), root = rand(100, 330), scale = pick(SCALES), strings = [];
+        for (var i = 0; i < n; i++) {
+          var size = Math.round(sr / (root * semis(scale[i * 2]))), line = [];
+          for (var k = 0; k < size; k++) line.push(noise());
+          strings.push({ at: i * gap, line: line, pos: 0 });
+        }
+        return { len: 1.3 + n * gap, fn: function (t) {
+          var s = 0;
+          for (var i = 0; i < n; i++) {
+            var g = strings[i];
+            if (t < g.at) continue;
+            var next = (g.pos + 1) % g.line.length, v = g.line[g.pos];
+            g.line[g.pos] = 0.498 * (v + g.line[next]);
+            g.pos = next;
+            s += v;
+          }
+          return s;
+        } };
+      }
+    },
+
+    rough: {
+      drums: function (sr) {
+        var n = randInt(1, 4), gap = rand(0.1, 0.2), top = rand(150, 420), low = rand(45, 80), snap = rand(0.1, 0.7);
+        var o = osc("sine", sr);
+        return { len: n * gap + 0.4, fn: function (t) {
+          var hit = Math.min(n - 1, Math.floor(t / gap)), u = t - hit * gap;
+          return o(low + top * Math.exp(-u / 0.035)) * decay(u, 0.002, 0.13) +
+                 noise() * snap * decay(u, 0.001, 0.03);
+        } };
+      },
+      whoosh: function (sr) {
+        var len = rand(0.6, 1.2), a = rand(200, 600), b = rand(2500, 5000), shape = pick(["up", "down", "pass"]);
+        var flt = filter(sr), q = rand(0.08, 0.3);
+        return { len: len, fn: function (t) {
+          var p = t / len, x = shape === "up" ? p : shape === "down" ? 1 - p : Math.sin(Math.PI * p);
+          return flt(noise(), a * Math.pow(b / a, x), q).band * Math.sin(Math.PI * p);
+        } };
+      },
+      raspberry: function (sr) {
+        var len = rand(0.4, 0.9), f = rand(55, 110), bend = rand(-0.4, 0.5), flap = rand(18, 34);
+        var o = osc("saw", sr), flt = filter(sr), jitter = 0;
+        return { len: len, fn: function (t) {
+          jitter += (noise() * 0.6 - jitter) * 0.004;
+          var x = o(f * (1 + bend * t / len + jitter * 4)) * (0.55 + 0.45 * wave("square", t * flap));
+          return flt(x, 750, 0.5).low * Math.min(1, t / 0.02, (len - t) / 0.08);
+        } };
+      }
+    },
+
+    gliding: {
+      zap: function (sr) {
+        var n = randInt(1, 4), each = rand(0.13, 0.35), hi = rand(1200, 3200), lo = rand(80, 260);
+        var o = osc(pick(["saw", "square", "triangle"]), sr), up = Math.random() < 0.3;
+        return { len: n * each, fn: function (t) {
+          var p = (t % each) / each;
+          return o(lo * Math.pow(hi / lo, up ? p : 1 - p)) * Math.min(1, p * 40) * (1 - p);
+        } };
+      },
+      slideWhistle: function (sr) {
+        var len = rand(0.6, 1.2), a = rand(350, 700), b = a * rand(1.8, 3), vib = rand(5, 9), o = osc("sine", sr);
+        var shape = pick(["up", "down", "hill", "valley"]);
+        return { len: len, fn: function (t) {
+          var p = t / len, x = p;
+          if (shape === "down") x = 1 - p;
+          if (shape === "hill") x = Math.sin(Math.PI * p);
+          if (shape === "valley") x = 1 - Math.sin(Math.PI * p);
+          return (o(a * Math.pow(b / a, x) * (1 + 0.02 * Math.sin(TAU * vib * t))) + noise() * 0.04) *
+                 Math.min(1, t / 0.04, (len - t) / 0.08);
+        } };
+      },
+      boing: function (sr) {
+        var f = rand(90, 240), rate = rand(7, 15), depth = rand(0.35, 0.7), d = rand(0.25, 0.45);
+        var o = osc("triangle", sr), o2 = osc("sine", sr);
+        return { len: d * 3, fn: function (t) {
+          var fr = f * (1 + depth * Math.sin(TAU * rate * t) * Math.exp(-t / d));
+          return (o(fr) + 0.5 * o2(fr * 3.01)) * decay(t, 0.004, d);
+        } };
+      },
+      drips: function (sr) {
+        var n = randInt(2, 6), gap = rand(0.09, 0.17), o = osc("sine", sr), f = [];
+        for (var i = 0; i < n; i++) f.push(rand(350, 1100));
+        return { len: n * gap + 0.12, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / gap)), u = t - i * gap;
+          return o(f[i] * (1 + u * 14)) * decay(u, 0.004, 0.035);
+        } };
+      }
+    },
+
+    electric: {
+      arcade: function (sr) {
+        var n = randInt(4, 8), step = rand(0.06, 0.12), root = rand(220, 520), scale = pick(SCALES), notes = [];
+        for (var i = 0; i < n; i++) notes.push(scale[i % scale.length]);
+        var order = pick(["up", "down", "mixed"]);
+        if (order === "down") notes.reverse();
+        if (order === "mixed") notes = shuffle(notes);
+        var o = osc(pick(["square", "triangle"]), sr);
+        return { len: n * step + 0.2, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step;
+          return o(root * semis(notes[i])) * decay(u, 0.003, i === n - 1 ? 0.12 : 0.08);
+        } };
+      },
+      robot: function (sr) {
+        var n = randInt(5, 11), step = rand(0.05, 0.1), ring = rand(40, 180), f = [], o = osc("square", sr);
+        for (var i = 0; i < n; i++) f.push(Math.random() < 0.15 ? 0 : rand(120, 900));
+        return { len: n * step, fn: function (t) {
+          var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step;
+          if (!f[i]) return 0;
+          return o(f[i]) * Math.sin(TAU * ring * t) * Math.min(1, u / 0.003, (step - u) / 0.006);
+        } };
+      },
+      yow: function (sr) {
+        var len = rand(0.45, 0.9), f = rand(100, 280), bend = rand(-0.3, 0.6), flip = Math.random() < 0.5;
+        var o = osc("saw", sr), f1 = filter(sr), f2 = filter(sr);
+        return { len: len, fn: function (t) {
+          var p = t / len, m = Math.sin(Math.PI * p);
+          if (flip) m = 1 - m;
+          var x = o(f * (1 + bend * Math.sin(Math.PI * p)));
+          return (f1(x, 280 + 520 * m, 0.12).band + 0.7 * f2(x, 2300 - 1200 * m, 0.1).band) *
+                 Math.min(1, t / 0.03, (len - t) / 0.1);
+        } };
+      },
+      synthChord: function (sr) {
+        var len = rand(0.9, 1.5), root = rand(130, 260), notes = pick([[0, 4, 7, 12], [0, 3, 7, 10], [0, 5, 7, 14]]);
+        var os = [], flt = filter(sr);
+        notes.forEach(function (n) { os.push([osc("saw", sr), root * semis(n)], [osc("saw", sr), root * semis(n) * 1.008]); });
+        return { len: len, fn: function (t) {
+          var x = 0, p = t / len;
+          for (var i = 0; i < os.length; i++) x += os[i][0](os[i][1]);
+          return flt(x, 300 + 2600 * Math.sin(Math.PI * p), 0.35).low * Math.min(1, t / 0.08, (len - t) / 0.3);
+        } };
+      },
+      growl: function () {
+        var f = rand(60, 150), ratio = pick([0.5, 1.41, 2.01, 3.5]), index = rand(4, 10), wob = rand(3, 11), len = rand(0.8, 1.4);
+        return { len: len, fn: function (t) {
+          var ix = index * (0.5 + 0.5 * Math.sin(TAU * wob * t));
+          return Math.sin(TAU * f * t + ix * Math.sin(TAU * f * ratio * t)) * Math.min(1, t / 0.02) * (1 - t / len);
+        } };
+      }
+    }
+  };
+
+  // Render a recipe to samples, evening out loudness between recipes.
+  function renderSound(recipe, sr) {
+    var r = recipe(sr), n = Math.floor(r.len * sr), out = new Float32Array(n);
+    var peak = 1e-6, loud = 1e-6, sum = 0, win = Math.floor(sr * 0.05), i;
+    for (i = 0; i < n; i++) {
+      var v = r.fn(i / sr) * Math.min(1, (n - i) / (sr * 0.03));
+      out[i] = v;
+      peak = Math.max(peak, Math.abs(v));
+      sum += v * v;
+      if (i % win === win - 1) { loud = Math.max(loud, Math.sqrt(sum / win)); sum = 0; }
+    }
+    var gain = Math.min(0.95 / peak, 0.3 / loud);
+    for (i = 0; i < n; i++) out[i] *= gain;
+    return out;
+  }
+
+  function chooseRecipes() {
+    return shuffle(Object.keys(RECIPES).map(function (group) {
+      var name = pick(Object.keys(RECIPES[group]));
+      return { name: name, recipe: RECIPES[group][name] };
+    }));
+  }
+  /* SOUNDS-END */
+
+  var AudioCtx = window.AudioContext || window.webkitAudioContext;
+  var audioCtx = null, master = null, sounds = [], voices = 0;
+
+  function initAudio() {
+    if (!AudioCtx || audioCtx) return;
+    audioCtx = new AudioCtx();
+    master = audioCtx.createGain();
+    master.gain.value = VOLUME;
+    var squash = audioCtx.createDynamicsCompressor();  // tames many taps at once
+    master.connect(squash);
+    squash.connect(audioCtx.destination);
+    wakeAudio();
+    sounds = chooseRecipes().map(function (c) {
+      var data = renderSound(c.recipe, audioCtx.sampleRate);
+      var buf = audioCtx.createBuffer(1, data.length, audioCtx.sampleRate);
+      buf.getChannelData(0).set(data);
+      return buf;
+    });
+  }
+  // iPad Safari suspends or interrupts audio when the app is left, and only
+  // reliably allows a resume at the end of a touch.
+  function wakeAudio() {
+    if (!audioCtx || audioCtx.state === "running") return;
+    var p = audioCtx.resume();
+    if (p && p.catch) p.catch(function () {});
+    return p;
+  }
+  function playSound(i, y) {
+    if (!sounds[i] || voices >= MAX_VOICES) return;
+    if (audioCtx.state !== "running") {
+      // Still waking up (always true for the first tap): play once it's
+      // ready, unless that takes so long the sound would seem random.
+      var asked = performance.now(), p = wakeAudio();
+      if (p && p.then) p.then(function () {
+        if (audioCtx.state === "running" && performance.now() - asked < 500) playSound(i, y);
+      }, function () {});
+      return;
+    }
+    var src = audioCtx.createBufferSource();
+    src.buffer = sounds[i];
+    src.playbackRate.value = 1.15 - 0.3 * (y / H);  // a touch higher near the top
+    src.connect(master);
+    voices++;
+    src.onended = function () { voices--; };
+    src.start(0);
+  }
+
+  // ==================================================================
+  //  VISUALS
+  //  Each maker returns { life: seconds, draw: function (p, t) } where
+  //  p runs 0..1 over the effect's life and t is its age in seconds.
+  //  The canvas origin is already moved to the tap.
+  // ==================================================================
+  var canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W = 1, H = 1, S = 1;  // S: short side of the screen; sizes scale from it
+
+  function resize() {
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight; S = Math.min(W, H);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function color(h, a, l) { return "hsla(" + (((h % 360) + 360) % 360) + ",100%," + (l || 58) + "%," + a + ")"; }
+  function easeOut(p) { return 1 - Math.pow(1 - p, 3); }
+  function fade(p) { return Math.min(1, (1 - p) * 2.2); }
+  // Neon line: a wide faint stroke under a narrow bright one.
+  function glow(h, a, w) {
+    ctx.lineJoin = ctx.lineCap = "round";
+    ctx.strokeStyle = color(h, a * 0.3); ctx.lineWidth = w * 3; ctx.stroke();
+    ctx.strokeStyle = color(h, a, 65); ctx.lineWidth = w; ctx.stroke();
+  }
+  function polygon(n, r, rot, inner) {
+    var steps = inner ? n * 2 : n;
+    ctx.beginPath();
+    for (var i = 0; i < steps; i++) {
+      var a = rot + i / steps * TAU, q = inner && i % 2 ? r * inner : r;
+      ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+    }
+    ctx.closePath();
+  }
+
+  var EFFECTS = {
+    rings: function () {
+      var h = rand(0, 360), step = rand(25, 70), n = randInt(5, 8);
+      return { life: 1.8, draw: function (p) {
+        for (var i = 0; i < n; i++) {
+          var q = p * 1.6 - i * 0.09;
+          if (q <= 0 || q >= 1) continue;
+          ctx.beginPath(); ctx.arc(0, 0, easeOut(q) * S * 0.75, 0, TAU);
+          glow(h + i * step, 1 - q, S * 0.016);
+        }
+      } };
+    },
+    rays: function () {
+      var h = rand(0, 360), n = randInt(7, 14), spin = pick([-1, 1]) * rand(0.4, 1.2);
+      return { life: 1.8, draw: function (p, t) {
+        var far = easeOut(p) * S * 0.9, near = p * p * S * 0.7;
+        for (var i = 0; i < n; i++) {
+          var a = i / n * TAU + t * spin, w = Math.PI / n * 0.55;
+          ctx.beginPath(); ctx.arc(0, 0, far, a - w, a + w); ctx.arc(0, 0, near, a + w, a - w, true);
+          ctx.closePath(); ctx.fillStyle = color(h + i * 360 / n, fade(p) * 0.85); ctx.fill();
+        }
+      } };
+    },
+    spiral: function () {
+      var h = rand(0, 360), n = 110, dir = pick([-1, 1]), turn = pick([2.4, 0.34, 1.62, 2.12]);
+      return { life: 2.3, draw: function (p, t) {
+        var shown = Math.min(1, p * 2) * n;
+        for (var i = 0; i < shown; i++) {
+          var r = Math.sqrt(i / n) * S * 0.55 * (1 + p * 0.3), a = dir * (i * turn + t * 1.2);
+          ctx.beginPath(); ctx.arc(Math.cos(a) * r, Math.sin(a) * r, S * (0.014 + 0.026 * i / n), 0, TAU);
+          ctx.fillStyle = color(h + i * 2.5, fade(p)); ctx.fill();
+        }
+      } };
+    },
+    flower: function () {
+      var h = rand(0, 360), k = randInt(3, 8), layers = 4, spin = pick([-1, 1]);
+      return { life: 2.1, draw: function (p, t) {
+        for (var j = 0; j < layers; j++) {
+          var r = easeOut(Math.min(1, p * 1.5)) * S * 0.55 * (1 - j * 0.2);
+          ctx.beginPath();
+          for (var a = 0; a <= TAU + 0.01; a += TAU / 160) {
+            var q = r * (0.55 + 0.45 * Math.cos(k * a)), b = a + spin * t * (0.4 + j * 0.3);
+            ctx.lineTo(Math.cos(b) * q, Math.sin(b) * q);
+          }
+          ctx.fillStyle = color(h + j * 65, fade(p) * 0.35); ctx.fill();
+          glow(h + j * 65, fade(p), S * 0.007);
+        }
+      } };
+    },
+    fireworks: function () {
+      var h = rand(0, 360), bits = [], n = 60;
+      for (var i = 0; i < n; i++) bits.push({ a: rand(0, TAU), v: rand(0.25, 1), h: h + pick([0, 50, 180]) });
+      return { life: 2, draw: function (p) {
+        ctx.lineCap = "round"; ctx.lineWidth = S * 0.024;
+        bits.forEach(function (b) {
+          var r1 = easeOut(p) * b.v * S * 0.75, r0 = easeOut(Math.max(0, p - 0.08)) * b.v * S * 0.75;
+          var g1 = p * p * S * 0.35, g0 = Math.pow(Math.max(0, p - 0.08), 2) * S * 0.35;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(b.a) * r0, Math.sin(b.a) * r0 + g0);
+          ctx.lineTo(Math.cos(b.a) * r1, Math.sin(b.a) * r1 + g1);
+          ctx.strokeStyle = color(b.h, fade(p), 62); ctx.stroke();
+        });
+      } };
+    },
+    tunnel: function () {
+      var h = rand(0, 360), sides = randInt(3, 6), n = 9, twist = pick([-1, 1]) * rand(0.12, 0.35);
+      return { life: 2.2, draw: function (p, t) {
+        for (var i = 0; i < n; i++) {
+          var r = easeOut(Math.min(1, p * 1.4)) * S * 0.75 * (i + 1) / n;
+          polygon(sides, r, t * 0.6 + i * twist * (1 + p * 3));
+          glow(h + i * 28 + t * 60, fade(p), S * 0.009);
+        }
+      } };
+    },
+    waves: function (x) {
+      var h = rand(0, 360), n = 7, k = rand(1.5, 4), sp = pick([-1, 1]) * rand(3, 6);
+      return { life: 2.2, draw: function (p, t) {
+        var reach = easeOut(Math.min(1, p * 1.8)) * W;
+        for (var i = 0; i < n; i++) {
+          ctx.beginPath();
+          var from = Math.max(-x, -reach), to = Math.min(W - x, reach);
+          for (var u = from; u <= to; u += 12) {
+            ctx.lineTo(u, (i - n / 2 + 0.5) * S * 0.045 * (1 + p) +
+              Math.sin(u / S * TAU * k / 2 + t * sp + i * 0.45) * S * 0.16 * Math.sin(Math.PI * Math.min(1, p + 0.15)));
+          }
+          glow(h + i * 30, fade(p), S * 0.01);
+        }
+      } };
+    },
+    blob: function () {
+      var h = rand(0, 360), a1 = rand(0, TAU), k1 = randInt(2, 4), k2 = randInt(5, 7);
+      return { life: 2.2, draw: function (p, t) {
+        for (var j = 3; j >= 0; j--) {
+          var r = easeOut(Math.min(1, p * 1.7)) * S * (0.14 + j * 0.09);
+          ctx.beginPath();
+          for (var a = 0; a < TAU; a += TAU / 90) {
+            var q = r * (1 + 0.22 * Math.sin(k1 * a + t * 3 + a1 + j) + 0.1 * Math.sin(k2 * a - t * 4));
+            ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+          }
+          ctx.closePath(); ctx.fillStyle = color(h + j * 45 + t * 50, fade(p) * 0.6); ctx.fill();
+        }
+      } };
+    },
+    lightning: function () {
+      var h = rand(0, 360), bolts = [], n = randInt(6, 9);
+      for (var i = 0; i < n; i++) {
+        var a = i / n * TAU + rand(-0.2, 0.2), pts = [[0, 0]], r = 0, len = S * rand(0.6, 0.95);
+        while (r < len) {
+          r += S * rand(0.04, 0.09);
+          var b = a + rand(-0.22, 0.22);
+          pts.push([Math.cos(b) * r, Math.sin(b) * r]);
+        }
+        bolts.push(pts);
+      }
+      return { life: 1.5, draw: function (p) {
+        bolts.forEach(function (pts, i) {
+          var shown = Math.max(2, Math.ceil(Math.min(1, p * 5) * pts.length));
+          ctx.beginPath();
+          for (var j = 0; j < shown && j < pts.length; j++) ctx.lineTo(pts[j][0], pts[j][1]);
+          glow(h + i * 18, fade(p), S * 0.02);
+        });
+      } };
+    },
+    shapes: function () {
+      var h = rand(0, 360), bits = [];
+      for (var i = 0; i < 14; i++) bits.push({
+        a: i / 14 * TAU + rand(-0.2, 0.2), v: rand(0.3, 0.85), n: randInt(3, 6), star: Math.random() < 0.5 ? 0.45 : 0,
+        r: rand(0.05, 0.11), spin: rand(-5, 5), h: h + rand(0, 200)
+      });
+      return { life: 2, draw: function (p, t) {
+        bits.forEach(function (b) {
+          var d = easeOut(p) * b.v * S * 0.8;
+          ctx.save();
+          ctx.translate(Math.cos(b.a) * d, Math.sin(b.a) * d);
+          polygon(b.n, S * b.r * Math.min(1, p * 6), t * b.spin, b.star);
+          ctx.fillStyle = color(b.h, fade(p)); ctx.fill();
+          ctx.restore();
+        });
+      } };
+    },
+    kaleidoscope: function () {
+      var h = rand(0, 360), n = randInt(3, 6) * 2, f1 = rand(1, 3), f2 = rand(3, 6), ph = rand(0, TAU);
+      return { life: 2.4, draw: function (p, t) {
+        var grow = easeOut(Math.min(1, p * 1.5)) * S * 0.62;
+        for (var i = 0; i < n; i++) {
+          ctx.save();
+          ctx.rotate(Math.floor(i / 2) / (n / 2) * TAU + t * 0.3);
+          if (i % 2) ctx.scale(1, -1);
+          for (var j = 0; j < 9; j++) {
+            var q = (j + 1) / 9, b = 0.5 * Math.sin(q * f1 * 2 + t * 2 + ph);
+            ctx.beginPath();
+            ctx.arc(Math.cos(b) * q * grow, Math.sin(b) * q * grow, S * (0.018 + 0.016 * Math.sin(q * f2 + t * 4)), 0, TAU);
+            ctx.fillStyle = color(h + j * 32, fade(p)); ctx.fill();
+          }
+          ctx.restore();
+        }
+      } };
+    },
+    dotRipple: function (x, y) {
+      var h = rand(0, 360), gap = S / 9, max = Math.sqrt(W * W + H * H), square = Math.random() < 0.5;
+      return { life: 2, draw: function (p) {
+        var front = p * max * 1.1, band = S * 0.32;
+        for (var gx = gap / 2; gx < W; gx += gap) for (var gy = gap / 2; gy < H; gy += gap) {
+          var dx = gx - x, dy = gy - y, d = Math.sqrt(dx * dx + dy * dy), q = (front - d) / band;
+          if (q <= 0 || q >= 1) continue;
+          var r = Math.sin(Math.PI * q) * gap * 0.46;
+          ctx.fillStyle = color(h + d / S * 220, Math.min(1, fade(p) + 0.2));
+          ctx.beginPath();
+          if (square) ctx.rect(dx - r, dy - r, r * 2, r * 2); else ctx.arc(dx, dy, r, 0, TAU);
+          ctx.fill();
+        }
+      } };
+    }
+  };
+
+  // Every effect is tied to one of the four sounds for this page load
+  // (three effects each), so a given picture always makes the same noise.
+  var names = shuffle(Object.keys(EFFECTS));
+  var live = [], deck = [], lastName = null;
+
+  function nextName() {
+    // Deal through all the effects before repeating any.
+    if (!deck.length) {
+      deck = shuffle(names);
+      if (deck[deck.length - 1] === lastName) deck.reverse();
+    }
+    return (lastName = deck.pop());
+  }
+  function spawn(x, y, audible) {
+    var name = nextName(), fx = EFFECTS[name](x, y);
+    fx.x = x; fx.y = y; fx.age = 0;
+    live.push(fx);
+    if (live.length > MAX_EFFECTS) live.shift();
+    if (audible) playSound(names.indexOf(name) % 4, y);
+  }
+
+  // ---- Main loop ----
+  var running = false, last = 0, idleAt = 0;
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (!running) return;
+    if (now > idleAt) {
+      spawn(rand(0.2, 0.8) * W, rand(0.2, 0.8) * H, false);
+      idleAt = now + rand(1400, 2600);
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = "lighter";  // overlapping colors add up
+    live = live.filter(function (fx) { fx.age += dt; return fx.age < fx.life; });
+    live.forEach(function (fx) {
+      ctx.save();
+      ctx.translate(fx.x, fx.y);
+      fx.draw(fx.age / fx.life, fx.age);
+      ctx.restore();
+    });
+  }
+  requestAnimationFrame(frame);
+
+  // ---- Input ----
+  canvas.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    if (!running) return;
+    idleAt = performance.now() + IDLE_MS;
+    spawn(e.clientX, e.clientY, true);
+  });
+  window.addEventListener("touchend", wakeAudio);
+  window.addEventListener("click", wakeAudio);
+  // Stop Safari scrolling, zooming or opening menus under small hands.
+  document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  // The first tap also unlocks audio under Safari's rules.
+  var overlay = document.getElementById("overlay");
+  overlay.addEventListener("click", function (e) {
+    if (running) return;
+    overlay.className = "hidden";
+    initAudio();
+    running = true;
+    idleAt = performance.now() + IDLE_MS;
+    spawn(e.clientX || W / 2, e.clientY || H / 2, true);
+  });
+})();
+</script>
 </body>
 </html>
