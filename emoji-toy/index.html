@@ -51,6 +51,8 @@
   // vehicles zoom, flags wave. Every few taps a parade, a shower or a ring
   // goes by. The emoji come from a deck, so every one of the thousands of
   // designs turns up before any comes round again.
+  // Some animals act like themselves instead: they bring their favorite
+  // things, make their own sounds and play with the others.
   //
   // The emoji are drawn with the device's own emoji font, so the page
   // carries only their code points. Any the device can't draw are skipped.
@@ -60,6 +62,8 @@
   var SMALL        = 0.1;    // size of its neighbors
   var FRIENDS      = [4, 7]; // neighbors that burst out with each tap
   var LIFE         = [5, 7]; // seconds a tapped emoji stays
+  var ACT_LIFE     = [10, 12]; // the same, for animals that act like themselves
+  var ACT_SHARE    = 0.3;    // how much of the time a tap brings one of those
   var MAX_BIG      = 10;     // tapped emoji at once; the oldest makes way
   var MAX_SMALL    = 90;     // small emoji at once
   var SHOW_EVERY   = 12;     // every this many taps, a parade, shower or ring
@@ -404,6 +408,14 @@
     if (o.move === "hop") { o.dir = x < W / 2 ? 1 : -1; o.ground = y; o.vy = -S * 1.4; o.vx = o.dir * S * 0.28; }
     if (o.move === "bounce") { o.vy = -S * 0.9; o.vx = rand(-0.2, 0.2) * S; }
     if (o.move === "zoom") o.dir = x < W / 2 ? 1 : -1;
+    o.act = actOf[i];
+    if (o.act) {
+      o.move = "act"; o.life = rand(ACT_LIFE[0], ACT_LIFE[1]); o.loud = idle ? IDLE_LEVEL : 1;
+      o.face = Math.random() < 0.5 ? -1 : 1; o.turn = o.face; o.lift = 0; o.dx = 0; o.sx = o.sy = 1; o.wait = 0.8;
+      o.head = "🐶🐱🐰🐸".indexOf(ALL[i].e) >= 0;  // just a face, seen from the front
+      does(o, "hello");
+      o.act.start(o);
+    }
     bigs.push(o);
     while (bigs.length > MAX_BIG) bigs.shift().end = now;  // drops off at once
     bgTo = g.bg;
@@ -414,7 +426,7 @@
               born: performance.now() / 1000, life: life, rot: rand(-0.3, 0.3), spin: rand(-1.5, 1.5),
               drag: 1.6, fall: 0, show: null };
     smalls.push(o);
-    while (smalls.length > MAX_SMALL) smalls.shift();
+    while (smalls.length > MAX_SMALL) smalls.shift().gone = true;
     return o;
   }
   function sparkle(x, y, color, n) {
@@ -428,7 +440,7 @@
   // ---- A tap ----
   var taps = 0, showTurn = 0;
   function tapAt(x, y, idle) {
-    var i = next(), f = ALL[i].fam, g = groupOf(i);
+    var i = Math.random() < ACT_SHARE ? nextActor() : next(), f = ALL[i].fam, g = groupOf(i);
     popBig(x, y, i, idle);
     var n = randInt(FRIENDS[0], FRIENDS[1]), a0 = rand(0, TAU);
     for (var k = 0; k < n; k++) {
@@ -440,7 +452,7 @@
     sparkle(x, y, g.dot, 12);
     var loud = idle ? IDLE_LEVEL : 1, step = stepAt(y), pan = panAt(x);
     function hear() {
-      sound(g.voice, step, loud, pan, 0);
+      sound(actOf[i] ? actOf[i].voice : g.voice, step, loud, pan, 0);
       for (var k = 0; k < 3; k++) sound("twinkle", randInt(3, 9), FRIEND_LEVEL * loud, pan, 0.06 + k * 0.05, true);
     }
     if (!idle && audioCtx && !audioOn()) { waiting = { go: hear, at: performance.now() }; wakeAudio(); }
@@ -490,6 +502,189 @@
     }
   ];
 
+  // ==================================================================
+  //  ANIMALS THAT ACT LIKE THEMSELVES
+  //  An animal has its emoji, a voice, a start (bring its favorite
+  //  things) and a step, run every frame. does(o, mode) changes what it's
+  //  doing; the step gets u, the seconds since then. Animals not listed
+  //  here hop about like before.
+  // ==================================================================
+  var ACTS = {}, actOf = {}, placeOf = {};
+  function plain(e) { return e.replace(/\uFE0F/g, ""); }
+  ALL.forEach(function (a, i) { placeOf[plain(a.e)] = i; });
+  function act(name, emoji, def) {
+    def.name = name;
+    def.items = emoji.split(" ").map(function (e) { return placeOf[plain(decode(e))]; }).filter(function (i) { return i !== undefined; });
+    def.items.forEach(function (i) { actOf[i] = def; });
+    ACTS[name] = def;
+  }
+  // Animals that act come round in turn, so they're seen often.
+  var actorTurns = [];
+  function nextActor() {
+    for (var tries = 0; tries < 20; tries++) {
+      if (!actorTurns.length) actorTurns = shuffle(Object.keys(ACTS));
+      var i = pick(ACTS[actorTurns.pop()].items);
+      if (drawable(i)) { shown.add(i); return i; }
+    }
+    return next();
+  }
+
+  function clock() { return performance.now() / 1000; }
+  function does(o, mode) { o.mode = mode; o.modeAt = clock(); o.count = 0; o.x1 = o.x; o.y1 = o.y; }
+  // True each time n goes up, for things that happen once per step or hop.
+  function counts(o, n) { if (n < o.count) return false; o.count = n + 1; return true; }
+  function say(o, name, loud, delay) { sound(name, stepAt(o.y), loud * o.loud, panAt(o.x), delay || 0, true); }
+  function insideX(x, r) { return clamp(x, r, W - r); }
+  function insideY(y, r) { return clamp(y, r, H - r); }
+  // A place on the screen between near and far (x S) from o.
+  function spot(o, near, far) {
+    for (var tries = 0; tries < 12; tries++) {
+      var a = rand(0, TAU), d = rand(near, far) * S, x = o.x + Math.cos(a) * d, y = o.y + Math.sin(a) * d, r = S * 0.13;
+      if (x > r && x < W - r && y > r && y < H - r) return { x: x, y: y };
+    }
+    return { x: rand(0.2, 0.8) * W, y: rand(0.2, 0.8) * H };
+  }
+  // Head for a place at speed (x S a second). True once there, or when
+  // it's taking too long, such as when a hand is in the way.
+  function go(o, x, y, speed, dt) {
+    var dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy), far = speed * S * dt;
+    if (Math.abs(dx) > S * 0.02) o.face = dx > 0 ? 1 : -1;
+    if (d <= far) { o.x = x; o.y = y; return true; }
+    o.x += dx / d * far;
+    o.y += dy / d * far;
+    return clock() - o.modeAt > 4;
+  }
+  // Jump from where the mode began to a place, in dur seconds. True on landing.
+  function leap(o, x, y, u, dur, height) {
+    var k = clamp(u / dur, 0, 1);
+    if (Math.abs(x - o.x1) > S * 0.02) o.face = x > o.x1 ? 1 : -1;
+    o.x = o.x1 + (x - o.x1) * k;
+    o.y = o.y1 + (y - o.y1) * k;
+    o.lift = 4 * k * (1 - k) * height * S;
+    return k >= 1;
+  }
+  function trot(o, u, rate, height) {
+    var k = Math.sin(u * rate);
+    o.lift = Math.abs(k) * o.size * height;
+    o.rot = 0.07 * k;
+  }
+  function others(o, name) {
+    return bigs.filter(function (b) { return b !== o && !b.end && (!name || (b.act && b.act.name === name)); });
+  }
+  function nearest(o, list) {
+    return list.slice().sort(function (a, b) { return Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y); })[0];
+  }
+  function poke(o) { o.pokeAt = clock(); }  // makes it wobble
+
+  // ---- The things animals bring ----
+  // They're small emoji that stay as long as the animal does. They can be
+  // tossed somewhere, carried (heldBy) or eaten (left goes from 1 to 0).
+  function bring(o, e, x, y, size) {
+    var i = placeOf[plain(e)];
+    if (i === undefined || !drawable(i)) return null;
+    var p = popSmall(o.x, o.y, i, 0, 0, 60, size || S * 0.1);
+    p.rot = 0; p.lift = 0; p.left = 1; p.owner = o; p.step = stepThing;
+    toss(p, x, y, 0.5, 0.15);
+    return p;
+  }
+  function toss(p, x, y, dur, height, roll) {
+    p.heldBy = null;
+    p.toss = { x0: p.x, y0: p.y, x: insideX(x, p.size * 0.6), y: insideY(y, p.size * 0.6), at: clock(), dur: dur, height: height, roll: roll || 0 };
+  }
+  function stepThing(p, t, dt) {
+    var h = p.heldBy;
+    if (p.owner.end || p.owner.gone) p.life = Math.min(p.life, t - p.born + 0.6);  // leaves with its animal
+    if (h) {  // in the mouth: low in the middle of a face, at the front of a body
+      var bx = h.head ? 0 : h.face * h.size * 0.4, by = h.head ? h.size * 0.33 : -h.size * 0.12;
+      p.x += (h.x + bx - p.x) * Math.min(1, dt * 20);
+      p.y += (h.y + by - h.lift - p.y) * Math.min(1, dt * 20);
+      p.lift = 0;
+    } else if (p.toss) {
+      var q = p.toss, k = clamp((t - q.at) / q.dur, 0, 1), e = q.roll ? 1 - (1 - k) * (1 - k) : k;
+      p.x = q.x0 + (q.x - q.x0) * e;
+      p.y = q.y0 + (q.y - q.y0) * e;
+      p.lift = 4 * k * (1 - k) * q.height * S;
+      if (q.roll) p.rot += dt * q.roll * (1 - k) * (q.x > q.x0 ? 1 : -1);
+      if (k >= 1) p.toss = null;
+    }
+    if (p.also) p.also(p, t, dt);
+    return t - p.born < p.life && p.left > 0.05;
+  }
+  function there(p) { return p && !p.gone; }
+  function puff(o, e, n) {  // little emoji that float up from o
+    var i = placeOf[plain(e)];
+    if (i === undefined || !drawable(i)) return;
+    for (var k = 0; k < n; k++) {
+      var p = popSmall(o.x + rand(-0.3, 0.3) * o.size, o.y - o.size * 0.4, i, rand(-0.1, 0.1) * S, -S * rand(0.2, 0.35), rand(1.4, 2), S * 0.07);
+      p.spin = 0;
+    }
+  }
+
+  // Extra ways of making sounds, for the animals' voices.
+  // A cry slides through a list of pitches, evenly over len seconds.
+  function cry(v, type, t, len, peak, pitches) {
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(pitches[0], t);
+    for (var k = 1; k < pitches.length; k++) o.frequency.linearRampToValueAtTime(pitches[k], t + len * k / (pitches.length - 1));
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + Math.min(0.03, len * 0.3));
+    g.gain.setValueAtTime(peak, t + len * 0.6);
+    g.gain.linearRampToValueAtTime(0, t + len);
+    o.connect(g); g.connect(v.g);
+    o.start(t); o.stop(t + len + 0.02);
+    return o;
+  }
+  // Higher on the screen is higher, but less so than for the notes.
+  function near(f, base) { return base * Math.pow(f / 440, 0.35); }
+  function addVoice(name, len, fn) { VOICES[name] = fn; LENGTH[name] = len; }
+  addVoice("hop", 0.4, function (v, f, t) { tone(v, "sine", f, t, 0.006, 0.6, 0.05, [0.7, 1.3, 0.08]); });
+  addVoice("purr", 0.9, function (v, f, t) {
+    for (var k = 0; k < 14; k++) hiss(v, t + k * 0.05, 0.012, 0.5 * Math.sin((k + 1) / 15 * Math.PI), "lowpass", near(f, 420));
+  });
+
+  // ---- Dog: fetches a ball or a bone, again and again ----
+  addVoice("woof", 0.6, function (v, f, t) {
+    var w = through(v, "lowpass", 1100), b = near(f, 300);
+    [0, 0.2].forEach(function (d) { cry(w, "sawtooth", t + d, 0.12, 0.9, [b * 0.9, b * 1.4, b * 0.7]); hiss(v, t + d, 0.012, 0.15, "bandpass", 900); });
+  });
+  function throwBall(o) {
+    var p = spot(o, 0.4, 0.65);
+    toss(o.ball, p.x, p.y, 0.7, 0.25, 12);
+  }
+  act("dog", "🐶 🐕 🦮 🐕~🦺 🐩", {
+    voice: "woof",
+    start: function (o) {
+      o.home = { x: o.x, y: o.y };
+      o.ball = bring(o, pick(["🎾", "🎾", "🦴", "⚽"]), o.x, o.y);
+      if (o.ball) throwBall(o);
+    },
+    step: function (o, u, dt, t) {
+      var b = o.ball, side;
+      switch (o.mode) {
+        case "hello": case "wag":
+          o.rot = 0.13 * Math.sin(u * 26);
+          if (u < (o.mode === "hello" ? 0.6 : 1)) break;
+          if (o.mode === "wag" && there(b)) throwBall(o);
+          does(o, "fetch");
+          break;
+        case "fetch":
+          trot(o, u, 13, 0.12);
+          if (!there(b)) { if (go(o, o.home.x, o.home.y, 0.4, dt)) does(o, "wag"); break; }
+          side = o.x < b.x ? -1 : 1;
+          if (go(o, b.x + (o.head ? 0 : side * o.size * 0.4), b.y - o.size * (o.head ? 0.3 : 0), 0.8, dt)) { o.face = -side; b.heldBy = o; b.toss = null; does(o, "back"); }
+          break;
+        case "back":
+          trot(o, u, 11, 0.1);
+          if (!go(o, o.home.x, o.home.y, 0.55, dt)) break;
+          if (there(b)) toss(b, b.x + o.face * S * 0.04, o.y + o.size * 0.4, 0.25, 0.03);
+          say(o, "woof", 0.6);
+          does(o, "wag");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
@@ -534,6 +729,12 @@
       case "pulse":
         o.y -= S * 0.03 * dt;
         break;
+      case "act":
+        o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1;
+        o.act.step(o, Math.max(0, t - o.modeAt), dt, t);
+        o.turn += (o.face - o.turn) * Math.min(1, dt * 20);
+        o.x = insideX(o.x, s * 0.45); o.y = insideY(o.y, s * 0.45);
+        break;
     }
     // A resting hand nudges it aside.
     hands.forEach(function (h) {
@@ -549,6 +750,7 @@
   }
   function updateSmall(o, t, dt) {
     var age = t - o.born, sh = o.show;
+    if (o.step) return o.step(o, t, dt);
     if (sh && sh.kind === "parade") {
       o.x += o.vx * dt;
       o.y = sh.y + Math.abs(Math.sin(t * 6 + sh.k * 0.9)) * -S * 0.05;
@@ -601,12 +803,29 @@
     if (o.move === "wave") skew = 0.18 * Math.sin(age * 3.2);
     if (o.move === "zoom" && age > 0.7) sx = 1 + Math.min(0.35, Math.abs(o.vx) / S * 0.08);
     if (o.move === "hop") { var sq = clamp(-o.vy / (S * 1.5), -1, 1); sy = 1 + 0.08 * sq; sx = 1 - 0.05 * sq; }
-    drawEmoji(o.i, o.x, o.y, o.size, sc, o.rot, alpha, sx, sy, skew);
+    var x = o.x, y = o.y, rot = o.rot;
+    if (o.act) {  // the emoji face left, so they're flipped to go right
+      sx = o.head ? o.sx : (o.turn > 0 ? -1 : 1) * Math.max(0.4, Math.abs(o.turn)) * o.sx; sy = o.sy;
+      x += o.dx; y += (1 - sy) * o.size * 0.45 - o.lift;
+    }
+    // Whatever the others do to it: a wobble, a bump of the ground, a splash.
+    sc *= wobble(o, t);
+    var j = t - o.joltAt, w = t - o.wetAt;
+    if (j > 0 && j < 0.3) y -= Math.sin(j / 0.3 * Math.PI) * S * 0.03;
+    if (w > 0.2 && w < 1) {
+      rot += 0.3 * Math.sin(w * 45) * (1 - w);
+      if (Math.random() < 0.4) sparkle(x, y, "#8fd8ff", 1);
+    }
+    drawEmoji(o.i, x, y, o.size, sc, rot, alpha, sx, sy, skew);
+  }
+  function wobble(o, t) {
+    var u = t - o.pokeAt;
+    return u >= 0 && u < 1.2 ? 1 + 0.3 * Math.exp(-u * 4) * Math.cos(u * 18) : 1;
   }
   function drawSmall(o, t) {
-    var age = t - o.born, sc = spring(age * 1.4), alpha = 1;
+    var age = t - o.born, sc = spring(age * 1.4) * wobble(o, t) * (o.left === undefined ? 1 : o.left), alpha = 1;
     if (!o.show || o.show.kind === "ring") alpha = clamp((o.life - age) / 0.6, 0, 1);
-    drawEmoji(o.i, o.x, o.y, o.size, sc, o.rot, alpha);
+    drawEmoji(o.i, o.x, o.y - (o.lift || 0), o.size, sc, o.rot, alpha);
   }
 
   // ==================================================================
@@ -618,6 +837,14 @@
   function prepare(ms) {
     var until = performance.now() + ms;
     while (performance.now() < until && ahead < ALL.length) drawable(ahead++);
+  }
+  function keep(list, stays) {
+    list.slice().forEach(function (o) {
+      if (o.gone || stays(o)) return;
+      o.gone = true;
+      var k = list.indexOf(o);
+      if (k >= 0) list.splice(k, 1);
+    });
   }
   function frame(ms) {
     requestAnimationFrame(frame);
@@ -637,8 +864,9 @@
       nextIdle = t + rand(IDLE_GAP[0], IDLE_GAP[1]);
     }
 
-    bigs = bigs.filter(function (o) { return updateBig(o, t, dt); });
-    smalls = smalls.filter(function (o) { return updateSmall(o, t, dt); });
+    // They can add to these lists as they go, so the lists are kept as they are.
+    keep(bigs, function (o) { return updateBig(o, t, dt); });
+    keep(smalls, function (o) { return updateSmall(o, t, dt); });
     bits = bits.filter(function (b) {
       b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - 2 * dt; b.vy *= 1 - 2 * dt;
       return b.age < b.life;
@@ -661,8 +889,9 @@
       ctx.fillStyle = b.c;
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
     });
-    smalls.forEach(function (o) { drawSmall(o, t); });
+    smalls.forEach(function (o) { if (!o.heldBy) drawSmall(o, t); });
     bigs.forEach(function (o) { drawBig(o, t); });
+    smalls.forEach(function (o) { if (o.heldBy) drawSmall(o, t); });  // in front of whoever carries it
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
   }
