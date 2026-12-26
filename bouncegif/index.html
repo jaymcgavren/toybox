@@ -115,7 +115,7 @@ function loadBuffer(sprite) {
 
 function playBounce(sprite) {
   if (!audioCtx || !sprite.buffer) return;
-  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (audioCtx.state !== 'running') audioCtx.resume();
   const source = audioCtx.createBufferSource();
   source.buffer = sprite.buffer;
   source.connect(audioCtx.destination);
