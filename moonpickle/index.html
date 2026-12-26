@@ -49,7 +49,7 @@
   var TURN_MS     = 10000; // each effect gets the screen to itself this long
   var MAX_EFFECTS = 5;     // effects on screen at once
   var MAX_VOICES  = 8;     // sounds playing at once
-  var VOLUME      = 0.5;
+  var VOLUME      = 0.75;  // overall loudness, 0 to 1
   var IDLE_MS     = 3000;  // after this long without a tap, play effects on its own
 
   var TAU = Math.PI * 2;
@@ -314,10 +314,14 @@
     if (!AudioCtx || audioCtx) return;
     audioCtx = new AudioCtx();
     master = audioCtx.createGain();
-    master.gain.value = VOLUME;
+    master.gain.value = 0.5;  // level going into the compressor
     var squash = audioCtx.createDynamicsCompressor();  // tames many taps at once
     master.connect(squash);
-    squash.connect(audioCtx.destination);
+    // Volume goes last: ahead of the compressor, it would be partly undone.
+    var out = audioCtx.createGain();
+    out.gain.value = VOLUME;
+    squash.connect(out);
+    out.connect(audioCtx.destination);
     wakeAudio();
   }
   // Generate the sound for a turn, and forget those of turns gone by.
