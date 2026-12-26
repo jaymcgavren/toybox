@@ -46,6 +46,7 @@
   "use strict";
 
   // ---- Tunables ----
+  var TURN_MS     = 10000; // each effect gets the screen to itself this long
   var MAX_EFFECTS = 5;     // effects on screen at once
   var MAX_VOICES  = 8;     // sounds playing at once
   var VOLUME      = 0.5;
@@ -68,8 +69,8 @@
   //  SOUNDS
   //  Each recipe returns { len: seconds, fn: function (t) -> sample }
   //  with its own random settings. Recipes are sorted into four very
-  //  different groups, and each page load renders one from each group,
-  //  so the four sounds never resemble one another.
+  //  different groups. Each page load uses a different recipe for every
+  //  effect, ordered so neighbors never come from the same group.
   // ==================================================================
   /* SOUNDS-BEGIN */
   function decay(t, attack, d) {
@@ -285,11 +286,19 @@
     return out;
   }
 
-  function chooseRecipes() {
-    return shuffle(Object.keys(RECIPES).map(function (group) {
-      var name = pick(Object.keys(RECIPES[group]));
-      return { name: name, recipe: RECIPES[group][name] };
-    }));
+  function chooseRecipes(count) {
+    var all = [], list, clash;
+    Object.keys(RECIPES).forEach(function (group) {
+      Object.keys(RECIPES[group]).forEach(function (name) {
+        all.push({ name: name, group: group, recipe: RECIPES[group][name] });
+      });
+    });
+    for (var tries = 0; tries < 2000; tries++) {
+      list = shuffle(all).slice(0, count);
+      clash = list.some(function (c, i) { return c.group === list[(i + 1) % count].group; });
+      if (!clash) break;
+    }
+    return list;
   }
   /* SOUNDS-END */
 
@@ -305,12 +314,15 @@
     master.connect(squash);
     squash.connect(audioCtx.destination);
     wakeAudio();
-    sounds = chooseRecipes().map(function (c) {
-      var data = renderSound(c.recipe, audioCtx.sampleRate);
-      var buf = audioCtx.createBuffer(1, data.length, audioCtx.sampleRate);
-      buf.getChannelData(0).set(data);
-      return buf;
-    });
+  }
+  // Sounds are rendered the first time they're needed, then reused.
+  function getSound(i) {
+    if (!sounds[i]) {
+      var data = renderSound(recipes[i].recipe, audioCtx.sampleRate);
+      sounds[i] = audioCtx.createBuffer(1, data.length, audioCtx.sampleRate);
+      sounds[i].getChannelData(0).set(data);
+    }
+    return sounds[i];
   }
   // iPad Safari suspends or interrupts audio when the app is left, and only
   // reliably allows a resume at the end of a touch.
@@ -321,7 +333,7 @@
     return p;
   }
   function playSound(i, y) {
-    if (!sounds[i] || voices >= MAX_VOICES) return;
+    if (!audioCtx || voices >= MAX_VOICES) return;
     if (audioCtx.state !== "running") {
       // Still waking up (always true for the first tap): play once it's
       // ready, unless that takes so long the sound would seem random.
@@ -332,7 +344,7 @@
       return;
     }
     var src = audioCtx.createBufferSource();
-    src.buffer = sounds[i];
+    src.buffer = getSound(i);
     src.playbackRate.value = 1.15 - 0.3 * (y / H);  // a touch higher near the top
     src.connect(master);
     voices++;
@@ -553,25 +565,18 @@
     }
   };
 
-  // Each page load uses two of the effects. The four sounds are split
-  // between them, so each picture has two noises of its own.
-  var names = shuffle(Object.keys(EFFECTS)).slice(0, 2);
-  var live = [], deck = [], lastSound = -1;
+  // The effects take turns in a random order that loops until the page is
+  // reloaded. Each has its own sound, used for taps and attract mode alike.
+  var names = shuffle(Object.keys(EFFECTS)), recipes = chooseRecipes(names.length);
+  var live = [];
 
-  function nextSound() {
-    // Deal through all four sounds before repeating any.
-    if (!deck.length) {
-      deck = shuffle([0, 1, 2, 3]);
-      if (deck[deck.length - 1] === lastSound) deck.reverse();
-    }
-    return (lastSound = deck.pop());
-  }
+  function currentTurn() { return Math.floor(performance.now() / TURN_MS) % names.length; }
   function spawn(x, y) {
-    var sound = nextSound(), name = names[sound % names.length], fx = EFFECTS[name](x, y);
+    var turn = currentTurn(), name = names[turn], fx = EFFECTS[name](x, y);
     fx.x = x; fx.y = y; fx.age = 0;
     live.push(fx);
     if (live.length > MAX_EFFECTS) live.shift();
-    playSound(sound, y);
+    playSound(turn, y);
   }
 
   // ---- Main loop ----
