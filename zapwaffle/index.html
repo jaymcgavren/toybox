@@ -2348,41 +2348,6 @@
           aim(sc, (sc.k % 2 ? 1 : -1) * 0.15, -tall * CACTUS_ARMS[Math.min(sc.k, 7) >> 1][1]);
         })
       },
-      watermelon: {
-        steps: [6, 9], endings: ["split", "slices"], sfx: "bloop", fin: "pop",
-        make: function () {},
-        draw: local(function (sc, p, f, h) {
-          var r = 0.07 + 0.21 * p, w = wob(sc, 17, 5) * 0.1, cy = -r * 0.85, i, k;
-          curve([[-0.5, 0], [-0.35, -0.04], [-0.2, 0], [-r * 0.9, cy]], step(h, 3), 0.014);
-          leaf(-0.38, -0.03, 0.1, -1.2, step(h, 3)); leaf(-0.22, -0.01, 0.08, -2, step(h, 3));
-          if (f < 0.35) {
-            var shake = p > 0.75 ? Math.sin(T * 38) * 0.004 * (p - 0.7) * 6 : 0;
-            turned(shake, cy, 0, 1 + w, 1 - w, function () {
-              oval(0, 0, r * 1.18, r * 0.86, step(h, 3));
-              for (i = -2; i <= 2; i++) { var z = i * 0.26 * r, pts = []; for (k = 0; k <= 8; k++) { var u = k / 4 - 1; pts.push([u * r * 1.05, z * 1.9 * Math.sqrt(Math.max(0, 1 - u * u)) * 0.85 + (k % 2 ? 0.012 : -0.012) * r * 4]); } curve(pts, step(h, 4), r * 0.05, 0.9); }
-              smile(0, -r * 0.08, r * 0.5, Math.sin(T));
-            });
-          } else {
-            if (once(sc, "open")) for (i = 0; i < 60; i++) toss(sc, { k: i % 3 ? "dot" : "petal", x: rand(-0.1, 0.1), y: cy, vx: rand(-1.1, 1.1), vy: rand(-1.5, -0.4), g: 1.8, s: rand(0.008, 0.018), c: i % 3 ? color(h) : "#ffffff", life: 1.8, vr: 5 });
-            if (sc.ending === "split") [-1, 1].forEach(function (s) {  // two halves fall open and rock
-              var o = popUp((f - 0.35) / 0.6), rock = Math.sin(f * 5) * 0.12 * Math.exp(-f * 0.3);
-              turned(s * (0.02 + r * 1.02 * o), cy - r * 0.05, s * 0.25 * o + rock, 1, 1, function () {
-                ball(0, 0, r, step(h, 3)); ball(0, 0, r * 0.88, step(h, 1)); ball(0, 0, r * 0.76, h);
-                for (i = 0; i < 9; i++) { var a = i / 9 * TAU; turned(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, a, 1, 1, function () { spot(0, 0, r * 0.045, "#151515"); }); }
-                smile(0, -r * 0.06, r * 0.4, -s);
-              });
-            }); else for (i = 0; i < 5; i++) {  // slices with faces, in a dancing row
-              var q = popUp((f - 0.35 - i * 0.12) / 0.5), sx = (i - 2) * 0.23, hop = Math.abs(Math.sin(f * 5 + i * 0.7)) * 0.08, z = 0.13;
-              if (q > 0) turned(sx * q, -0.02 - hop, Math.sin(f * 5 + i) * 0.15, q, q, function () {
-                shape([[-z, 0], [z, 0], [0, -z * 2]], h); curve([[-z * 1.02, 0], [z * 1.02, 0]], step(h, 3), 0.03);
-                spot(-z * 0.45, -z * 0.3, 0.007, "#151515"); spot(z * 0.45, -z * 0.3, 0.007, "#151515"); spot(0, -z * 1.35, 0.007, "#151515");
-                smile(0, -z * 0.75, z * 0.55, 0);
-              });
-            }
-          }
-          aim(sc, 0, cy);
-        })
-      },
       dandelion: {
         steps: [5, 8], endings: ["blow", "swirl"], sfx: "puff", fin: "fwoosh",
         make: function (sc) {
