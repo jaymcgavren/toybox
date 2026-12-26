@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>emoji-toy</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #000000;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    text-shadow: 0 0 6px #000000, 0 0 12px #000000, 0 0 24px #000000;  /* readable over the emoji */
+    font-family: "DejaVu Sans Mono", "Liberation Mono", Consolas, monospace;
+    font-size: 48px;
+    cursor: pointer;
+  }
+  #overlay.hidden { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="overlay">Tap to start</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // Emoji jumble. Every tap pops out an emoji, with a burst of its
+  // neighbors from the same family (fruit with fruit, clocks with clocks).
+  // Each kind moves its own way: faces float, animals hop, food bounces,
+  // vehicles zoom, flags wave. Every few taps a parade, a shower or a ring
+  // goes by. The emoji come from a deck, so every one of the thousands of
+  // designs turns up before any comes round again.
+  //
+  // The emoji are drawn with the device's own emoji font, so the page
+  // carries only their code points. Any the device can't draw are skipped.
+
+  // ---- Tunables ----
+  var BIG          = 0.25;   // size of a tapped emoji (x the short side of the screen)
+  var SMALL        = 0.1;    // size of its neighbors
+  var FRIENDS      = [4, 7]; // neighbors that burst out with each tap
+  var LIFE         = [5, 7]; // seconds a tapped emoji stays
+  var MAX_BIG      = 10;     // tapped emoji at once; the oldest makes way
+  var MAX_SMALL    = 90;     // small emoji at once
+  var SHOW_EVERY   = 12;     // every this many taps, a parade, shower or ring
+  var VOLUME       = 0.75;   // overall loudness, 0 to 1
+  var FRIEND_LEVEL = 0.35;   // the twinkle of the neighbors, compared with a tap
+  var IDLE_LEVEL   = 0.6;    // emoji that pop by themselves are a little quieter
+  var MAX_VOICES   = 14;     // sounds at once
+  var IDLE_MS      = 4000;   // after this long without a tap, emoji pop by themselves
+  var IDLE_GAP     = [1.1, 2.0];  // seconds between pops when nobody taps
+  var LAND_MS      = 400;    // a hand may take this long to settle on the screen
+  var REST_MS      = 700;    // a touch held this long is a resting hand
+  var HAND_R       = 0.08;   // emoji drift out of the way of a resting hand this big (x S)
+  var FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif';
+
+  var KEPT = "smileys-emotion:😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 🫫 😉 😊 😇|🥰 😍 🤩 😘 😗 ☺! 😚 😙 🥲|😋 😛 😜 🤪 😝 🤑|🤗 🤭 🫢 🫣 🤫 🤔 🫡|🤐 🤨 😐 😑 😶 🫥 😶~🌫! 😏 😒 🙄 😬 😮~💨 🤥 🫨 🙂~↔! 🙂~↕!|😌 😔 😪 🤤 😴 🫩|😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 😵~💫 🤯|🤠 🥳 🥸|😎 🤓 🧐|😕 🫤 😟 🙁 ☹! 😮 😯 😲 😳 🫪 🥺 🥹 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱|😤 😡 😠|💩 🤡 👹 👺 👻 👽 👾 🤖|😺 😸 😹 😻 😼 😽 🙀 😿 😾|🙈 🙉 🙊|💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣! 💔 ❤!~🔥 ❤!~🩹 ❤! 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍|💋 💯 💢 💥 💫 💨 🕳! 💬 👁!~🗨! 🗨! 🗯! 💭 💤;people-body:👋% 🤚% 🖐!% ✋% 🖖% 🫱% 🫲% 🫳% 🫴% 🫷% 🫸%|👌% 🤌% 🤏% ✌!% 🤞% 🫰% 🤟% 🤘% 🤙%|👈% 👉% 👆% 👇% ☝!% 🫵%|👍% 👎% 🫹% 🫺% ✊% 👊% 🤛% 🤜%|👏% 🙌% 🫶% 👐% 🤲% 🤝 🤝v 🤝w 🤝x 🤝y 🤝z 🫱v~🫲w 🫱v~🫲x 🫱v~🫲y 🫱v~🫲z 🫱w~🫲v 🫱w~🫲x 🫱w~🫲y 🫱w~🫲z 🫱x~🫲v 🫱x~🫲w 🫱x~🫲y 🫱x~🫲z 🫱y~🫲v 🫱y~🫲w 🫱y~🫲x 🫱y~🫲z 🫱z~🫲v 🫱z~🫲w 🫱z~🫲x 🫱z~🫲y 🙏%|✍!% 💅% 🤳%|💪% 🦾 🦿 🦵% 🦶% 👂% 🦻% 👃% 🧠 🫀 🫁 🦷 🦴 👀 👁! 👅 👄|👶% 🧒% 👦% 👧% 🧑% 👱% 👨% 🧔% 🧔~♂!% 🧔~♀!% 👨~🦰% 👨~🦱% 👨~🦳% 👨~🦲% 👩% 👩~🦰% 🧑~🦰% 👩~🦱% 🧑~🦱% 👩~🦳% 🧑~🦳% 👩~🦲% 🧑~🦲% 👱~♀!% 👱~♂!% 🧓% 👴% 👵%|🙍% 🙍~♂!% 🙍~♀!% 🙎% 🙎~♂!% 🙎~♀!% 🙅% 🙅~♂!% 🙅~♀!% 🙆% 🙆~♂!% 🙆~♀!% 💁% 💁~♂!% 💁~♀!% 🙋% 🙋~♂!% 🙋~♀!% 🧏% 🧏~♂!% 🧏~♀!% 🙇% 🙇~♂!% 🙇~♀!% 🤦% 🤦~♂!% 🤦~♀!% 🤷% 🤷~♂!% 🤷~♀!%|🧑~⚕!% 👨~⚕!% 👩~⚕!% 🧑~🎓% 👨~🎓% 👩~🎓% 🧑~🏫% 👨~🏫% 👩~🏫% 🧑~⚖!% 👨~⚖!% 👩~⚖!% 🧑~🌾% 👨~🌾% 👩~🌾% 🧑~🍳% 👨~🍳% 👩~🍳% 🧑~🔧% 👨~🔧% 👩~🔧% 🧑~🏭% 👨~🏭% 👩~🏭% 🧑~💼% 👨~💼% 👩~💼% 🧑~🔬% 👨~🔬% 👩~🔬% 🧑~💻% 👨~💻% 👩~💻% 🧑~🎤% 👨~🎤% 👩~🎤% 🧑~🎨% 👨~🎨% 👩~🎨% 🧑~✈!% 👨~✈!% 👩~✈!% 🧑~🚀% 👨~🚀% 👩~🚀% 🧑~🚒% 👨~🚒% 👩~🚒% 👮% 👮~♂!% 👮~♀!% 🕵!% 🕵!~♂!% 🕵!~♀!% 💂% 💂~♂!% 💂~♀!% 🥷% 👷% 👷~♂!% 👷~♀!% 🫅% 🤴% 👸% 👳% 👳~♂!% 👳~♀!% 👲% 🧕% 🤵% 🤵~♂!% 🤵~♀!% 👰% 👰~♂!% 👰~♀!% 🤰% 🫃% 🫄% 🤱% 👩~🍼% 👨~🍼% 🧑~🍼%|👼% 🎅% 🤶% 🧑~🎄% 🦸% 🦸~♂!% 🦸~♀!% 🦹% 🦹~♂!% 🦹~♀!% 🧙% 🧙~♂!% 🧙~♀!% 🧚% 🧚~♂!% 🧚~♀!% 🧛% 🧛~♂!% 🧛~♀!% 🧜% 🧜~♂!% 🧜~♀!% 🧝% 🧝~♂!% 🧝~♀!% 🧞 🧞~♂! 🧞~♀! 🧌 🫈|💆% 💆~♂!% 💆~♀!% 💇% 💇~♂!% 💇~♀!% 🚶% 🚶~♂!% 🚶~♀!% 🚶~➡!% 🚶~♀!~➡!% 🚶~♂!~➡!% 🧍% 🧍~♂!% 🧍~♀!% 🧎% 🧎~♂!% 🧎~♀!% 🧎~➡!% 🧎~♀!~➡!% 🧎~♂!~➡!% 🧑~🦯% 🧑~🦯~➡!% 👨~🦯% 👨~🦯~➡!% 👩~🦯% 👩~🦯~➡!% 🧑~🦼% 🧑~🦼~➡!% 👨~🦼% 👨~🦼~➡!% 👩~🦼% 👩~🦼~➡!% 🧑~🦽% 🧑~🦽~➡!% 👨~🦽% 👨~🦽~➡!% 👩~🦽% 👩~🦽~➡!% 🏃% 🏃~♂!% 🏃~♀!% 🏃~➡!% 🏃~♀!~➡!% 🏃~♂!~➡!% 🧑~🩰% 💃% 🕺% 🕴!% 👯 👯v 👯w 👯x 👯y 👯z 🧑v~🐰~🧑w 🧑v~🐰~🧑x 🧑v~🐰~🧑y 🧑v~🐰~🧑z 🧑w~🐰~🧑v 🧑w~🐰~🧑x 🧑w~🐰~🧑y 🧑w~🐰~🧑z 🧑x~🐰~🧑v 🧑x~🐰~🧑w 🧑x~🐰~🧑y 🧑x~🐰~🧑z 🧑y~🐰~🧑v 🧑y~🐰~🧑w 🧑y~🐰~🧑x 🧑y~🐰~🧑z 🧑z~🐰~🧑v 🧑z~🐰~🧑w 🧑z~🐰~🧑x 🧑z~🐰~🧑y 👯~♂! 👨v~🐰~👨w 👨v~🐰~👨x 👨v~🐰~👨y 👨v~🐰~👨z 👨w~🐰~👨v 👨w~🐰~👨x 👨w~🐰~👨y 👨w~🐰~👨z 👨x~🐰~👨v 👨x~🐰~👨w 👨x~🐰~👨y 👨x~🐰~👨z 👨y~🐰~👨v 👨y~🐰~👨w 👨y~🐰~👨x 👨y~🐰~👨z 👨z~🐰~👨v 👨z~🐰~👨w 👨z~🐰~👨x 👨z~🐰~👨y 👯v~♂! 👯w~♂! 👯x~♂! 👯y~♂! 👯z~♂! 👯~♀! 👩v~🐰~👩w 👩v~🐰~👩x 👩v~🐰~👩y 👩v~🐰~👩z 👩w~🐰~👩v 👩w~🐰~👩x 👩w~🐰~👩y 👩w~🐰~👩z 👩x~🐰~👩v 👩x~🐰~👩w 👩x~🐰~👩y 👩x~🐰~👩z 👩y~🐰~👩v 👩y~🐰~👩w 👩y~🐰~👩x 👩y~🐰~👩z 👩z~🐰~👩v 👩z~🐰~👩w 👩z~🐰~👩x 👩z~🐰~👩y 👯v~♀! 👯w~♀! 👯x~♀! 👯y~♀! 👯z~♀! 🧖% 🧖~♂!% 🧖~♀!% 🧗% 🧗~♂!% 🧗~♀!%|🏇% ⛷! 🏂% 🏌!% 🏌!~♂!% 🏌!~♀!% 🏄% 🏄~♂!% 🏄~♀!% 🚣% 🚣~♂!% 🚣~♀!% 🏊% 🏊~♂!% 🏊~♀!% ⛹!% ⛹!~♂!% ⛹!~♀!% 🏋!% 🏋!~♂!% 🏋!~♀!% 🚴% 🚴~♂!% 🚴~♀!% 🚵% 🚵~♂!% 🚵~♀!% 🤸% 🤸~♂!% 🤸~♀!% 🤼 🤼v 🤼w 🤼x 🤼y 🤼z 🧑v~🫯~🧑w 🧑v~🫯~🧑x 🧑v~🫯~🧑y 🧑v~🫯~🧑z 🧑w~🫯~🧑v 🧑w~🫯~🧑x 🧑w~🫯~🧑y 🧑w~🫯~🧑z 🧑x~🫯~🧑v 🧑x~🫯~🧑w 🧑x~🫯~🧑y 🧑x~🫯~🧑z 🧑y~🫯~🧑v 🧑y~🫯~🧑w 🧑y~🫯~🧑x 🧑y~🫯~🧑z 🧑z~🫯~🧑v 🧑z~🫯~🧑w 🧑z~🫯~🧑x 🧑z~🫯~🧑y 🤼~♂! 👨v~🫯~👨w 👨v~🫯~👨x 👨v~🫯~👨y 👨v~🫯~👨z 👨w~🫯~👨v 👨w~🫯~👨x 👨w~🫯~👨y 👨w~🫯~👨z 👨x~🫯~👨v 👨x~🫯~👨w 👨x~🫯~👨y 👨x~🫯~👨z 👨y~🫯~👨v 👨y~🫯~👨w 👨y~🫯~👨x 👨y~🫯~👨z 👨z~🫯~👨v 👨z~🫯~👨w 👨z~🫯~👨x 👨z~🫯~👨y 🤼v~♂! 🤼w~♂! 🤼x~♂! 🤼y~♂! 🤼z~♂! 🤼~♀! 👩v~🫯~👩w 👩v~🫯~👩x 👩v~🫯~👩y 👩v~🫯~👩z 👩w~🫯~👩v 👩w~🫯~👩x 👩w~🫯~👩y 👩w~🫯~👩z 👩x~🫯~👩v 👩x~🫯~👩w 👩x~🫯~👩y 👩x~🫯~👩z 👩y~🫯~👩v 👩y~🫯~👩w 👩y~🫯~👩x 👩y~🫯~👩z 👩z~🫯~👩v 👩z~🫯~👩w 👩z~🫯~👩x 👩z~🫯~👩y 🤼v~♀! 🤼w~♀! 🤼x~♀! 🤼y~♀! 🤼z~♀! 🤽% 🤽~♂!% 🤽~♀!% 🤾% 🤾~♂!% 🤾~♀!% 🤹% 🤹~♂!% 🤹~♀!%|🧘% 🧘~♂!% 🧘~♀!% 🛀% 🛌%|🧑~🤝~🧑 🧑v~🤝~🧑v 🧑v~🤝~🧑w 🧑v~🤝~🧑x 🧑v~🤝~🧑y 🧑v~🤝~🧑z 🧑w~🤝~🧑v 🧑w~🤝~🧑w 🧑w~🤝~🧑x 🧑w~🤝~🧑y 🧑w~🤝~🧑z 🧑x~🤝~🧑v 🧑x~🤝~🧑w 🧑x~🤝~🧑x 🧑x~🤝~🧑y 🧑x~🤝~🧑z 🧑y~🤝~🧑v 🧑y~🤝~🧑w 🧑y~🤝~🧑x 🧑y~🤝~🧑y 🧑y~🤝~🧑z 🧑z~🤝~🧑v 🧑z~🤝~🧑w 🧑z~🤝~🧑x 🧑z~🤝~🧑y 🧑z~🤝~🧑z 👭 👭v 👭w 👭x 👭y 👭z 👩v~🤝~👩w 👩v~🤝~👩x 👩v~🤝~👩y 👩v~🤝~👩z 👩w~🤝~👩v 👩w~🤝~👩x 👩w~🤝~👩y 👩w~🤝~👩z 👩x~🤝~👩v 👩x~🤝~👩w 👩x~🤝~👩y 👩x~🤝~👩z 👩y~🤝~👩v 👩y~🤝~👩w 👩y~🤝~👩x 👩y~🤝~👩z 👩z~🤝~👩v 👩z~🤝~👩w 👩z~🤝~👩x 👩z~🤝~👩y 👫 👫v 👫w 👫x 👫y 👫z 👩v~🤝~👨w 👩v~🤝~👨x 👩v~🤝~👨y 👩v~🤝~👨z 👩w~🤝~👨v 👩w~🤝~👨x 👩w~🤝~👨y 👩w~🤝~👨z 👩x~🤝~👨v 👩x~🤝~👨w 👩x~🤝~👨y 👩x~🤝~👨z 👩y~🤝~👨v 👩y~🤝~👨w 👩y~🤝~👨x 👩y~🤝~👨z 👩z~🤝~👨v 👩z~🤝~👨w 👩z~🤝~👨x 👩z~🤝~👨y 👬 👬v 👬w 👬x 👬y 👬z 👨v~🤝~👨w 👨v~🤝~👨x 👨v~🤝~👨y 👨v~🤝~👨z 👨w~🤝~👨v 👨w~🤝~👨x 👨w~🤝~👨y 👨w~🤝~👨z 👨x~🤝~👨v 👨x~🤝~👨w 👨x~🤝~👨y 👨x~🤝~👨z 👨y~🤝~👨v 👨y~🤝~👨w 👨y~🤝~👨x 👨y~🤝~👨z 👨z~🤝~👨v 👨z~🤝~👨w 👨z~🤝~👨x 👨z~🤝~👨y 💏 💏v 💏w 💏x 💏y 💏z 🧑v~❤!~💋~🧑w 🧑v~❤!~💋~🧑x 🧑v~❤!~💋~🧑y 🧑v~❤!~💋~🧑z 🧑w~❤!~💋~🧑v 🧑w~❤!~💋~🧑x 🧑w~❤!~💋~🧑y 🧑w~❤!~💋~🧑z 🧑x~❤!~💋~🧑v 🧑x~❤!~💋~🧑w 🧑x~❤!~💋~🧑y 🧑x~❤!~💋~🧑z 🧑y~❤!~💋~🧑v 🧑y~❤!~💋~🧑w 🧑y~❤!~💋~🧑x 🧑y~❤!~💋~🧑z 🧑z~❤!~💋~🧑v 🧑z~❤!~💋~🧑w 🧑z~❤!~💋~🧑x 🧑z~❤!~💋~🧑y 👩~❤!~💋~👨 👩v~❤!~💋~👨v 👩v~❤!~💋~👨w 👩v~❤!~💋~👨x 👩v~❤!~💋~👨y 👩v~❤!~💋~👨z 👩w~❤!~💋~👨v 👩w~❤!~💋~👨w 👩w~❤!~💋~👨x 👩w~❤!~💋~👨y 👩w~❤!~💋~👨z 👩x~❤!~💋~👨v 👩x~❤!~💋~👨w 👩x~❤!~💋~👨x 👩x~❤!~💋~👨y 👩x~❤!~💋~👨z 👩y~❤!~💋~👨v 👩y~❤!~💋~👨w 👩y~❤!~💋~👨x 👩y~❤!~💋~👨y 👩y~❤!~💋~👨z 👩z~❤!~💋~👨v 👩z~❤!~💋~👨w 👩z~❤!~💋~👨x 👩z~❤!~💋~👨y 👩z~❤!~💋~👨z 👨~❤!~💋~👨 👨v~❤!~💋~👨v 👨v~❤!~💋~👨w 👨v~❤!~💋~👨x 👨v~❤!~💋~👨y 👨v~❤!~💋~👨z 👨w~❤!~💋~👨v 👨w~❤!~💋~👨w 👨w~❤!~💋~👨x 👨w~❤!~💋~👨y 👨w~❤!~💋~👨z 👨x~❤!~💋~👨v 👨x~❤!~💋~👨w 👨x~❤!~💋~👨x 👨x~❤!~💋~👨y 👨x~❤!~💋~👨z 👨y~❤!~💋~👨v 👨y~❤!~💋~👨w 👨y~❤!~💋~👨x 👨y~❤!~💋~👨y 👨y~❤!~💋~👨z 👨z~❤!~💋~👨v 👨z~❤!~💋~👨w 👨z~❤!~💋~👨x 👨z~❤!~💋~👨y 👨z~❤!~💋~👨z 👩~❤!~💋~👩 👩v~❤!~💋~👩v 👩v~❤!~💋~👩w 👩v~❤!~💋~👩x 👩v~❤!~💋~👩y 👩v~❤!~💋~👩z 👩w~❤!~💋~👩v 👩w~❤!~💋~👩w 👩w~❤!~💋~👩x 👩w~❤!~💋~👩y 👩w~❤!~💋~👩z 👩x~❤!~💋~👩v 👩x~❤!~💋~👩w 👩x~❤!~💋~👩x 👩x~❤!~💋~👩y 👩x~❤!~💋~👩z 👩y~❤!~💋~👩v 👩y~❤!~💋~👩w 👩y~❤!~💋~👩x 👩y~❤!~💋~👩y 👩y~❤!~💋~👩z 👩z~❤!~💋~👩v 👩z~❤!~💋~👩w 👩z~❤!~💋~👩x 👩z~❤!~💋~👩y 👩z~❤!~💋~👩z 💑 💑v 💑w 💑x 💑y 💑z 🧑v~❤!~🧑w 🧑v~❤!~🧑x 🧑v~❤!~🧑y 🧑v~❤!~🧑z 🧑w~❤!~🧑v 🧑w~❤!~🧑x 🧑w~❤!~🧑y 🧑w~❤!~🧑z 🧑x~❤!~🧑v 🧑x~❤!~🧑w 🧑x~❤!~🧑y 🧑x~❤!~🧑z 🧑y~❤!~🧑v 🧑y~❤!~🧑w 🧑y~❤!~🧑x 🧑y~❤!~🧑z 🧑z~❤!~🧑v 🧑z~❤!~🧑w 🧑z~❤!~🧑x 🧑z~❤!~🧑y 👩~❤!~👨 👩v~❤!~👨v 👩v~❤!~👨w 👩v~❤!~👨x 👩v~❤!~👨y 👩v~❤!~👨z 👩w~❤!~👨v 👩w~❤!~👨w 👩w~❤!~👨x 👩w~❤!~👨y 👩w~❤!~👨z 👩x~❤!~👨v 👩x~❤!~👨w 👩x~❤!~👨x 👩x~❤!~👨y 👩x~❤!~👨z 👩y~❤!~👨v 👩y~❤!~👨w 👩y~❤!~👨x 👩y~❤!~👨y 👩y~❤!~👨z 👩z~❤!~👨v 👩z~❤!~👨w 👩z~❤!~👨x 👩z~❤!~👨y 👩z~❤!~👨z 👨~❤!~👨 👨v~❤!~👨v 👨v~❤!~👨w 👨v~❤!~👨x 👨v~❤!~👨y 👨v~❤!~👨z 👨w~❤!~👨v 👨w~❤!~👨w 👨w~❤!~👨x 👨w~❤!~👨y 👨w~❤!~👨z 👨x~❤!~👨v 👨x~❤!~👨w 👨x~❤!~👨x 👨x~❤!~👨y 👨x~❤!~👨z 👨y~❤!~👨v 👨y~❤!~👨w 👨y~❤!~👨x 👨y~❤!~👨y 👨y~❤!~👨z 👨z~❤!~👨v 👨z~❤!~👨w 👨z~❤!~👨x 👨z~❤!~👨y 👨z~❤!~👨z 👩~❤!~👩 👩v~❤!~👩v 👩v~❤!~👩w 👩v~❤!~👩x 👩v~❤!~👩y 👩v~❤!~👩z 👩w~❤!~👩v 👩w~❤!~👩w 👩w~❤!~👩x 👩w~❤!~👩y 👩w~❤!~👩z 👩x~❤!~👩v 👩x~❤!~👩w 👩x~❤!~👩x 👩x~❤!~👩y 👩x~❤!~👩z 👩y~❤!~👩v 👩y~❤!~👩w 👩y~❤!~👩x 👩y~❤!~👩y 👩y~❤!~👩z 👩z~❤!~👩v 👩z~❤!~👩w 👩z~❤!~👩x 👩z~❤!~👩y 👩z~❤!~👩z 👨~👩~👦 👨~👩~👧 👨~👩~👧~👦 👨~👩~👦~👦 👨~👩~👧~👧 👨~👨~👦 👨~👨~👧 👨~👨~👧~👦 👨~👨~👦~👦 👨~👨~👧~👧 👩~👩~👦 👩~👩~👧 👩~👩~👧~👦 👩~👩~👦~👦 👩~👩~👧~👧 👨~👦 👨~👦~👦 👨~👧 👨~👧~👦 👨~👧~👧 👩~👦 👩~👦~👦 👩~👧 👩~👧~👦 👩~👧~👧|🗣! 👤 👥 🫂 👪 🧑~🧑~🧒 🧑~🧑~🧒~🧒 🧑~🧒 🧑~🧒~🧒 👣 🫆;component:v w x y z|🦰 🦱 🦳 🦲;animals-nature:🐵 🐒 🦍 🦧 🐶 🐕 🦮 🐕~🦺 🐩 🐺 🦊 🦝 🐱 🐈 🐈~⬛ 🦁 🐯 🐅 🐆 🐴 🫎 🫏 🐎 🦄 🦓 🦌 🦬 🐮 🐂 🐃 🐄 🐷 🐖 🐗 🐽 🐏 🐑 🐐 🐪 🐫 🦙 🦒 🐘 🦣 🦏 🦛 🐭 🐁 🐀 🐹 🐰 🐇 🐿! 🦫 🦔 🦇 🐻 🐻~❄! 🐨 🐼 🦥 🦦 🦨 🦘 🦡 🐾|🦃 🐔 🐓 🐣 🐤 🐥 🐦 🐧 🕊! 🦅 🦆 🦢 🦉 🦤 🪶 🦩 🦚 🦜 🪽 🐦~⬛ 🪿 🐦~🔥|🐸|🐊 🐢 🦎 🐍 🐲 🐉 🦕 🦖|🐳 🐋 🐬 🫍 🦭 🐟 🐠 🐡 🦈 🐙 🐚 🪸 🪼 🦀 🦞 🦐 🦑 🦪|🐌 🦋 🫌 🐛 🐜 🐝 🪲 🐞 🦗 🪳 🕷! 🕸! 🦂 🦟 🪰 🪱 🦠|💐 🌸 💮 🪷 🏵! 🌹 🥀 🌺 🌻 🌼 🌷 🪻|🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘! 🍀 🍁 🍂 🍃 🪹 🪺 🍄 🪾;food-drink:🍇 🍈 🍉 🍊 🍋 🍋~🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍒 🍓 🫐 🥝 🍅 🫒 🥥|🥑 🥔 🥕 🌽 🌶! 🫑 🥒 🫝 🥬 🥦 🧄 🧅 🥜 🫘 🌰 🫚 🫛 🍄~🟫 🫜|🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🧀 🍖 🍗 🥩 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🫔 🥙 🧆 🥚 🍳 🥘 🍲 🫕 🥣 🥗 🍿 🧈 🧂 🥫|🍱 🍘 🍙 🍚 🍛 🍜 🍝 🍠 🍢 🍣 🍤 🍥 🥮 🍡 🥟 🥠 🥡|🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯|🍼 🥛 ☕ 🫖 🍵 🫗 🥤 🧋 🧃 🧉 🧊|🥢 🍽! 🍴 🥄 🫙 🏺;travel-places:🌍 🌎 🌏 🌐 🗺! 🗾 🧭|🏔! ⛰! 🛘 🌋 🗻 🏕! 🏖! 🏜! 🏝! 🏞!|🏟! 🏛! 🏗! 🧱 🪨 🪵 🛖 🏘! 🏚! 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽|⛪ 🕌 🛕 🕍 ⛩! 🕋|⛲ ⛺ 🌁 🌃 🏙! 🌄 🌅 🌆 🌇 🌉 ♨! 🎠 🛝 🎡 🎢 💈 🎪|🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚎 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎! 🏍! 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 🛣! 🛤! 🛢! ⛽ 🛞 🚨 🚥 🚦 🛑|🛙 ⚓ 🛟 ⛵ 🛶 🚤 🛳! ⛴! 🛥! 🚢|✈! 🛩! 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🛰! 🚀 🛸|🛎! 🧳|⌛ ⏳ ⌚ ⏰ ⏱! ⏲! 🕰! 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦|🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌡! ☀! 🌝 🌞 🪐 ⭐ 🌟 🌠 🌌 ☁! ⛅ ⛈! 🌤! 🌥! 🌦! 🌧! 🌨! 🌩! 🌪! 🌫! 🌬! 🌀 🌈 🌂 ☂! ☔ ⛱! ❄! ☃! ⛄ ☄! 🪋 🔥 💧 🌊;activities:🎃 🎄 🎆 🎇 🧨 ✨ 🎈 🎉 🎊 🎋 🎍 🎎 🎏 🎐 🎑 🧧 🎀 🎁 🎗! 🎟! 🎫|🎖! 🏆 🏅 🥇 🥈 🥉|⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥋 🥅 ⛳ ⛸! 🎣 🤿 🎽 🎿 🛷 🥌|🎯 🪀 🪁 🎱 🔮 🪄 🎮 🕹! 🎲 🧩 🧸 🪅 🪩 🪆 ♠! ♥! ♦! ♣! ♟! 🃏 🀄 🎴|🎭 🖼! 🎨 🧵 🪡 🧶 🪢;objects:👓 🕶! 🥽 🥼 🦺 👔 👕 👖 🧣 🧤 🧥 🧦 👗 👘 🥻 🩱 🩲 🩳 👙 👚 🪭 👛 👜 👝 🛍! 🎒 🩴 👞 👟 🥾 🥿 👠 👡 🩰 👢 🪮 👑 👒 🎩 🎓 🧢 🪖 ⛑! 📿 💄 💍 💎|🔇 🔈 🔉 🔊 📢 📣 📯 🔔 🔕|🎼 🎵 🎶 🎙! 🎚! 🎛! 🎤 🎧 📻|🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉|📱 📲 ☎! 📞 📟 📠|🔋 🪫 🔌 💻 🖥! 🖨! ⌨! 🖱! 🖲! 💽 💾 💿 📀 🧮|🎥 🎞! 📽! 🎬 📺 📷 📸 📹 📼 🔍 🔎 🕯! 💡 🔦 🏮 🪔|📔 📕 📖 📗 📘 📙 📚 📓 📒 📃 📜 📄 📰 🗞! 📑 🔖 🏷!|🪙 💰 🪎 💴 💵 💶 💷 💸 💳 🧾 💹|✉! 📧 📨 📩 📤 📥 📦 📫 📪 📬 📭 📮 🗳!|✏! ✒! 🖋! 🖊! 🖌! 🖍! 📝 🪌|💼 📁 📂 🗂! 📅 📆 🗒! 🗓! 📇 📈 📉 📊 📋 📌 📍 📎 🖇! 📏 📐 ✂! 🗃! 🗄! 🗑!|🔒 🔓 🔏 🔐 🔑 🗝!|🪍 🔨 ⛏! ⚒! 🛠! 🪃 🛡! 🪚 🔧 🪛 🔩 ⚙! 🗜! ⚖! 🦯 🔗 ⛓!~💥 ⛓! 🪝 🧰 🧲 🪜 🪏|⚗! 🧪 🧫 🧬 🔬 🔭 📡|🩹 🩼 🩺 🩻|🚪 🛗 🪞 🪟 🛏! 🛋! 🪑 🚽 🪠 🚿 🛁 🪤 🪒 🧴 🧷 🧹 🧺 🧻 🪣 🧼 🫧 🪥 🧽 🧯 🛒|🧿 🪬 🗿 🪧 🪪;symbols:🏧 🚮 🚰 ♿ 🚹 🚺 🚻 🚼 🚾 🛂 🛃 🛄 🛅|🚸 ⛔ 🚫 🚳 🚯 🚱 🚷 📵|⬆! ↗! ➡! ↘! ⬇! ↙! ⬅! ↖! ↕! ↔! ↩! ↪! ⤴! ⤵! 🔃 🔄 🔙 🔚 🔛 🔜 🔝|🛐 ⚛! 🕉! ✡! ☸! ☯! ✝! ☦! ☪! ☮! 🕎 🔯 🪯|♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎|🔀 🔁 🔂 ▶! ⏩ ⏭! ⏯! ◀! ⏪ ⏮! 🔼 ⏫ 🔽 ⏬ ⏸! ⏹! ⏺! ⏏! 🎦 🔅 🔆 📶 🛜 📳 📴|♀! ♂! ⚧!|✖! ➕ ➖ ➗ 🟰 ♾!|‼! ⁉! ❓ ❔ ❕ ❗ 〰!|💱 💲|⚕! ♻! ⚜! 🔱 📛 🔰 ⭕ ✅ ☑! ✔! ❌ ❎ ➰ ➿ 〽! ✳! ✴! ❇! ©! ®! ™! 🫟|#!⃣ *!⃣ 0!⃣ 1!⃣ 2!⃣ 3!⃣ 4!⃣ 5!⃣ 6!⃣ 7!⃣ 8!⃣ 9!⃣ 🔟|🔠 🔡 🔢 🔣 🔤 🅰! 🆎 🅱! 🆑 🆒 🆓 ℹ! 🆔 Ⓜ! 🆕 🆖 🅾! 🆗 🅿! 🆘 🆙 🆚 🈁 🈂! 🈷! 🈶 🈯 🉐 🈹 🈚 🈲 🉑 🈸 🈴 🈳 ㊗! ㊙! 🈺 🈵|🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼! ◻! ◾ ◽ ▪! ▫! 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲;flags:🏁 🚩 🎌 🏴 🏳! 🏳!~🌈 🏳!~⚧!|AC AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CP CQ CR CU CV CW CX CY CZ DE DG DJ DK DM DO DZ EA EC EE EG EH ER ES ET EU FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU IC ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TA TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM UN US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW|🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿";
+
+  var TAU = Math.PI * 2;
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+  function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+  function shuffle(list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  // ==================================================================
+  //  THE EMOJI
+  //  Groups are separated by ";", families by "|", emoji by " ". In an
+  //  emoji, A-Z stand for the flag letters, "~" for the joiner, "!" for
+  //  the emoji style mark, v-z for the five skin tones, and a "%" at the
+  //  end for "this one and its five skin tones".
+  // ==================================================================
+  var TONES = ["\uD83C\uDFFB", "\uD83C\uDFFC", "\uD83C\uDFFD", "\uD83C\uDFFE", "\uD83C\uDFFF"];
+  function decode(s) {
+    var out = "";
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i), ch = s[i];
+      if (c >= 65 && c <= 90) out += String.fromCodePoint(0x1F1E6 + c - 65);
+      else if (ch === "~") out += "\u200D";
+      else if (ch === "!") out += "\uFE0F";
+      else if (c >= 118 && c <= 122) out += TONES[c - 118];
+      else out += ch;
+    }
+    return out;
+  }
+  function withTones(e) {
+    var cps = Array.from(e), first = cps[0], rest = cps.slice(1);
+    if (rest[0] === "\uFE0F") rest = rest.slice(1);
+    return TONES.map(function (t) { return first + t + rest.join(""); });
+  }
+  var ALL = [], FAMILIES = [];  // ALL[i] = { e, fam }; FAMILIES[f] = { group, items: [i...] }
+  function load(text) {
+    text.split(";").forEach(function (part) {
+      var at = part.indexOf(":"), group = part.slice(0, at);
+      part.slice(at + 1).split("|").forEach(function (fam) {
+        var key = group + "/" + FAMILIES.length, f = { group: group, items: [] };
+        fam.split(" ").forEach(function (item) {
+          var tones = item.charAt(item.length - 1) === "%";
+          var e = decode(tones ? item.slice(0, -1) : item);
+          var list = tones ? [e].concat(withTones(e)) : [e];
+          list.forEach(function (x) { f.items.push(ALL.length); ALL.push({ e: x, fam: FAMILIES.length }); });
+        });
+        FAMILIES.push(f);
+      });
+    });
+  }
+  load(KEPT);
+
+  // Each group has a color, a way of moving and a voice.
+  var GROUPS = {
+    "smileys-emotion": { bg: [58, 30, 92],  dot: "#ffd84a", move: "float",  voice: "boing" },
+    "people-body":     { bg: [28, 56, 96],  dot: "#ffb38a", move: "dance",  voice: "kalimba" },
+    "component":       { bg: [60, 44, 36],  dot: "#f0c090", move: "float",  voice: "kalimba" },
+    "animals-nature":  { bg: [24, 74, 44],  dot: "#9be86b", move: "hop",    voice: "chirp" },
+    "food-drink":      { bg: [92, 44, 26],  dot: "#ff8f5a", move: "bounce", voice: "pluck" },
+    "travel-places":   { bg: [26, 44, 100], dot: "#7ac8ff", move: "zoom",   voice: "toot" },
+    "activities":      { bg: [80, 26, 80],  dot: "#ff7ad9", move: "spin",   voice: "bell" },
+    "objects":         { bg: [66, 62, 28],  dot: "#ffe07a", move: "swing",  voice: "block" },
+    "symbols":         { bg: [22, 74, 80],  dot: "#7affef", move: "pulse",  voice: "glass" },
+    "flags":           { bg: [84, 28, 34],  dot: "#ffffff", move: "wave",   voice: "fanfare" }
+  };
+  function groupOf(i) { return GROUPS[FAMILIES[ALL[i].fam].group] || GROUPS["smileys-emotion"]; }
+
+  // ---- Can this device draw it? ----
+  // A color emoji looks the same whatever the fill color; a missing one
+  // (an empty box or a plain outline) takes the fill color. A joined
+  // emoji the device doesn't know comes out as its parts side by side.
+  var probe = document.createElement("canvas"), pctx = probe.getContext("2d", { willReadFrequently: true });
+  probe.width = probe.height = 40;
+  var refWidth = 0, okMemo = new Map(), skipped = 0;
+  function looks(e, color) {
+    pctx.clearRect(0, 0, 40, 40);
+    pctx.fillStyle = color;
+    pctx.fillText(e, 20, 20);
+    return pctx.getImageData(0, 0, 40, 40).data;
+  }
+  function drawable(i) {
+    if (okMemo.has(i)) return okMemo.get(i);
+    var e = ALL[i].e;
+    pctx.font = "30px " + FONT;
+    pctx.textAlign = "center";
+    pctx.textBaseline = "middle";
+    if (!refWidth) refWidth = pctx.measureText("\uD83D\uDE00").width || 30;
+    var ok = pctx.measureText(e).width < refWidth * 1.4;
+    if (ok) {
+      var a = looks(e, "#ff0000"), b = looks(e, "#0000ff"), same = true, ink = false;
+      for (var k = 0; k < a.length; k += 4) {
+        if (a[k + 3] > 20) ink = true;
+        if (Math.abs(a[k] - b[k]) > 40 || Math.abs(a[k + 2] - b[k + 2]) > 40) { same = false; break; }
+      }
+      ok = same && ink;
+    }
+    okMemo.set(i, ok);
+    if (!ok) skipped++;
+    return ok;
+  }
+
+  // ---- The deck ----
+  // Every emoji turns up once before any comes round again. A family with
+  // more still to show is picked more often, but not in full proportion,
+  // so the families with skin tones don't crowd out the rest.
+  var unseen = FAMILIES.map(function (f) { return shuffle(f.items); });
+  var left = ALL.length, rounds = 0, shown = new Set();
+  function newRound() {
+    unseen = FAMILIES.map(function (f) { return shuffle(f.items); });
+    left = ALL.length;
+    rounds++;
+  }
+  var lastGroup = "";
+  function pickFamily() {
+    if (left <= 0) newRound();
+    var weights = unseen.map(function (u) { return Math.sqrt(u.length); });
+    var total = weights.reduce(function (a, b) { return a + b; }, 0);
+    for (var tries = 0; tries < 3; tries++) {
+      var r = Math.random() * total, f = 0;
+      for (; f < weights.length - 1; f++) { r -= weights[f]; if (r < 0) break; }
+      if (!unseen[f].length) continue;
+      if (FAMILIES[f].group !== lastGroup || tries === 2) { lastGroup = FAMILIES[f].group; return f; }
+    }
+    for (f = 0; f < unseen.length; f++) if (unseen[f].length) return f;
+    return 0;
+  }
+  // The next emoji of family f that this device can draw, or -1.
+  function draw(f, fresh) {
+    while (unseen[f].length) {
+      var i = unseen[f].pop();
+      left--;
+      if (drawable(i)) { shown.add(i); return i; }
+    }
+    if (fresh) return -1;
+    // The family has shown all it has this round: an old one will do.
+    var ok = FAMILIES[f].items.filter(function (j) { return okMemo.get(j); });
+    return ok.length ? pick(ok) : -1;
+  }
+  function next() {
+    for (var tries = 0; tries < 50; tries++) {
+      var f = pickFamily(), i = draw(f, true);
+      if (i >= 0) return i;
+    }
+    return 0;
+  }
+
+  // ---- Pictures of the emoji, drawn once and kept ----
+  var sprites = new Map();
+  function sprite(i, px) {
+    px = Math.max(16, Math.min(360, Math.round(px / 8) * 8));
+    var key = i + "|" + px, s = sprites.get(key);
+    if (s) { sprites.delete(key); sprites.set(key, s); return s; }  // most recent last
+    s = document.createElement("canvas");
+    s.width = s.height = Math.ceil(px * 1.25);
+    var c = s.getContext("2d");
+    c.font = px + "px " + FONT;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillStyle = "#000000";
+    c.fillText(ALL[i].e, s.width / 2, s.height / 2 + px * 0.04);
+    sprites.set(key, s);
+    if (sprites.size > 260) sprites.delete(sprites.keys().next().value);  // forget the oldest
+    return s;
+  }
+
+  // ==================================================================
+  //  SOUND
+  //  Notes are made live from oscillators, one small voice per group.
+  // ==================================================================
+  var AudioCtx = window.AudioContext || window.webkitAudioContext;
+  var audioCtx = null, master = null, noiseBuf = null, voices = [];
+  function initAudio() {
+    if (!AudioCtx || audioCtx) return;
+    audioCtx = new AudioCtx();
+    master = audioCtx.createGain();
+    master.gain.value = 0.45;
+    var squash = audioCtx.createDynamicsCompressor(), out = audioCtx.createGain();
+    out.gain.value = VOLUME;
+    master.connect(squash);
+    squash.connect(out);
+    out.connect(audioCtx.destination);
+    noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate / 2, audioCtx.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
+    wakeAudio();
+  }
+  // iPad Safari only reliably starts audio at the end of a touch. The tap
+  // that started it is heard once it starts, if it's still recent.
+  var waiting = null;
+  function wakeAudio() {
+    if (!audioCtx || audioCtx.state === "running") return;
+    var p = audioCtx.resume();
+    if (p && p.then) p.then(function () {
+      var w = waiting;
+      waiting = null;
+      if (w && audioCtx.state === "running" && performance.now() - w.at < 600) w.go();
+    }, function () {});
+  }
+  function audioOn() { return !!(audioCtx && audioCtx.state === "running"); }
+
+  // Room for a new sound of this length? A spare one gives way when busy.
+  function voice(len, spare) {
+    var t = audioCtx.currentTime;
+    voices = voices.filter(function (v) { return v.end > t; });
+    if (voices.length >= MAX_VOICES - (spare ? 4 : 0)) {
+      if (spare) return null;
+      var old = voices.shift();
+      old.g.gain.cancelScheduledValues(t);
+      old.g.gain.setTargetAtTime(0, t, 0.015);
+    }
+    var g = audioCtx.createGain();
+    g.gain.value = 0;
+    var v = { g: g, end: t + len };
+    voices.push(v);
+    return v;
+  }
+  function panned(node, pan) {
+    if (!audioCtx.createStereoPanner || !pan) return node;
+    var p = audioCtx.createStereoPanner();
+    p.pan.value = clamp(pan, -1, 1) * 0.6;
+    node.connect(p);
+    return p;
+  }
+  // One oscillator through an envelope: up in a, then dying away over d.
+  function tone(v, type, f, t, a, peak, d, bend) {
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(bend ? f * bend[0] : f, t);
+    if (bend) o.frequency.exponentialRampToValueAtTime(f * bend[1], t + bend[2]);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + a);
+    g.gain.setTargetAtTime(0, t + a, d);
+    o.connect(g);
+    g.connect(v.g);
+    o.start(t);
+    o.stop(t + a + d * 7);
+    return o;
+  }
+  function hiss(v, t, d, peak, filt, freq) {
+    var n = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+    n.buffer = noiseBuf;
+    f.type = filt;
+    f.frequency.value = freq;
+    g.gain.setValueAtTime(peak, t);
+    g.gain.setTargetAtTime(0, t, d);
+    n.connect(f); f.connect(g); g.connect(v.g);
+    n.start(t);
+    n.stop(t + d * 7);
+  }
+  function through(v, type, freq) {
+    var f = audioCtx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    f.connect(v.g);
+    return { g: f };
+  }
+  var VOICES = {
+    boing: function (v, f, t) { tone(v, "sine", f, t, 0.01, 0.9, 0.16, [0.6, 1.05, 0.09]); tone(v, "sine", f * 2, t, 0.01, 0.15, 0.06); },
+    kalimba: function (v, f, t) { tone(v, "sine", f, t, 0.004, 0.7, 0.22); tone(v, "sine", f * 5.4, t, 0.002, 0.14, 0.03); },
+    chirp: function (v, f, t) {
+      tone(v, "triangle", f * 2, t, 0.008, 0.9, 0.05, [0.8, 1.3, 0.06]);
+      tone(v, "triangle", f * 2.2, t + 0.1, 0.008, 0.75, 0.05, [0.8, 1.35, 0.06]);
+    },
+    pluck: function (v, f, t) { tone(v, "triangle", f, t, 0.003, 0.85, 0.12); tone(through(v, "lowpass", 1400), "square", f * 2, t, 0.002, 0.15, 0.04); },
+    toot: function (v, f, t) {
+      var w = through(v, "lowpass", 900), o = tone(w, "square", f / 2, t, 0.02, 0.5, 0.18);
+      var lfo = audioCtx.createOscillator(), depth = audioCtx.createGain();
+      lfo.frequency.value = 6; depth.gain.value = f * 0.012;
+      lfo.connect(depth); depth.connect(o.frequency);
+      lfo.start(t); lfo.stop(t + 1.4);
+    },
+    bell: function (v, f, t) { tone(v, "sine", f * 2, t, 0.003, 0.6, 0.35); tone(v, "sine", f * 5.52, t, 0.002, 0.2, 0.12); },
+    block: function (v, f, t) { tone(v, "sine", f * 3, t, 0.002, 0.8, 0.035); hiss(v, t, 0.01, 0.3, "highpass", 3000); },
+    glass: function (v, f, t) { tone(v, "sine", f * 2, t, 0.004, 0.45, 0.3); tone(v, "sine", f * 4.02, t, 0.004, 0.2, 0.2); },
+    fanfare: function (v, f, t) {
+      var w = through(v, "lowpass", 2000);
+      tone(w, "sawtooth", f, t, 0.01, 0.6, 0.09);
+      tone(w, "sawtooth", f * 1.5, t + 0.11, 0.01, 0.65, 0.14);
+    },
+    twinkle: function (v, f, t) { tone(v, "sine", f * 4, t, 0.002, 0.5, 0.06); },
+    pop: function (v, f, t) { tone(v, "sine", 900, t, 0.002, 0.4, 0.04, [1, 0.35, 0.08]); hiss(v, t, 0.015, 0.25, "bandpass", 2200); }
+  };
+  var LENGTH = { boing: 1.2, kalimba: 1.6, chirp: 0.6, pluck: 0.9, toot: 1.4, bell: 2.4, block: 0.3, glass: 2, fanfare: 1.2, twinkle: 0.5, pop: 0.6 };
+  var SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];  // two octaves of a five-note scale
+  function sound(name, step, loud, pan, delay, spare) {
+    if (!audioOn() || loud <= 0) return;
+    var v = voice(LENGTH[name] + (delay || 0), spare);
+    if (!v) return;
+    var t = audioCtx.currentTime + 0.005 + (delay || 0);
+    v.g.gain.setValueAtTime(loud, t);
+    panned(v.g, pan).connect(master);
+    VOICES[name](v, 262 * Math.pow(2, SCALE[clamp(step, 0, SCALE.length - 1)] / 12), t);
+  }
+  function stepAt(y) { return Math.round((1 - clamp(y / H, 0, 1)) * (SCALE.length - 1)); }
+  function panAt(x) { return clamp(x / W * 2 - 1, -1, 1); }
+
+  // ==================================================================
+  //  THINGS ON THE SCREEN
+  // ==================================================================
+  var canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
+  var W = 0, H = 0, S = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight; S = Math.min(W, H);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  var bigs = [], smalls = [], bits = [];
+  var bg = [20, 20, 40], bgTo = [40, 24, 70];
+
+  function spring(t) { return t <= 0 ? 0 : 1 - Math.exp(-t * 7) * Math.cos(t * 16); }
+
+  function popBig(x, y, i, idle) {
+    var g = groupOf(i), now = performance.now() / 1000;
+    var o = { i: i, x: x, y: y, x0: x, y0: y, vx: 0, vy: 0, size: S * BIG * rand(0.9, 1.1),
+              born: now, life: rand(LIFE[0], LIFE[1]), rot: 0, move: g.move, g: g,
+              phase: rand(0, TAU), dir: Math.random() < 0.5 ? -1 : 1, ground: 0, end: 0 };
+    if (o.move === "hop") { o.dir = x < W / 2 ? 1 : -1; o.ground = y; o.vy = -S * 1.4; o.vx = o.dir * S * 0.28; }
+    if (o.move === "bounce") { o.vy = -S * 0.9; o.vx = rand(-0.2, 0.2) * S; }
+    if (o.move === "zoom") o.dir = x < W / 2 ? 1 : -1;
+    bigs.push(o);
+    while (bigs.length > MAX_BIG) bigs.shift().end = now;  // drops off at once
+    bgTo = g.bg;
+    return o;
+  }
+  function popSmall(x, y, i, vx, vy, life, size) {
+    var o = { i: i, x: x, y: y, vx: vx, vy: vy, size: size || S * SMALL * rand(0.8, 1.15),
+              born: performance.now() / 1000, life: life, rot: rand(-0.3, 0.3), spin: rand(-1.5, 1.5),
+              drag: 1.6, fall: 0, show: null };
+    smalls.push(o);
+    while (smalls.length > MAX_SMALL) smalls.shift();
+    return o;
+  }
+  function sparkle(x, y, color, n) {
+    for (var k = 0; k < n; k++) {
+      var a = rand(0, TAU), sp = S * rand(0.3, 0.8);
+      bits.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.4, 0.8), age: 0, r: S * rand(0.006, 0.012), c: color });
+    }
+    if (bits.length > 400) bits.splice(0, bits.length - 400);
+  }
+
+  // ---- A tap ----
+  var taps = 0, showTurn = 0;
+  function tapAt(x, y, idle) {
+    var i = next(), f = ALL[i].fam, g = groupOf(i);
+    popBig(x, y, i, idle);
+    var n = randInt(FRIENDS[0], FRIENDS[1]), a0 = rand(0, TAU);
+    for (var k = 0; k < n; k++) {
+      var j = draw(f, false);
+      if (j < 0) break;
+      var a = a0 + k / n * TAU + rand(-0.3, 0.3), sp = S * rand(0.7, 1.1);
+      popSmall(x, y, j, Math.cos(a) * sp, Math.sin(a) * sp, rand(2.2, 3));
+    }
+    sparkle(x, y, g.dot, 12);
+    var loud = idle ? IDLE_LEVEL : 1, step = stepAt(y), pan = panAt(x);
+    function hear() {
+      sound(g.voice, step, loud, pan, 0);
+      for (var k = 0; k < 3; k++) sound("twinkle", randInt(3, 9), FRIEND_LEVEL * loud, pan, 0.06 + k * 0.05, true);
+    }
+    if (!idle && audioCtx && !audioOn()) { waiting = { go: hear, at: performance.now() }; wakeAudio(); }
+    else hear();
+    if (!idle) {
+      taps++;
+      if (taps % SHOW_EVERY === 0) SHOWS[showTurn++ % SHOWS.length](x, y);
+    }
+  }
+
+  // ---- Parades, showers and rings: many at once from one family ----
+  function familyRun(n) {
+    var f = pickFamily();
+    for (var tries = 0; tries < 4 && FAMILIES[f].items.length < 6; tries++) f = pickFamily();
+    var out = [];
+    for (var k = 0; k < n; k++) {
+      var j = draw(f, false);
+      out.push(j >= 0 ? j : next());
+    }
+    return out;
+  }
+  var SHOWS = [
+    function parade() {  // a line of one family marching across
+      var list = familyRun(randInt(8, 12)), dir = Math.random() < 0.5 ? 1 : -1;
+      var y = rand(0.3, 0.7) * H, gap = S * 0.13, sp = S * 0.32;
+      list.forEach(function (j, k) {
+        var o = popSmall(dir > 0 ? -gap * (k + 1) : W + gap * (k + 1), y, j, dir * sp, 0, 60, S * 0.12);
+        o.drag = 0; o.spin = 0; o.rot = 0; o.show = { kind: "parade", k: k, y: y };
+      });
+      for (var k = 0; k < 6; k++) sound(groupOf(list[0]).voice, [0, 2, 4, 5, 7, 9][k], 0.5, -dir * 0.5, k * 0.16, true);
+    },
+    function shower() {  // a family rains down from the top
+      var list = familyRun(randInt(14, 20));
+      list.forEach(function (j, k) {
+        var o = popSmall(rand(0.05, 0.95) * W, -S * 0.1 - k * S * 0.06, j, 0, S * rand(0.25, 0.45), 9, S * rand(0.08, 0.12));
+        o.drag = 0; o.show = { kind: "shower" };
+      });
+      for (var k = 0; k < 8; k++) sound("twinkle", 9 - k, 0.5, rand(-0.6, 0.6), k * 0.09, true);
+    },
+    function ring(x, y) {  // a family whirls out in a ring from the tap
+      var list = familyRun(12), cx = clamp(x, S * 0.3, W - S * 0.3), cy = clamp(y, S * 0.3, H - S * 0.3);
+      list.forEach(function (j, k) {
+        var o = popSmall(cx, cy, j, 0, 0, 4.5, S * 0.1);
+        o.drag = 0; o.show = { kind: "ring", a: k / list.length * TAU, cx: cx, cy: cy };
+      });
+      for (var k = 0; k < 5; k++) sound(groupOf(list[0]).voice, [9, 7, 4, 2, 0][k], 0.45, 0, k * 0.12, true);
+    }
+  ];
+
+  // ---- Moving ----
+  function updateBig(o, t, dt) {
+    var age = t - o.born, s = o.size;
+    switch (o.move) {
+      case "float": case "spin": case "wave": case "swing":
+        o.y -= S * 0.09 * dt;
+        o.x = o.x0 + Math.sin(age * 1.3 + o.phase) * S * 0.04;
+        if (o.move === "spin") o.rot += dt * 1.6 * o.dir;
+        if (o.move === "swing") o.rot = 0.35 * Math.sin(age * 2.6);
+        break;
+      case "dance":
+        o.y -= S * 0.06 * dt;
+        o.x = o.x0 + Math.sin(age * 2 + o.phase) * S * 0.05;
+        o.rot = 0.2 * Math.sin(age * 4);
+        break;
+      case "hop":  // little hops along the ground where it was tapped
+        o.vy += S * 4.5 * dt;
+        o.x += o.vx * dt;
+        o.y += o.vy * dt;
+        if (o.y > o.ground) { o.y = o.ground; o.vy = -S * rand(1.1, 1.5); }
+        if (o.x < s * 0.5 || o.x > W - s * 0.5) { o.dir = -o.dir; o.vx = -o.vx; o.x = clamp(o.x, s * 0.5, W - s * 0.5); }
+        o.rot = 0.12 * o.dir * Math.sin(age * 9);
+        break;
+      case "bounce":  // drops to the floor and bounces
+        o.vy += S * 3 * dt;
+        o.x += o.vx * dt;
+        o.y += o.vy * dt;
+        var floor = H - s * 0.45;
+        if (o.y > floor) {
+          o.y = floor;
+          if (o.vy > S * 0.25) { if (age < 3) sound(o.g.voice, 1, 0.25, panAt(o.x), 0, true); o.vy = -o.vy * 0.55; }
+          else o.vy = 0;
+          o.vx *= 0.8;
+        }
+        if (o.x < s * 0.5 || o.x > W - s * 0.5) { o.vx = -o.vx; o.x = clamp(o.x, s * 0.5, W - s * 0.5); }
+        o.rot += o.vx / s * dt;
+        break;
+      case "zoom":  // waits a moment, then speeds off to the side
+        if (age > 0.7) { o.vx += o.dir * S * 2.2 * dt; o.x += o.vx * dt; }
+        o.y = o.y0 + Math.sin(age * 12) * S * 0.004;
+        break;
+      case "pulse":
+        o.y -= S * 0.03 * dt;
+        break;
+    }
+    // A resting hand nudges it aside.
+    hands.forEach(function (h) {
+      var dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1, want = h.r + s * 0.45;
+      if (d < want) { o.x += dx / d * (want - d) * Math.min(1, dt * 6); o.y += dy / d * (want - d) * Math.min(1, dt * 6); o.x0 = o.x; }
+    });
+    var gone = o.x < -s || o.x > W + s || o.y < -s;
+    if (!o.end && (age > o.life || gone)) {
+      o.end = t;
+      if (!gone) { sparkle(o.x, o.y, o.g.dot, 14); sound("pop", 0, 0.5, panAt(o.x), 0, true); }
+    }
+    return !(o.end && t - o.end > 0.25);
+  }
+  function updateSmall(o, t, dt) {
+    var age = t - o.born, sh = o.show;
+    if (sh && sh.kind === "parade") {
+      o.x += o.vx * dt;
+      o.y = sh.y + Math.abs(Math.sin(t * 6 + sh.k * 0.9)) * -S * 0.05;
+      o.rot = 0.15 * Math.sin(t * 6 + sh.k * 0.9);
+      return o.vx > 0 ? o.x < W + o.size : o.x > -o.size;
+    }
+    if (sh && sh.kind === "ring") {
+      var r = S * (0.08 + 0.3 * spring(age * 0.6)), a = sh.a + age * 1.4;
+      o.x = sh.cx + Math.cos(a) * r;
+      o.y = sh.cy + Math.sin(a) * r;
+      o.rot = Math.sin(a * 2) * 0.2;
+      return age < o.life;
+    }
+    if (sh && sh.kind === "shower") {
+      o.y += o.vy * dt;
+      o.x += Math.sin(t * 2 + o.born * 7) * S * 0.03 * dt;
+      o.rot = 0.2 * Math.sin(t * 2 + o.born * 7);
+      return o.y < H + o.size && age < o.life;
+    }
+    var k = Math.exp(-o.drag * dt);
+    o.vx *= k; o.vy *= k;
+    o.vy -= S * 0.05 * dt;  // they drift up a little
+    o.x += o.vx * dt; o.y += o.vy * dt;
+    o.rot += o.spin * dt;
+    hands.forEach(function (h) {
+      var dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1, want = h.r + o.size * 0.4;
+      if (d < want) { o.x += dx / d * (want - d) * 0.5; o.y += dy / d * (want - d) * 0.5; }
+    });
+    return age < o.life;
+  }
+
+  // ---- Drawing ----
+  // The picture is made at the emoji's full size and scaled while it
+  // grows or shrinks, so a new picture isn't drawn every frame.
+  function drawEmoji(i, x, y, full, scale, rot, alpha, sx, sy, skew) {
+    var size = full * scale;
+    if (alpha <= 0.01 || size < 2) return;
+    var spr = sprite(i, full * DPR), w = size * 1.25;
+    ctx.globalAlpha = clamp(alpha, 0, 1);
+    var c = Math.cos(rot), s = Math.sin(rot);
+    sx = sx || 1; sy = sy || 1;
+    ctx.setTransform(DPR * c * sx, DPR * s * sx, DPR * (-s * sy + (skew || 0) * c * sy), DPR * (c * sy + (skew || 0) * s * sy), DPR * x, DPR * y);
+    ctx.drawImage(spr, -w / 2, -w / 2, w, w);
+  }
+  function drawBig(o, t) {
+    var age = t - o.born, sc = spring(age), alpha = 1, sx = 1, sy = 1, skew = 0;
+    if (o.end) { var e = (t - o.end) / 0.25; sc *= 1 + e * 0.4; alpha = 1 - e; }
+    if (o.move === "pulse") sc *= 1 + 0.1 * Math.sin(age * 6);
+    if (o.move === "dance") { var b = Math.abs(Math.sin(age * 4)); sy = 1 - 0.08 * (1 - b); sx = 1 + 0.06 * (1 - b); }
+    if (o.move === "wave") skew = 0.18 * Math.sin(age * 3.2);
+    if (o.move === "zoom" && age > 0.7) sx = 1 + Math.min(0.35, Math.abs(o.vx) / S * 0.08);
+    if (o.move === "hop") { var sq = clamp(-o.vy / (S * 1.5), -1, 1); sy = 1 + 0.08 * sq; sx = 1 - 0.05 * sq; }
+    drawEmoji(o.i, o.x, o.y, o.size, sc, o.rot, alpha, sx, sy, skew);
+  }
+  function drawSmall(o, t) {
+    var age = t - o.born, sc = spring(age * 1.4), alpha = 1;
+    if (!o.show || o.show.kind === "ring") alpha = clamp((o.life - age) / 0.6, 0, 1);
+    drawEmoji(o.i, o.x, o.y, o.size, sc, o.rot, alpha);
+  }
+
+  // ==================================================================
+  //  MAIN LOOP
+  // ==================================================================
+  var running = false, last = 0, idleAt = 0, nextIdle = 0, hands = [];
+  // Get a few emoji ready ahead, a little each frame, so a tap never waits.
+  var ahead = 0;
+  function prepare(ms) {
+    var until = performance.now() + ms;
+    while (performance.now() < until && ahead < ALL.length) drawable(ahead++);
+  }
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.05, Math.max(0, (ms - last) / 1000));
+    last = ms;
+    var pnow = performance.now(), t = pnow / 1000;
+    hands = [];
+    touches.forEach(function (h) {
+      h.resting = pnow - h.since > REST_MS;
+      if (h.resting) hands.push({ x: h.x, y: h.y, r: S * HAND_R });
+    });
+
+    // With no taps, emoji pop by themselves for as long as the page is
+    // open, silently before the start. A resting hand doesn't count as a tap.
+    if (pnow > idleAt && t > nextIdle) {
+      tapAt(rand(0.15, 0.85) * W, rand(0.25, 0.8) * H, true);
+      nextIdle = t + rand(IDLE_GAP[0], IDLE_GAP[1]);
+    }
+
+    bigs = bigs.filter(function (o) { return updateBig(o, t, dt); });
+    smalls = smalls.filter(function (o) { return updateSmall(o, t, dt); });
+    bits = bits.filter(function (b) {
+      b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - 2 * dt; b.vy *= 1 - 2 * dt;
+      return b.age < b.life;
+    });
+    prepare(3);
+
+    // The background eases toward the color of the latest emoji's group.
+    for (var k = 0; k < 3; k++) bg[k] += (bgTo[k] - bg[k]) * Math.min(1, dt * 1.5);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgb(" + Math.round(bg[0]) + "," + Math.round(bg[1]) + "," + Math.round(bg[2]) + ")";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    hands.forEach(function (h) {  // a faint glow where a hand rests
+      ctx.fillStyle = "rgba(255,255,255,0.07)";
+      ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill();
+    });
+    bits.forEach(function (b) {
+      ctx.globalAlpha = 1 - b.age / b.life;
+      ctx.fillStyle = b.c;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
+    });
+    smalls.forEach(function (o) { drawSmall(o, t); });
+    bigs.forEach(function (o) { drawBig(o, t); });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+  }
+
+  // ---- Input ----
+  var touches = new Map();  // fingers and palms now on the screen
+  function down(e) {
+    e.preventDefault();
+    var pnow = performance.now(), x = e.clientX, y = e.clientY, same = false;
+    // A hand lands as several touches at once, and shifts as it rests.
+    // Those near one that's still down are part of it, not new taps.
+    touches.forEach(function (h) {
+      var d = Math.hypot(h.x - x, h.y - y);
+      if (d < S * (pnow - h.since < LAND_MS ? 0.3 : 0.12)) same = true;
+    });
+    touches.set(e.pointerId, { x: x, y: y, since: pnow, resting: false });
+    if (same) return;
+    idleAt = pnow + IDLE_MS;
+    if (!running) {  // starts on touching, so a hand that stays down can start it too
+      running = true;
+      document.getElementById("overlay").className = "hidden";
+      initAudio();
+    }
+    tapAt(x, y, false);
+  }
+  function up(e) { touches.delete(e.pointerId); }
+  window.addEventListener("pointerdown", down);
+  window.addEventListener("pointermove", function (e) { var h = touches.get(e.pointerId); if (h) { h.x = e.clientX; h.y = e.clientY; } });
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", up);
+  // In case an "up" was missed: no fingers left means no touches.
+  function lifted(e) { if (!e.touches.length) touches.clear(); wakeAudio(); }
+  window.addEventListener("touchend", lifted);
+  window.addEventListener("touchcancel", lifted);
+  window.addEventListener("blur", function () { touches.clear(); });
+  window.addEventListener("click", wakeAudio);
+  // Stop Safari scrolling, zooming or opening menus under small hands.
+  document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
