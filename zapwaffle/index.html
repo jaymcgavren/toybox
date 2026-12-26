@@ -1106,6 +1106,13 @@
         dim(step(h, n), 0.9, 0.075); path(ctx, poly(a.concat(b))); ctx.fill();
       }
       dim(step(h, 1), 0.14); path(ctx, hillPath(g + S * 0.03, 0.03, 8, 4)); ctx.fill();
+    },
+    clouds: function (h) {
+      for (var i = 0; i < 8; i++) {
+        var s = S * (0.05 + 0.05 * hash(i)), x = frac(hash(i + 0.4) + T * (0.004 + 0.008 * hash(i + 2))) * (W + s * 6) - s * 3, y = H * (0.06 + 0.1 * i) ;
+        dim(step(h, i), 0.27);
+        ctx.beginPath(); [[-1.1, 0.1, 0.65], [0, -0.3, 1], [1.1, 0.1, 0.7], [0, 0.25, 0.6]].forEach(function (q) { ctx.moveTo(x + (q[0] + q[2]) * s, y + q[1] * s); ctx.arc(x + q[0] * s, y + q[1] * s, q[2] * s, 0, TAU); }); ctx.fill();
+      }
     }
   };
   // Backdrops that suit certain scenes; the rest take turns.
