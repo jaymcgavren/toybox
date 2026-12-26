@@ -819,8 +819,9 @@
   }
   // A white gleam, the same in every style.
   function shine(x, y, rx, ry, rot) { ctx.fillStyle = "#ffffff"; al(0.5); ctx.beginPath(); ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot, 0, TAU); ctx.fill(); al(1); }
-  // Two eyes and a smile; s is the gap between the eyes.
-  function face(x, y, s, look) {
+  // Two eyes and a smile; s is the gap between the eyes. beak: leave out
+  // the smile, for birds.
+  function face(x, y, s, look, beak) {
     var c = ctx;
     look = look || 0;
     al(1);
@@ -828,6 +829,7 @@
     [-1, 1].forEach(function (k) { c.beginPath(); c.arc(x + k * s * 0.5, y, s * 0.3, 0, TAU); c.fill(); c.stroke(); });
     c.fillStyle = "#151515";
     [-1, 1].forEach(function (k) { dot(c, x + k * s * 0.5 + look * s * 0.1, y + s * 0.04, s * 0.15); });
+    if (beak) return;
     c.strokeStyle = style.ink; c.lineWidth = Math.max(1, s * 0.1); c.lineCap = "round";
     c.beginPath(); c.arc(x, y + s * 0.25, s * 0.32, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke();
   }
@@ -1054,7 +1056,7 @@
     paint(ell(x + r * 0.95, y + r * 0.1, r * 0.45, r * 0.22, 0.4 + f), step(h, 1), x + r, y, r * 0.45);
     paint(circ(x, y, r), h, x, y, r);
     line(function (c) { c.moveTo(x, y - r); c.quadraticCurveTo(x - r * 0.1, y - r * 1.4, x + r * 0.25, y - r * 1.35); }, h, r * 0.08);
-    face(x, y - r * 0.2, r * 0.55, look);
+    face(x, y - r * 0.2, r * 0.55, look, true);
     paint(poly([[x - r * 0.16, y + r * 0.08], [x + r * 0.16, y + r * 0.08], [x, y + r * 0.32]]), step(h, 2), x, y + r * 0.15, r * 0.16);
   }
   function butterfly(x, y, s, h, flap) {
