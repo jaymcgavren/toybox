@@ -830,6 +830,31 @@
         });
         c.globalAlpha = base;
       }
+    },
+    glass: {  // stained glass: pieces of colored light, with lead between them
+      ink: "#151515",
+      paint: function (c, build, h, x, y, r) {
+        path(c, build); c.fillStyle = color(h); c.fill();
+        if (r > S * 0.022) {  // pieces round an off-center point, unless it's too small to see them
+          var n = r > S * 0.05 ? 7 : 4, R = r * 2.2, cx = x - r * 0.15, cy = y - r * 0.2, i, a;
+          var rim = function (i) { a = i / n * TAU + 0.5; c.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R); };
+          c.save(); c.clip();
+          [tint(h, 0.4), shade(h, 0.7)].forEach(function (fill, k) {
+            c.beginPath(); for (i = k * 2; i < n; i += 3) { c.moveTo(cx, cy); rim(i); rim(i + 1); }
+            c.fillStyle = fill; c.fill();
+          });
+          c.beginPath(); for (i = 0; i < n; i++) { c.moveTo(cx, cy); rim(i); }
+          c.lineWidth = Math.max(1, edge(r) * 0.8); c.strokeStyle = "#20202a"; c.stroke();
+          c.restore();
+        }
+        path(c, build); c.lineWidth = edge(r) * 2.6; c.strokeStyle = "#20202a"; c.stroke();
+        if (r > S * 0.022) { c.lineWidth = Math.max(1, edge(r) * 0.7); c.strokeStyle = "#8d8da0"; c.stroke(); }
+      },
+      line: function (c, build, h, w) {
+        path(c, build); c.lineWidth = w + S * 0.008; c.strokeStyle = "#8d8da0"; c.stroke();
+        c.lineWidth = w + S * 0.004; c.strokeStyle = "#20202a"; c.stroke();
+        c.lineWidth = w * 0.8; c.strokeStyle = tint(h, 0.2); c.stroke();
+      }
     }
   };
   var style = STYLES.flat;  // set before drawing each scene
