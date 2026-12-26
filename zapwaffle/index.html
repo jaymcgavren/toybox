@@ -1113,6 +1113,18 @@
         dim(step(h, i), 0.27);
         ctx.beginPath(); [[-1.1, 0.1, 0.65], [0, -0.3, 1], [1.1, 0.1, 0.7], [0, 0.25, 0.6]].forEach(function (q) { ctx.moveTo(x + (q[0] + q[2]) * s, y + q[1] * s); ctx.arc(x + q[0] * s, y + q[1] * s, q[2] * s, 0, TAU); }); ctx.fill();
       }
+    },
+    forest: function (h, g) {
+      [0, 1].forEach(function (row) {
+        for (var i = 0; i < 9; i++) {
+          var n = i + row * 20, x = W * (i + hash(n)) / 9, w = S * (0.03 + 0.03 * hash(n + 2)) * (0.7 + 0.5 * row);
+          dim(step(h, n % 3), row ? 0.19 : 0.1); path(ctx, poly([[x - w * 0.5, 0], [x + w * 0.5, 0], [x + w * 0.9, H], [x - w * 0.9, H]])); ctx.fill();
+        }
+        dim(step(h, 2 + row), row ? 0.24 : 0.14); ctx.beginPath();
+        for (i = 0; i < 14; i++) { var r = S * (0.07 + 0.04 * hash(i + row * 7)), lx = W * i / 13 + Math.sin(T * 0.6 + i) * S * 0.006, ly = S * (0.05 - 0.05 * row); ctx.moveTo(lx + r, ly); ctx.arc(lx, ly, r, 0, TAU); }
+        ctx.fill();
+      });
+      dim(step(h, 1), 0.2); path(ctx, hillPath(g + S * 0.04, 0.012, 14, 2)); ctx.fill();
     }
   };
   // Backdrops that suit certain scenes; the rest take turns.
