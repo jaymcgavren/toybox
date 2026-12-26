@@ -1408,6 +1408,18 @@
         ctx.fillStyle = color(step(h, i % 3)); al(0.55);
         ctx.beginPath(); ctx.ellipse(q[0], q[1], r, r * (0.25 + 0.4 * Math.abs(Math.sin(T * 1.5 + i))), T * 0.7 + i, 0, TAU); ctx.fill();
       }
+    },
+    rain: function (h, g) {
+      ctx.lineCap = "round"; ctx.lineWidth = Math.max(1, S * 0.006);
+      [0, 1, 2].forEach(function (k) {
+        ctx.strokeStyle = color(step(h, k)); al(0.55); ctx.beginPath();
+        for (var i = k; i < 60; i += 3) { var q = falling(i, 0.6, 0); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0], q[1] + S * 0.035); }
+        ctx.stroke();
+      });
+      for (var i = 0; i < 10; i++) {  // splashes
+        var u = frac(T * 1.1 + hash(i)), n = Math.floor(T * 1.1 + hash(i)), r = S * 0.035 * u;
+        ctx.strokeStyle = color(step(h, i % 3)); al(0.5 * (1 - u)); ctx.beginPath(); ctx.ellipse(W * hash(i + n * 13), g + S * (0.02 + 0.08 * hash(i + 4)), r, r * 0.3, 0, 0, TAU); ctx.stroke();
+      }
     }
   };
 
