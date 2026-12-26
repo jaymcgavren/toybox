@@ -1011,6 +1011,40 @@
     sound(function () { play(effects[name], delay, (sc.loud || 0) * k, panOf(x === undefined ? sc.fx : x)); });
   }
 
+  // ---- Backdrops: add, remove or edit freely ----
+  // Each draws behind a scene: h is the scene's main color, g the ground.
+  // They're kept dim, so the scene stands out.
+  function dim(h, k, a) { al(a === undefined ? 1 : a); ctx.fillStyle = shade(h, k); }
+  function hillPath(y, tall, wave, seed) {  // rolling land from y down to the bottom of the screen
+    return function (c) {
+      c.moveTo(0, H);
+      for (var i = 0; i <= 24; i++) c.lineTo(W * i / 24, y - S * tall * (Math.sin(i / 24 * wave + seed) + 0.5 * Math.sin(i / 24 * wave * 2.3 + seed * 2)));
+      c.lineTo(W, H); c.closePath();
+    };
+  }
+  var BACKDROPS = {
+    stars: function (h) {
+      for (var i = 0; i < 60; i++) {
+        var x = hash(i) * W, y = hash(i + 0.5) * H, s = S * (0.0015 + 0.003 * hash(i + 0.3));
+        ctx.fillStyle = "#ffffff"; al(0.3 + 0.25 * Math.sin(T * (0.8 + hash(i + 0.7) * 2) + i));
+        if (i % 10) dot(ctx, x, y, s);
+        else { ctx.fillStyle = tint(step(h, i / 10), 0.4); path(ctx, starPath(x, y, s * 5, s * 1.3, 4, 0)); ctx.fill(); }
+      }
+    }
+  };
+  // Backdrops that suit certain scenes; the rest take turns.
+  var SUITS = {
+    rocket: "stars", moon: "none", stars: "none", crystals: "none"
+  };
+  function drawBackdrop(sc) {
+    var draw = BACKDROPS[sc.backdrop];
+    if (!draw) return;
+    ctx.save();
+    draw(sc.h, sc.g);
+    ctx.restore();
+    al(1);
+  }
+
   // ==================================================================
   //  SCENES
   //  Each is one big thing that a tap moves a step closer to its finale.
@@ -3323,6 +3357,7 @@
   var sceneNames = lineup(SCENES), sceneDefs = flatten(SCENES);
   var styleNames = shuffle(Object.keys(STYLES)), schemeNames = shuffle(Object.keys(SCHEMES));
   var partyNames = shuffle(Object.keys(PARTIES)), flourishNames = shuffle(Object.keys(FLOURISHES));
+  var backdropNames = shuffle(Object.keys(BACKDROPS));
   var cur = null, prev = null, upcoming = null, count = 0, T = performance.now() / 1000;
 
   function makeScene(i) {
@@ -3332,6 +3367,7 @@
       i: i, name: name, def: def, n: randInt(def.steps[0], def.steps[1]), k: 0, lv: 0, vel: 0, hit: -99, since: 99, fin: -1, finAt: 0, hurry: 0, flags: {},
       ending: pick(def.endings), party: partyNames[i % partyNames.length], flourish: flourishNames[i % flourishNames.length],
       style: STYLES[styleNames[Math.floor(i / STYLE_EVERY) % styleNames.length]], schemeName: schemeNames[i % schemeNames.length],
+      backdrop: SUITS[name] || backdropNames[i % backdropNames.length],
       h: rand(0, 360), x: W / 2, g: H / 2 + S * 0.38, inst: inst, figure: FIGURES[pick(inst.def.figures)], scale: SCALES[pick(Object.keys(SCALES))]
     };
     sc.fx = sc.x; sc.fy = H / 2;
@@ -3440,6 +3476,13 @@
     c.fillStyle = "#000000";
     c.fillRect(0, 0, W, H);
     if (prev && T - prev.goneAt > FADE_S) prev = null;
+    [prev, cur].forEach(function (sc) {
+      if (!sc) return;
+      A = sc === prev ? clamp(1 - (T - sc.goneAt) / FADE_S, 0, 1) : clamp((T - sc.born) / FADE_S, 0, 1);
+      sc.g = H / 2 + S * 0.38;
+      scheme = SCHEMES[sc.schemeName];
+      drawBackdrop(sc);
+    });
     [prev, cur].forEach(function (sc) {
       if (!sc) return;
       // The level springs to each new step, overshooting a little.
