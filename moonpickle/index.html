@@ -651,7 +651,7 @@
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = "lighter";  // overlapping colors add up
+    ctx.globalCompositeOperation = "lighten";  // where shapes overlap, the brightest color wins
     live = live.filter(function (fx) { fx.age += dt; return fx.age < fx.life; });
     // Get the next turn's sound ready in the second half of this turn, while
     // the screen is empty so a dropped frame can't be seen. If it never
