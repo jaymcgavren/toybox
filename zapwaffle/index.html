@@ -3685,12 +3685,33 @@
     }
   };
 
+  // ---- How a scene moves at each step: add, remove or edit freely ----
+  // s is seconds since the step. Each returns { kx, ky: size, y: height off
+  // the ground in units of S, lean }, all optional.
+  var GROWS = {
+    plain: function () { return {}; },
+    stretch: function (s) { var k = 1 + 0.24 * Math.exp(-s * 5) * Math.sin(s * 15); return { ky: k, kx: 1 / k }; }
+  };
+  function growing(sc) {
+    if (sc.since > 2) return;
+    var m = GROWS[sc.growth](sc.since);
+    ctx.transform(m.kx || 1, 0, m.lean || 0, m.ky || 1, 0, (m.y || 0) * S);
+  }
+  // Draws a scene with its movement, around its foot.
+  function drawScene(sc) {
+    ctx.save();
+    ctx.translate(sc.x, sc.g); growing(sc); ctx.translate(-sc.x, -sc.g);
+    sc.def.draw(sc);
+    ctx.restore();
+  }
+
   // ==================================================================
   //  THE SHOW
   // ==================================================================
   var sceneNames = lineup(SCENES), sceneDefs = flatten(SCENES);
   var styleNames = shuffle(Object.keys(STYLES)), schemeNames = shuffle(Object.keys(SCHEMES));
   var partyNames = shuffle(Object.keys(PARTIES)), flourishNames = shuffle(Object.keys(FLOURISHES));
+  var growNames = shuffle(Object.keys(GROWS));
   var backdropNames = shuffle(Object.keys(BACKDROPS));
   var cur = null, prev = null, upcoming = null, count = 0, T = performance.now() / 1000;
 
@@ -3701,6 +3722,7 @@
       i: i, name: name, def: def, n: randInt(def.steps[0], def.steps[1]), k: 0, lv: 0, vel: 0, hit: -99, since: 99, fin: -1, finAt: 0, hurry: 0, flags: {},
       ending: pick(def.endings), party: partyNames[i % partyNames.length], flourish: flourishNames[i % flourishNames.length],
       style: STYLES[styleNames[Math.floor(i / STYLE_EVERY) % styleNames.length]], schemeName: schemeNames[i % schemeNames.length],
+      growth: growNames[i % growNames.length],
       backdrop: SUITS[name] || backdropNames[i % backdropNames.length],
       h: rand(0, 360), x: W / 2, g: H / 2 + S * 0.38, inst: inst, figure: FIGURES[pick(inst.def.figures)], scale: SCALES[pick(Object.keys(SCALES))]
     };
@@ -3835,8 +3857,8 @@
       outfit = sc.outfit;
       c.lineCap = "round"; c.lineJoin = "round";
       c.globalAlpha = A;
-      if (style.blocks) inBlocks(style.blocks, function () { sc.def.draw(sc); });
-      else sc.def.draw(sc);
+      if (style.blocks) inBlocks(style.blocks, function () { drawScene(sc); });
+      else drawScene(sc);
       c.setTransform(DPR, 0, 0, DPR, 0, 0);
       if (sc.fin >= 0) PARTIES[sc.party](sc, sc.fin, dt);
     });
