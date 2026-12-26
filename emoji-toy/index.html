@@ -776,6 +776,49 @@
     }
   });
 
+  // ---- Rabbit: hops in threes to its carrots and nibbles them up ----
+  addVoice("crunch", 0.2, function (v, f, t) { hiss(v, t, 0.018, 0.7, "bandpass", 2400); hiss(v, t + 0.04, 0.012, 0.5, "bandpass", 1700); });
+  function bringCarrots(o) {
+    o.carrots = [];
+    for (var k = 0; k < 2; k++) { var p = spot(o, 0.25, 0.5); o.carrots.push(bring(o, "🥕", p.x, p.y)); }
+  }
+  act("rabbit", "🐰 🐇", {
+    voice: "hop",
+    start: bringCarrots,
+    step: function (o, u, dt, t) {
+      var c, k, n;
+      o.carrots = o.carrots.filter(there);
+      c = nearest(o, o.carrots);
+      switch (o.mode) {
+        case "hello":
+          if (u > 0.5) does(o, "hops");
+          break;
+        case "hops":  // hop, hop, hop, and a twitch of the nose
+          if (!c) { does(o, "joy"); break; }
+          k = u % 1.05; n = Math.floor(u / 1.05) * 3 + Math.min(3, Math.floor(k / 0.2));
+          if (k > 0.6) { o.sx = 1 + 0.05 * Math.sin(u * 45); o.x1 = o.x; break; }
+          if (counts(o, n)) say(o, "hop", 0.45);
+          o.lift = Math.sin((k % 0.2) / 0.2 * Math.PI) * o.size * 0.28;
+          o.sy = 1 + 0.12 * o.lift / o.size;
+          if (go(o, c.x + (o.head ? 0 : (o.x < c.x ? -1 : 1) * o.size * 0.45), c.y - (o.head ? o.size * 0.35 : 0), 0.55, dt)) { o.face = o.x < c.x ? 1 : -1; o.meal = c; does(o, "nibble"); }
+          break;
+        case "nibble":
+          c = o.meal;
+          if (!there(c)) { does(o, "hops"); break; }
+          o.lift = -Math.abs(Math.sin(u * 14)) * o.size * 0.04;
+          if (u > 0.2 && counts(o, Math.floor((u - 0.2) / 0.24))) { c.left -= 0.21; say(o, "crunch", 0.6); sparkle(c.x, c.y, "#ff9a3a", 3); }
+          break;
+        case "joy":  // all gone: a big happy leap with a twist
+          k = clamp(u / 0.7, 0, 1);
+          if (counts(o, 0)) say(o, "boing", 0.7);
+          o.lift = 4 * k * (1 - k) * S * 0.2;
+          o.rot = o.face * k * TAU;
+          if (k >= 1) { bringCarrots(o); does(o, "hops"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
