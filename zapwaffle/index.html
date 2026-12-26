@@ -1076,12 +1076,31 @@
           x += w;
         }
       });
+    },
+    snowfall: function (h, g) {
+      dim(step(h, 1), 0.2); path(ctx, hillPath(g + S * 0.02, 0.025, 6, 1)); ctx.fill();
+      for (var i = 0; i < 6; i++) {  // pine trees with snow on
+        var x = W * (0.04 + 0.92 * (i + 0.5 * hash(i)) / 5.5), s = S * (0.1 + 0.08 * hash(i + 4)), y = g + S * 0.01;
+        for (var j = 0; j < 3; j++) {
+          var ty = y - s * (0.2 + j * 0.45), w = s * (0.5 - j * 0.12);
+          dim(step(h, 2), 0.24); path(ctx, poly([[x - w, ty], [x + w, ty], [x, ty - s * 0.65]])); ctx.fill();
+          ctx.fillStyle = "#ffffff"; al(0.22); path(ctx, poly([[x - w * 0.36, ty - s * 0.42], [x + w * 0.36, ty - s * 0.42], [x, ty - s * 0.65]])); ctx.fill();
+        }
+      }
+      ctx.fillStyle = "#ffffff"; al(0.5);
+      ctx.beginPath();
+      for (i = 0; i < 70; i++) {
+        var r = S * (0.002 + 0.005 * hash(i + 0.2)), fx = W * hash(i) + Math.sin(T * 0.8 + i) * S * 0.03, fy = frac(hash(i + 0.6) + T * (0.03 + r / S * 8)) * (H + S * 0.04) - S * 0.02;
+        ctx.moveTo(fx + r, fy); ctx.arc(fx, fy, r, 0, TAU);
+      }
+      ctx.fill();
     }
   };
   // Backdrops that suit certain scenes; the rest take turns.
   var SUITS = {
     rocket: "stars", moon: "none", stars: "none", crystals: "none",
-    puffer: "underwater", reef: "underwater", octopus: "underwater"
+    puffer: "underwater", reef: "underwater", octopus: "underwater",
+    snowball: "snowfall"
   };
   function drawBackdrop(sc) {
     var draw = BACKDROPS[sc.backdrop];
