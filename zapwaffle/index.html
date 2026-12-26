@@ -3721,7 +3721,8 @@
   // of the ground; u goes from 0 to 1. over(u, sc): draws on top, optional }.
   var ENTERS = {
     fade: { time: 0.7, move: function () {} },
-    drop: { time: 0.9, move: function (u) { ctx.translate(0, u < 0.6 ? -H * (1 - u * u / 0.36) : -S * 0.06 * jump((u - 0.6) / 0.25)); } }
+    drop: { time: 0.9, move: function (u) { ctx.translate(0, u < 0.6 ? -H * (1 - u * u / 0.36) : -S * 0.06 * jump((u - 0.6) / 0.25)); } },
+    unfold: { time: 0.9, move: function (u) { ctx.scale(clamp(easeOut(clamp(u * 2, 0, 1)), 0.02, 1), u < 0.5 ? 0.06 : 0.06 + 0.94 * popUp((u - 0.5) * 2)); } }
   };
   function comeOrGo(sc, draw) {
     var way = ENTERS[sc.enter], u = clamp((T - sc.born) / way.time, 0, 1);
