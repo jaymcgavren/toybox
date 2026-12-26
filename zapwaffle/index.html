@@ -1021,8 +1021,29 @@
           c.closePath();
         }, o.h, x + k * s * 0.4, my, s * 0.35);
       });
+    },
+    hat: function (x, y, s, o) {
+      var by = y - s * 0.55, h = o.h, h2 = step(o.h, 1);
+      if (hatted) return;
+      if (o.kind % 4 === 0) {  // a party hat
+        paint(poly([[x - s * 0.55, by], [x + s * 0.55, by], [x, by - s * 1.25]]), h, x, by - s * 0.5, s * 0.6);
+        paint(circ(x, by - s * 1.25, s * 0.18), h2, x, by - s * 1.25, s * 0.18);
+      } else if (o.kind % 4 === 1) {  // a top hat
+        paint(rrect(x - s * 0.5, by - s * 0.95, s, s * 0.95, s * 0.06), h, x, by - s * 0.5, s * 0.6);
+        paint(rrect(x - s * 0.5, by - s * 0.32, s, s * 0.2, 0), h2, x, by - s * 0.2, s * 0.4);
+        paint(rrect(x - s * 0.85, by - s * 0.12, s * 1.7, s * 0.18, s * 0.08), h, x, by, s * 0.8);
+      } else if (o.kind % 4 === 2) {  // a woolly hat
+        paint(function (c) { c.moveTo(x - s * 0.8, by); c.bezierCurveTo(x - s * 0.8, by - s * 1.05, x + s * 0.8, by - s * 1.05, x + s * 0.8, by); c.closePath(); }, h, x, by - s * 0.4, s * 0.7);
+        paint(rrect(x - s * 0.88, by - s * 0.16, s * 1.76, s * 0.28, s * 0.13), h2, x, by, s * 0.8);
+        paint(circ(x, by - s * 0.88, s * 0.22), h2, x, by - s * 0.88, s * 0.22);
+      } else {  // a big ribbon
+        by -= s * 0.2;
+        [-1, 1].forEach(function (k) { paint(poly([[x, by], [x + k * s * 0.75, by - s * 0.42], [x + k * s * 0.75, by + s * 0.32]]), h, x + k * s * 0.4, by, s * 0.4); });
+        paint(circ(x, by, s * 0.17), h2, x, by, s * 0.17);
+      }
     }
   };
+  var hatted = false;  // true while drawing someone who already has a hat
   var outfit = null;  // what the scene being drawn wears: a list of { name, h, kind }
   // Scenes that come dressed already, and what they can still wear.
   var DRESSED = { snowball: ["glasses", "moustache"], moon: ["glasses", "bowtie", "moustache"], aladdin: ["glasses", "moustache"], cactus: ["glasses", "bowtie", "scarf", "moustache"], frogprince: ["glasses", "bowtie", "scarf"] };
@@ -1542,7 +1563,9 @@
     }
     if (up >= 0) [-1, 1].forEach(function (k) { curve([[x + k * s * 0.1, y - s * 0.52], [x + k * s * 0.24, y - s * (0.42 + 0.2 * up)], [x + k * s * 0.31 + sw, y - s * (0.3 + 0.55 * up)]], h, s * 0.07); });
     ball(x, hy, r, h);
+    hatted = o.hat !== undefined || o.crown !== undefined;
     smile(x, hy - r * 0.05, r * 0.95, o.look || 0);
+    hatted = false;
     if (o.hat !== undefined) shape([[x - r * 1.2, hy - r * 0.55], [x + r * 1.2, hy - r * 0.55], [x + r * 0.2, hy - r * 2]], o.hat);
     if (o.crown !== undefined) crown(x, hy - r * 0.7, r * 0.75, o.crown);
   }
