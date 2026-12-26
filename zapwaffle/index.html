@@ -3915,6 +3915,23 @@
         for (i = 0; i < 4; i++) { var q = frac(t * 1.2 + i / 4); al(0.5 * (1 - q)); ctx.fillStyle = "#ffffff"; dot(ctx, (0.232 - q * 0.12) * S, (-0.125 - q * 0.09) * S, (0.01 + 0.022 * q) * S); }
         al(1);
       }
+    },
+    ducks: {
+      time: 13, wide: 0.6,
+      draw: function (h, t) {
+        for (var i = 0; i < 5; i++) {
+          var s = i ? 0.055 : 0.11, x = i ? 0.1 - i * 0.085 : 0.2, step1 = Math.sin(t * (i ? 11 : 7) + i), hue = i ? step(h, 1) : h;
+          turned(x, -Math.abs(step1) * 0.006, step1 * 0.07, s, s, function () {
+            var full = S;
+            [-1, 1].forEach(function (k) { oval(k * 0.16 + step1 * k * 0.1, -0.03, 0.13, 0.05, step(h, 2)); });
+            blob([[-0.68, -0.62], [-0.4, -0.1], [0.3, -0.08], [0.48, -0.5], [0.1, -0.68], [-0.3, -0.5]], hue);
+            blob([[-0.35, -0.48], [0.15, -0.5], [0.08, -0.22], [-0.25, -0.24]], step(hue, 1));
+            shape([[0.6, -0.95], [0.86, -0.84], [0.6, -0.76]], step(h, 2));
+            ball(0.38, -0.86, 0.27, hue);
+            eye(0.46 * full, -0.92 * full, 0.07 * full);
+          });
+        }
+      }
     }
   };
   var visitorNames = shuffle(Object.keys(VISITORS)), guest = null, guests = 0, guestAt = performance.now() / 1000 + 9;
