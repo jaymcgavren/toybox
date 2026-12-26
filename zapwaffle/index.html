@@ -49,10 +49,13 @@
   // lands, moves it a step closer to a happy finale: a balloon inflates, a
   // tower stacks up, a rocket fuels, an egg cracks. Each step sounds a note
   // higher and a little fuller. After 5 to 10 taps comes the finale, and
-  // then a new scene. A tap also sparkles where the finger lands.
+  // then a new scene. A few quick taps during a finale bring the new scene
+  // sooner. A tap also sparkles where the finger lands.
 
   // ---- Tunables ----
   var FINALE_S      = 6;     // seconds a finale lasts before the next scene comes in
+  var FINALE_MIN_S  = 1.5;   // this much of a finale always plays; taps after it bring the end closer
+  var HURRY_S       = 1;     // seconds each of those taps takes off
   var FADE_S        = 0.7;   // seconds one scene takes to fade into the next
   var MAX_VOICES    = 8;     // sounds playing at once; the oldest makes way
   var MAX_PARTS     = 450;   // sparkles, confetti and the like on the screen at once
@@ -3326,7 +3329,7 @@
     var name = sceneNames[i % sceneNames.length], def = sceneDefs[name];
     var inst = instrument(Math.floor((i + 1) / INSTRUMENT_EVERY));
     var sc = {
-      i: i, name: name, def: def, n: randInt(def.steps[0], def.steps[1]), k: 0, lv: 0, vel: 0, hit: -99, since: 99, fin: -1, finAt: 0, flags: {},
+      i: i, name: name, def: def, n: randInt(def.steps[0], def.steps[1]), k: 0, lv: 0, vel: 0, hit: -99, since: 99, fin: -1, finAt: 0, hurry: 0, flags: {},
       ending: pick(def.endings), party: partyNames[i % partyNames.length], flourish: flourishNames[i % flourishNames.length],
       style: STYLES[styleNames[Math.floor(i / STYLE_EVERY) % styleNames.length]], schemeName: schemeNames[i % schemeNames.length],
       h: rand(0, 360), x: W / 2, g: H / 2 + S * 0.38, inst: inst, figure: FIGURES[pick(inst.def.figures)], scale: SCALES[pick(Object.keys(SCALES))]
@@ -3359,8 +3362,10 @@
       emit({ k: "comet", x: x, y: y, x0: x, y0: y, x1: sc.fx, y1: sc.fy, s: S * 0.018, c: color(step(h, 1)), life: 0.35 });
     }
     var pan = panOf(x === undefined ? sc.fx : x);
-    if (sc.finAt || sc.k >= sc.n) {  // during the finale a tap adds a bright note
-      if (x !== undefined) sound(function () { play(noteFor(sc, sc.n - 1 + randInt(0, 4)), 0, 0.5 * loud, pan); });
+    if (sc.finAt || sc.k >= sc.n) {  // during the finale a tap adds a bright note, and brings its end closer
+      if (x === undefined) return;
+      if (T - sc.finAt > FINALE_MIN_S) sc.hurry += HURRY_S;
+      sound(function () { play(noteFor(sc, sc.n - 1 + randInt(0, 4)), 0, 0.5 * loud, pan); });
       return;
     }
     if (x === undefined) emit({ k: "ring", x: sc.fx, y: sc.fy, s: S * 0.16, c: color(step(h, 2)), life: 0.5 });
@@ -3405,7 +3410,14 @@
     last = ms;
     T = pnow / 1000;
     touches.forEach(function (h) { h.resting = pnow - h.since > REST_MS; });
-    if (cur.finAt && T - cur.finAt > FINALE_S) begin();
+    if (cur.finAt && T - cur.finAt > FINALE_S - cur.hurry) {
+      if (cur.hurry) {  // off it goes in a burst of sparkles
+        scheme = SCHEMES[cur.schemeName];
+        burst(cur.fx, cur.fy, cur.h, 26, 1.1);
+        effect(cur, "fwoosh", 0, 0.7);
+      }
+      begin();
+    }
     // By itself: before the first tap (silently), and a while after the last.
     if (pnow > idleAt && !cur.finAt && T - cur.born > 1.2 && T - lastAuto > IDLE_STEP_MS / 1000 && T - cur.hit > IDLE_STEP_MS / 1000) {
       lastAuto = T;
