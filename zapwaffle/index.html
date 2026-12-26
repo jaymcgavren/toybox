@@ -2333,6 +2333,36 @@
           sc.fx = cx; sc.fy = cy - nr;
         }
       }
+    },
+    critters: {
+      dinosaur: {
+        steps: [6, 9], endings: ["cheer", "stomp"], sfx: "thud", fin: "toot",
+        make: function () {},
+        draw: local(function (sc, p, f, h) {
+          var k = 0.2 + 0.78 * p, w = wob(sc, 14, 5) * 0.06, hop = 0, open = 0, dir = 1, i;
+          if (f > 0) {
+            if (sc.ending === "stomp") { hop = Math.abs(Math.sin(f * 4.5)) * 0.07; dir = Math.sin(f * 2.25) < 0 ? -1 : 1; var beat = Math.floor(f * 4.5 / Math.PI); if (beat && f < 5 && once(sc, "s" + beat)) { effect(sc, "thud", 0, 0.8); for (i = 0; i < 8; i++) toss(sc, { k: "puff", x: rand(-0.3, 0.3), y: 0, vx: rand(-0.3, 0.3), vy: -0.05, s: 0.03, c: color(step(h, 4)), life: 0.7, a: 0.6 }); } }
+            else { open = Math.abs(Math.sin(f * 3)); if (Math.random() < 0.35 && f < 4.5) toss(sc, { k: pick(["heart", "star"]), x: 0.33 * k, y: -0.66 * k, vx: rand(0.2, 0.7), vy: rand(-0.4, 0.2), s: 0.022, c: color(step(h, randInt(0, 5))), life: 1.6, vr: 3 }); }
+          }
+          turned(0, -hop, f > 0 ? Math.sin(f * 4.5) * 0.04 : 0, k * (1 + w) * dir, k * (1 - w), function () {
+            var wag = Math.sin(T * 3) * 0.05;
+            for (i = 0; i < 6; i++) { var q = i / 5, sx = 0.0 - q * 0.29, sy = -0.62 + q * 0.4; shape([[sx - 0.05, sy + 0.07], [sx - 0.1, sy - 0.04], [sx + 0.04, sy - 0.01]], step(h, 2)); }
+            blob([[-0.2, -0.3], [-0.42, -0.12], [-0.5, -0.2 + wag], [-0.4, 0.0], [-0.1, -0.05]], h);
+            [-0.09, 0.09].forEach(function (x, j) { box(x, 0, 0.11, 0.16, 0.04, step(h, j ? 1 : 0)); });
+            blob([[-0.26, -0.1], [-0.22, -0.36], [0, -0.62], [0.16, -0.6], [0.2, -0.34], [0.2, -0.06]], h);
+            oval(0.07, -0.24, 0.1, 0.15, step(h, 1));
+            if (open > 0.05) blob([[0.05, -0.58], [0.34, -0.55 + open * 0.05], [0.32, -0.48 + open * 0.06], [0.05, -0.48]], step(h, 1));
+            blob([[-0.06, -0.6], [-0.05, -0.8], [0.18, -0.82], [0.38, -0.7], [0.36, -0.55], [0.1, -0.52]], h);
+            eye(0.11 * S, -0.71 * S, 0.035 * S);
+            spot(0.31, -0.67, 0.008);
+            if (open <= 0.05) mark([[0.14, -0.585], [0.24, -0.57], [0.32, -0.6]], 0.008);
+            curve([[0.17, -0.38], [0.26, -0.36], [0.28, -0.4 - 0.03 * Math.sin(T * 5)]], step(h, 1), 0.03);
+          });
+          var crack = 1 - clamp(p * 4, 0, 1);  // the shell it hatched from
+          if (crack > 0) shape([[-0.12, -0.08], [-0.08, -0.05], [-0.04, -0.09], [0, -0.05], [0.04, -0.09], [0.08, -0.05], [0.12, -0.08], [0.08, 0.01], [-0.08, 0.01]], step(h, 3), crack);
+          aim(sc, 0.05 * k, -0.4 * k);
+        })
+      }
     }
   };
 
