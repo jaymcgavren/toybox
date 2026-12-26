@@ -1006,8 +1006,10 @@
   var outfit = null;  // what the scene being drawn wears: a list of { name, h, kind }
   // Scenes that come dressed already, and what they can still wear.
   var DRESSED = { snowball: ["glasses"], moon: ["glasses", "bowtie"], aladdin: ["glasses"], cactus: ["glasses", "bowtie"], frogprince: ["glasses", "bowtie"] };
+  var GLASSES_CHANCE = 0.33;  // how often glasses are among the choices
   function dressUp(h, scene) {
-    var names = shuffle(Object.keys(OUTFITS)).filter(function (name) { return !DRESSED[scene] || DRESSED[scene].indexOf(name) >= 0; }).slice(0, pick([0, 0, 1, 1, 1, 2]));
+    var glasses = Math.random() < GLASSES_CHANCE;
+    var names = shuffle(Object.keys(OUTFITS)).filter(function (name) { return (name !== "glasses" || glasses) && (!DRESSED[scene] || DRESSED[scene].indexOf(name) >= 0); }).slice(0, pick([0, 0, 1, 1, 1, 2]));
     return names.map(function (name, i) { return { name: name, h: step(h, 1 + i), kind: randInt(0, 11) }; });
   }
 
