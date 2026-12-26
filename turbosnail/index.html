@@ -51,6 +51,8 @@
   // ---- Tunables ----
   var TURN_MS      = 20000; // each family of creatures arrives for this long
   var MAX_CREATURES = 8;    // when more arrive, the oldest leaves
+  var MAX_VOICES   = 6;     // sounds playing at once
+  var VOLUME       = 0.75;  // overall loudness, 0 to 1
 
   var TAU = Math.PI * 2;
   function rand(a, b) { return a + Math.random() * (b - a); }
@@ -61,6 +63,195 @@
     return list;
   }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  // ==================================================================
+  //  VOICES
+  //  Each maker takes a pitch multiplier (small creatures are higher) and
+  //  returns { len: seconds, fn: function (t) returning a sample }.
+  //  Every creature gets one voice when it's made and keeps it for life.
+  // ==================================================================
+  function decay(t, attack, d) { return t < 0 ? 0 : Math.min(1, t / attack) * Math.exp(-t / d); }
+  function noise() { return Math.random() * 2 - 1; }
+  function osc(type, sr) {
+    var ph = 0;
+    return function (f) {
+      ph = (ph + f / sr) % 1;
+      return type === "sine" ? Math.sin(TAU * ph) : type === "saw" ? 2 * ph - 1 : type === "square" ? (ph < 0.5 ? 1 : -1) : 1 - 4 * Math.abs(ph - 0.5);
+    };
+  }
+  function filter(sr) {
+    var low = 0, band = 0;
+    return function (x, cutoff, q) {
+      var f = 2 * Math.sin(Math.PI * Math.min(cutoff, sr / 7) / sr), high = x - low - q * band;
+      band += f * high; low += f * band;
+      return { low: low, band: band };
+    };
+  }
+  function semis(n) { return Math.pow(2, n / 12); }
+  var SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
+
+  // Something like speech: a few syllables, each gliding in pitch and vowel.
+  var VOWELS = { a: [800, 1250], e: [480, 2000], i: [310, 2300], o: [480, 850], u: [330, 700], m: [220, 500] };
+  function speak(sr, words, type, breath) {
+    var o = osc(type, sr), f1 = filter(sr), f2 = filter(sr), len = 0;
+    words.forEach(function (w) { w.at = len; len += w.d + w.gap; });
+    var k = 0;
+    return { len: len, fn: function (t) {
+      while (k < words.length - 1 && t >= words[k + 1].at) k++;
+      var w = words[k], p = Math.min(1, (t - w.at) / w.d), a = VOWELS[w.v[0]], b = VOWELS[w.v[1]];
+      var x = p < 1 ? (o((w.f + (w.to - w.f) * p) * (1 + 0.015 * Math.sin(TAU * 6 * t))) + breath * noise()) * Math.min(1, p * 12, (1 - p) * 5) : 0;
+      return f1(x, a[0] + (b[0] - a[0]) * p, 0.14).band + 0.7 * f2(x, a[1] + (b[1] - a[1]) * p, 0.12).band;
+    } };
+  }
+  // A few separate notes, each with its own start time.
+  function notes(list, ring, tone) {
+    var end = 0;
+    list.forEach(function (n) { end = Math.max(end, n.at); });
+    return { len: end + ring * 4, fn: function (t) {
+      var s = 0;
+      for (var i = 0; i < list.length; i++) if (t > list[i].at && t < list[i].at + ring * 5) s += tone(list[i].f, t - list[i].at) * decay(t - list[i].at, 0.003, ring);
+      return s;
+    } };
+  }
+
+  var VOICES = {
+    babble: function (sr, k) {  // "wa-bee-oh!"
+      var words = [], f = rand(190, 300) * k;
+      for (var i = randInt(1, 3); i >= 0; i--) words.push({ f: f * rand(0.8, 1.3), to: f * rand(0.8, 1.6), v: pick(["ua", "ie", "oa", "iu", "ao", "ei"]), d: rand(0.1, 0.2), gap: rand(0.01, 0.05) });
+      return speak(sr, words, "saw", 0.05);
+    },
+    giggle: function (sr, k) {
+      var words = [], f = rand(280, 420) * k, v = pick(["ee", "aa", "ie", "oo"]), drop = rand(-0.05, 0.04);
+      for (var i = 0, n = randInt(4, 7); i < n; i++) words.push({ f: f * (1.15 + drop * i), to: f * (0.95 + drop * i), v: v, d: 0.075, gap: 0.045 });
+      return speak(sr, words, "saw", 0.25);
+    },
+    tweet: function (sr, k) {
+      var n = randInt(2, 5), step = rand(0.1, 0.16), calls = [], o = osc("sine", sr), base = rand(1500, 2300) * k;
+      for (var i = 0; i < n; i++) calls.push({ f: base * rand(0.8, 1.3), slide: rand(-0.4, 0.5), trill: pick([0, 0, 30, 42]) });
+      return { len: n * step, fn: function (t) {
+        var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step, c = calls[i], d = step * 0.75;
+        return u > d ? 0 : o(c.f * (1 + c.slide * u / d + (c.trill ? 0.1 * Math.sin(TAU * c.trill * u) : 0))) * Math.sin(Math.PI * u / d);
+      } };
+    },
+    chitter: function (sr, k) {
+      var n = randInt(2, 4), step = rand(0.13, 0.2), f = rand(900, 1500) * k, buzz = rand(28, 48), o = osc("triangle", sr);
+      return { len: n * step, fn: function (t) {
+        var u = (t % step) / step;
+        return u > 0.7 ? 0 : o(f * (1 + 0.3 * u)) * Math.pow(0.5 + 0.5 * Math.cos(TAU * buzz * t), 3) * Math.sin(Math.PI * u / 0.7);
+      } };
+    },
+    spook: function (sr, k) {  // a friendly "wooOOoo"
+      var f = rand(300, 430) * k, len = rand(0.8, 1.2), up = rand(0.3, 0.8), o = osc("sine", sr), o2 = osc("triangle", sr), flt = filter(sr);
+      return { len: len, fn: function (t) {
+        var p = t / len, now = f * (1 + up * Math.sin(Math.PI * p) + 0.025 * Math.sin(TAU * 5.5 * t));
+        return (o(now) + 0.3 * o2(now) + flt(noise(), now * 2, 0.4).band * 0.12) * Math.min(1, t / 0.08, (1 - p) * 4);
+      } };
+    },
+    chime: function (sr, k) {
+      var list = [], f = rand(480, 700) * k;
+      for (var i = 0, n = randInt(2, 4); i < n; i++) list.push({ at: i * 0.1, f: f * semis(pick(SCALE)) });
+      return notes(list, 0.22, function (f, u) { return Math.sin(TAU * f * u) + 0.35 * Math.sin(TAU * f * 2.76 * u) * Math.exp(-u / 0.06); });
+    },
+    whistle: function (sr, k) {
+      var a = rand(450, 800) * k, b = a * rand(1.5, 2.4), len = rand(0.4, 0.8), shape = randInt(0, 2), o = osc("sine", sr);
+      return { len: len, fn: function (t) {
+        var p = t / len, x = shape === 0 ? p : shape === 1 ? 1 - p : Math.sin(Math.PI * p);
+        return o((a + (b - a) * x) * (1 + 0.02 * Math.sin(TAU * 8 * t))) * Math.min(1, t / 0.03, (1 - p) * 6);
+      } };
+    },
+    boop: function (sr, k) {
+      var list = [], f = rand(260, 400) * k, step = rand(0.09, 0.15);
+      for (var i = 0, n = randInt(2, 5); i < n; i++) list.push({ at: i * step, f: f * semis(pick(SCALE)) });
+      return notes(list, 0.07, function (f, u) { return Math.sin(TAU * f * u) + 0.33 * Math.sin(TAU * f * 3 * u) + 0.15 * Math.sin(TAU * f * 5 * u); });
+    },
+    ribbit: function (sr, k) {
+      var n = randInt(1, 2), f = rand(420, 620) * k, pulse = rand(40, 58), each = 0.36, o = osc("saw", sr), flt = filter(sr);
+      return { len: n * each, fn: function (t) {
+        var u = t % each, second = u > 0.13, v = second ? u - 0.13 : u, d = second ? 0.17 : 0.09;
+        return flt(v > d ? 0 : o(pulse * (second ? 1.5 : 1)) * Math.sin(Math.PI * v / d), f * (second ? 1.35 + v : 1), 0.12).band;
+      } };
+    },
+    hum: function (sr, k) {  // a big soft "mm-hmm"
+      var f = rand(130, 180) * k, up = rand(1.1, 1.5);
+      return speak(sr, [{ f: f * 1.1, to: f, v: "mu", d: 0.2, gap: 0.04 }, { f: f, to: f * up, v: pick(["uo", "mo", "um"]), d: rand(0.25, 0.4), gap: 0.02 }], "triangle", 0.02);
+    },
+    sparkle: function (sr, k) {
+      var list = [], f = rand(800, 1100) * k, up = pick([-1, 1]), n = randInt(5, 8);
+      for (var i = 0; i < n; i++) list.push({ at: i * 0.05, f: f * semis(SCALE[up > 0 ? i % 8 : (n - 1 - i) % 8]) });
+      return notes(list, 0.1, function (f, u) { return Math.sin(TAU * f * u); });
+    },
+    bloop: function (sr, k) {
+      var n = randInt(2, 5), step = rand(0.08, 0.15), f = [], o = osc("sine", sr);
+      for (var i = 0; i < n; i++) f.push(rand(260, 560) * k);
+      return { len: n * step + 0.05, fn: function (t) {
+        var i = Math.min(n - 1, Math.floor(t / step)), u = t - i * step;
+        return o(f[i] * (1 + 9 * u)) * decay(u, 0.004, 0.035);
+      } };
+    }
+  };
+
+  // Render a voice to samples, evening out loudness between kinds.
+  function renderVoice(name, pitch) {
+    var sr = SAMPLE_RATE, v = VOICES[name](sr, pitch), n = Math.floor(v.len * sr), out = new Float32Array(n);
+    var peak = 1e-6, loud = 1e-6, sum = 0, win = Math.floor(sr * 0.05), i;
+    for (i = 0; i < n; i++) {
+      var s = out[i] = v.fn(i / sr) * Math.min(1, (n - i) / (sr * 0.02));
+      peak = Math.max(peak, Math.abs(s));
+      sum += s * s;
+      if (i % win === win - 1) { loud = Math.max(loud, Math.sqrt(sum / win)); sum = 0; }
+    }
+    var gain = Math.min(0.95 / peak, 0.3 / loud);
+    for (i = 0; i < n; i++) out[i] *= gain;
+    return out;
+  }
+
+  // ---- Audio engine ----
+  var AudioCtx = window.AudioContext || window.webkitAudioContext;
+  var audioCtx = null, master = null, voices = 0, SAMPLE_RATE = 44100;
+
+  function initAudio() {
+    if (!AudioCtx || audioCtx) return;
+    audioCtx = new AudioCtx();
+    master = audioCtx.createGain();
+    master.gain.value = 0.5;
+    var squash = audioCtx.createDynamicsCompressor(), out = audioCtx.createGain();
+    out.gain.value = VOLUME;  // last, so the compressor doesn't undo it
+    master.connect(squash);
+    squash.connect(out);
+    out.connect(audioCtx.destination);
+  }
+  // iPad Safari only reliably starts audio at the end of a touch, and may
+  // stop it when the app is left. Whoever spoke last is heard once it starts.
+  var waiting = null;
+  function wakeAudio() {
+    if (!audioCtx || audioCtx.state === "running") return;
+    var p = audioCtx.resume();
+    if (p && p.then) p.then(function () {
+      var w = waiting;
+      waiting = null;
+      if (w && audioCtx.state === "running" && performance.now() - w.at < 1500) say(w.who, 1, 1);
+    }, function () {});
+  }
+  function say(who, loudness, rate) {
+    who.talk = who.voiceLen / rate;  // the mouth moves even when silent
+    if (!audioCtx) return;
+    if (audioCtx.state !== "running") { waiting = { who: who, at: performance.now() }; return; }
+    if (voices >= MAX_VOICES) return;
+    if (!who.buffer) {
+      who.buffer = audioCtx.createBuffer(1, who.samples.length, SAMPLE_RATE);
+      who.buffer.getChannelData(0).set(who.samples);
+      who.samples = null;
+    }
+    var src = audioCtx.createBufferSource(), gain = audioCtx.createGain();
+    src.buffer = who.buffer;
+    src.playbackRate.value = rate;
+    gain.gain.value = loudness;
+    src.connect(gain);
+    gain.connect(master);
+    voices++;
+    src.onended = function () { voices--; };
+    src.start(0);
+  }
 
   // ==================================================================
   //  DRAWING
@@ -232,21 +423,21 @@
   };
 
   // ---- Families: add, remove or edit freely ----
-  // A family shares a body and a way of moving. Everything else is random
-  // for each creature.
+  // A family shares a body, a way of moving and a kind of voice. Everything
+  // else is random for each creature.
   var FAMILIES = {
-    blobs:     { body: "blob",  limbs: ["feet", "none"], move: "hop" },
-    fuzzies:   { body: "fuzzy", limbs: ["legs"],         move: "walk" },
-    birds:     { body: "egg",   limbs: ["wings"],        move: "fly", beak: true, tops: ["none", "tuft", "crown"] },
-    bugs:      { body: "bug",   limbs: ["bugLegs"],      move: "scurry", tops: ["antennae"], marks: ["spots", "bars", "half"] },
-    ghosts:    { body: "ghost", limbs: ["none"],         move: "float" },
-    jellies:   { body: "dome",  limbs: ["tentacles"],    move: "pulse", tops: ["none", "crown"] },
-    worms:     { body: "worm",  limbs: ["tail"],         move: "scurry", marks: ["plain"], tops: ["antennae", "horns", "none", "ears"] },
-    rollers:   { body: "box",   limbs: ["wheels"],       move: "walk", tops: ["antennae", "propeller", "none"] },
-    frogs:     { body: "squat", limbs: ["frogLegs"],     move: "leap", eyes: ["high"], tops: ["none"], marks: ["plain", "spots", "belly"] },
-    monsters:  { body: "pear",  limbs: ["feet", "legs"], move: "stomp", eyes: ["one", "three", "odd"], tops: ["horns", "spikes", "tuft"], big: 1.25 },
-    starfish:  { body: "star",  limbs: ["none"],         move: "tumble", tops: ["none"], marks: ["plain", "spots", "swirl"] },
-    octopuses: { body: "head",  limbs: ["octo"],         move: "walk" }
+    blobs:     { body: "blob",  limbs: ["feet", "none"], move: "hop",    voice: "babble" },
+    fuzzies:   { body: "fuzzy", limbs: ["legs"],         move: "walk",   voice: "giggle" },
+    birds:     { body: "egg",   limbs: ["wings"],        move: "fly",    voice: "tweet", beak: true, tops: ["none", "tuft", "crown"] },
+    bugs:      { body: "bug",   limbs: ["bugLegs"],      move: "scurry", voice: "chitter", tops: ["antennae"], marks: ["spots", "bars", "half"] },
+    ghosts:    { body: "ghost", limbs: ["none"],         move: "float",  voice: "spook" },
+    jellies:   { body: "dome",  limbs: ["tentacles"],    move: "pulse",  voice: "chime", tops: ["none", "crown"] },
+    worms:     { body: "worm",  limbs: ["tail"],         move: "scurry", voice: "whistle", marks: ["plain"], tops: ["antennae", "horns", "none", "ears"] },
+    rollers:   { body: "box",   limbs: ["wheels"],       move: "walk",   voice: "boop", tops: ["antennae", "propeller", "none"] },
+    frogs:     { body: "squat", limbs: ["frogLegs"],     move: "leap",   voice: "ribbit", eyes: ["high"], tops: ["none"], marks: ["plain", "spots", "belly"] },
+    monsters:  { body: "pear",  limbs: ["feet", "legs"], move: "stomp",  voice: "hum", eyes: ["one", "three", "odd"], tops: ["horns", "spikes", "tuft"], big: 1.25 },
+    starfish:  { body: "star",  limbs: ["none"],         move: "tumble", voice: "sparkle", tops: ["none"], marks: ["plain", "spots", "swirl"] },
+    octopuses: { body: "head",  limbs: ["octo"],         move: "walk",   voice: "bloop" }
   };
 
   // Things a creature does when it's touched or something happens nearby.
@@ -273,6 +464,7 @@
     var f = FAMILIES[familyName], scheme = SCHEMES[schemeNames[Math.floor(turn + 0.5) % schemeNames.length]];
     var k = randInt(0, scheme.length - 1), size = rand(0.75, 1.2), n = scheme.length, spots = [];
     for (var i = 0; i < 7; i++) spots.push([rand(-0.9, 0.9), rand(-0.9, 0.9), rand(0.1, 0.24)]);
+    var samples = renderVoice(f.voice, 1 / Math.sqrt(size * (f.big || 1)) * rand(0.92, 1.08));
     return {
       family: familyName, f: f, size: size * (f.big || 1),
       colors: [scheme[k], scheme[(k + 1) % n], scheme[(k + 2) % n]],
@@ -280,6 +472,7 @@
       top: pick(f.tops || Object.keys(TOPS)), mark: pick(f.marks || Object.keys(MARKS)),
       eyes: pick(f.eyes || ["one", "two", "two", "odd", "three", "wide"]), smile: pick([0.2, 0.3, 0.42]), teeth: Math.random() < 0.35,
       trick: pick(Object.keys(TRICKS)), spots: spots,
+      samples: samples, voiceLen: samples.length / SAMPLE_RATE, buffer: null,
       x: 0, y: 0, vx: 0, vy: 0, goal: null, pace: rand(0.8, 1.25), side: pick([-1, 1]), turnedTo: 0,
       t: rand(0, 9), step: rand(0, 6), age: 0, air: 0, blink: rand(1, 4), talk: 0, act: null, wait: 0, leaving: 0
     };
@@ -290,8 +483,6 @@
 
   function radius(c) { return c.size * S * 0.085; }
   function here() { return party.filter(function (c) { return !c.leaving; }); }
-
-  function say(who) { who.talk = 0.5; }  // the mouth moves, silently for now
 
   function arrive(x, y) {
     var c = next || makeCreature();
@@ -471,10 +662,13 @@
     if (!running) {
       running = true;
       document.getElementById("overlay").className = "hidden";
+      initAudio();
     }
     tapAt(e.clientX, e.clientY);
   }
   window.addEventListener("pointerdown", down);
+  window.addEventListener("touchend", wakeAudio);
+  window.addEventListener("click", wakeAudio);
   // Stop Safari scrolling, zooming or opening menus under small hands.
   document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
   document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
