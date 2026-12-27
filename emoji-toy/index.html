@@ -412,7 +412,7 @@
     if (o.act) {
       o.move = "act"; o.life = rand(ACT_LIFE[0], ACT_LIFE[1]); o.loud = idle ? IDLE_LEVEL : 1;
       o.face = Math.random() < 0.5 ? -1 : 1; o.turn = o.face; o.lift = 0; o.dx = 0; o.sx = o.sy = 1; o.wait = 0.8;
-      o.head = "🐶🐱🐰🐸".indexOf(ALL[i].e) >= 0;  // just a face, seen from the front
+      o.head = "🐶🐱🐰🐸".indexOf(ALL[i].e) >= 0 || o.act.front === true || (o.act.front || "").indexOf(ALL[i].e) >= 0;  // just a face, seen from the front
       does(o, "hello");
       o.act.start(o);
     }
@@ -506,8 +506,9 @@
   //  ANIMALS THAT ACT LIKE THEMSELVES
   //  An animal has its emoji, a voice, a start (bring its favorite
   //  things) and a step, run every frame. does(o, mode) changes what it's
-  //  doing; the step gets u, the seconds since then. Animals not listed
-  //  here hop about like before.
+  //  doing; the step gets u, the seconds since then. front lists the
+  //  ones that are just a face, seen from the front, so they aren't
+  //  flipped to go right. Animals not listed here hop about like before.
   // ==================================================================
   var ACTS = {}, actOf = {}, placeOf = {};
   function plain(e) { return e.replace(/\uFE0F/g, ""); }
@@ -1123,6 +1124,67 @@
     }
   });
 
+  // ---- Mouse: scurries to cheese, and hides behind anyone bigger ----
+  addVoice("squeak", 0.4, function (v, f, t) {
+    var b = near(f, 1500);
+    [0, 0.11].forEach(function (d) { cry(v, "sine", t + d, 0.07, 0.35, [b, b * 1.25, b * 1.1]); });
+  });
+  // Wander from place to place; true on each arrival. It has its own
+  // clock, so a hand in the way only costs it a few seconds.
+  function wander(o, dt, speed, near, far) {
+    var t = clock();
+    if (!o.to || t - o.toAt > 4) { o.to = spot(o, near || 0.2, far || 0.45); o.toAt = t; }
+    var dx = o.to.x - o.x, dy = o.to.y - o.y, d = Math.hypot(dx, dy), step = speed * S * dt;
+    if (Math.abs(dx) > S * 0.02) o.face = dx > 0 ? 1 : -1;
+    if (d <= step) { o.x = o.to.x; o.y = o.to.y; o.to = null; return true; }
+    o.x += dx / d * step; o.y += dy / d * step;
+    return false;
+  }
+  function bringCheese(o) { var p = spot(o, 0.3, 0.55); o.cheese = bring(o, "🧀", p.x, p.y, S * 0.09); }
+  act("mouse", "🐭 🐁", {
+    voice: "squeak",
+    front: "🐭",
+    start: function (o) { o.size *= 0.75; o.hidAt = -9; bringCheese(o); },
+    step: function (o, u, dt, t) {
+      var c = o.cheese, b, k;
+      if (o.mode === "scurry" && t - o.hidAt > 5) {
+        b = nearest(o, others(o).filter(function (x) { return x.size > o.size * 1.3 && Math.hypot(x.x - o.x, x.y - o.y) < S * 0.4; }));
+        if (b) { o.cover = b; o.hidAt = t; say(o, "squeak", 0.5); does(o, "hide"); }
+      }
+      switch (o.mode) {
+        case "hello":
+          o.sx = 1 + 0.06 * Math.sin(u * 50);
+          if (u > 0.4) does(o, "scurry");
+          break;
+        case "scurry":  // dash, stop and sniff, dash
+          if (!there(c)) { bringCheese(o); c = o.cheese; if (!c) { trot(o, u, 30, 0.05); wander(o, dt, 0.5); break; } }
+          k = u % 0.6;
+          if (k > 0.35) { o.sx = 1 + 0.05 * Math.sin(u * 60); break; }  // whiskers twitch
+          trot(o, u, 30, 0.05);
+          if (go(o, c.x + (o.head ? 0 : (o.x < c.x ? -1 : 1) * o.size * 0.4), c.y - (o.head ? o.size * 0.3 : 0), 0.9, dt)) { o.face = o.x < c.x ? 1 : -1; does(o, "nibble"); }
+          break;
+        case "nibble":
+          if (!there(c) || Math.hypot(c.x - o.x, c.y - o.y) > o.size * 0.9) { does(o, "scurry"); break; }
+          o.lift = -Math.abs(Math.sin(u * 18)) * o.size * 0.04;
+          if (u > 0.15 && counts(o, Math.floor((u - 0.15) / 0.22))) {
+            c.left -= 0.17; say(o, "crunch", 0.35); sparkle(c.x, c.y, "#ffd84a", 2);
+            if (o.count % 3 === 0) say(o, "squeak", 0.4);
+          }
+          break;
+        case "hide":  // tucked in behind, peeking out now and then
+          b = o.cover;
+          if (!b || b.end || b.gone || u > 3.2) { does(o, "scurry"); break; }
+          o.under = true;
+          k = o.x < b.x ? -1 : 1;
+          go(o, b.x + k * b.size * 0.18, b.y - b.size * 0.08, 1.1, dt);
+          o.face = -k;
+          o.dx = k * Math.max(0, Math.sin(u * 2.2 - 1)) * b.size * 0.3;
+          if (u > 1 && counts(o, Math.floor((u - 1) / 1.4))) say(o, "squeak", 0.45);
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
@@ -1168,7 +1230,7 @@
         o.y -= S * 0.03 * dt;
         break;
       case "act":
-        o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1;
+        o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1; o.under = false;
         o.act.step(o, Math.max(0, t - o.modeAt), dt, t);
         o.turn += (o.face - o.turn) * Math.min(1, dt * 20);
         o.x = insideX(o.x, s * 0.45); o.y = insideY(o.y, s * 0.45);
@@ -1328,7 +1390,8 @@
       ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
     });
     smalls.forEach(function (o) { if (!o.heldBy) drawSmall(o, t); });
-    bigs.forEach(function (o) { drawBig(o, t); });
+    bigs.forEach(function (o) { if (o.under) drawBig(o, t); });  // hiding behind the others
+    bigs.forEach(function (o) { if (!o.under) drawBig(o, t); });
     smalls.forEach(function (o) { if (o.heldBy) drawSmall(o, t); });  // in front of whoever carries it
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
