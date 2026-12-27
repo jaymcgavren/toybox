@@ -2860,6 +2860,37 @@
     }
   });
 
+  // ---- Flamingo: balances on one leg, dips for food, and marches in step ----
+  act("flamingo", "🦩", {
+    voice: "squawk",
+    step: function (o, u, dt, t) {
+      var lead;
+      switch (o.mode) {
+        case "hello": case "balance":  // wobbling, just a little
+          o.rot = 0.06 * Math.sin(u * 2.3) + 0.03 * Math.sin(u * 5.1);
+          if (u > 2.5) does(o, "dip");
+          break;
+        case "dip":
+          o.rot = o.face * 0.5 * Math.sin(clamp(u / 1.2, 0, 1) * Math.PI);
+          if (u > 0.5 && counts(o, 0)) sparkle(o.x + o.face * o.size * 0.4, o.y + o.size * 0.4, "#ffb0d0", 6);
+          if (u > 1.3) {
+            o.dir = o.x < W / 2 ? 1 : -1;
+            others(o, "flamingo").forEach(function (b) { if (b.mode !== "march") { b.dir = o.dir; does(b, "march"); } });
+            does(o, "march");
+          }
+          break;
+        case "march":  // all in step, high knees
+          o.face = o.dir;
+          o.lift = Math.abs(Math.sin(t * 6)) * o.size * 0.08;
+          o.rot = 0.08 * Math.sin(t * 6);
+          o.x += o.dir * S * 0.12 * dt;
+          if (counts(o, Math.floor(t * 6 / Math.PI))) say(o, "clop", 0.3);
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6 || u > 3.5) { say(o, "squawk", 0.4); does(o, "balance"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
