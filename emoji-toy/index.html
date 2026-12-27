@@ -3355,6 +3355,42 @@
     }
   });
 
+  // ---- Ladybug: crawls about, then flies off to a leaf, or to a resting hand ----
+  act("ladybug", "🐞", {
+    voice: "flutter",
+    start: function (o) { o.size *= 0.6; },
+    step: function (o, u, dt, t) {
+      var h;
+      switch (o.mode) {
+        case "hello": case "crawl":
+          o.onHand = false;
+          trot(o, u, 20, 0.02);
+          wander(o, dt, 0.08, 0.1, 0.25);
+          if (u > 3) {
+            o.hand = hands.length ? nearest(o, hands) : null;
+            if (!o.hand) { var p = spot(o, 0.3, 0.5); o.leaf = bring(o, "🍃", p.x, p.y, S * 0.09); }
+            o.onHand = !!o.hand;
+            does(o, "fly");
+          }
+          break;
+        case "fly":  // wings open, a little buzz
+          h = o.hand;
+          o.sx = 1 + 0.2 * Math.sin(t * 40);
+          o.lift = S * 0.04 * Math.min(1, u / 0.3);
+          o.to = h ? { x: h.x - h.r * 0.2, y: h.y - h.r * 0.4 } : there(o.leaf) ? { x: o.leaf.x, y: o.leaf.y - o.size * 0.2 } : o.to || spot(o, 0.3, 0.5);
+          if (counts(o, 0)) say(o, "flutter", 0.4);
+          if (go(o, o.to.x, o.to.y, 0.4, dt)) { sparkle(o.x, o.y, "#ff6b6b", 6); does(o, h ? "sit" : "crawl"); }
+          break;
+        case "sit":  // on the hand, very still
+          h = hands.length ? nearest(o, hands) : null;
+          if (!h || u > 4) { o.onHand = false; does(o, "crawl"); break; }
+          o.x += (h.x - h.r * 0.2 - o.x) * Math.min(1, dt * 5); o.y += (h.y - h.r * 0.4 - o.y) * Math.min(1, dt * 5);
+          if (counts(o, Math.floor(u / 1.5))) sound("glass", 8, 0.25 * o.loud, panAt(o.x), 0, true);
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
