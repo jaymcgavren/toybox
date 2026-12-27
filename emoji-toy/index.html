@@ -2187,6 +2187,45 @@
     }
   });
 
+  // ---- Rhino: trots about with a little bird on its back, and gives a snort ----
+  addVoice("snort", 0.4, function (v, f, t) { hiss(v, t, 0.06, 0.6, "bandpass", 500); hiss(v, t + 0.12, 0.05, 0.5, "bandpass", 450); });
+  act("rhino", "🦏", {
+    voice: "snort",
+    start: function (o) {
+      o.size *= 1.2;
+      var q = o.bird = bring(o, "🐦", o.x, o.y - o.size * 0.5, S * 0.07);
+      if (q) q.also = function (q, t, dt) {
+        q.toss = null;
+        q.x += (o.x + o.dx + o.turn * o.size * 0.08 - q.x) * Math.min(1, dt * 15);
+        q.y += (o.y - o.size * 0.34 - o.lift - q.y) * Math.min(1, dt * 15);
+        q.sx = o.face > 0 ? -1 : 1;
+        q.rot = o.rot;
+        q.lift = (q.lift || 0) * 0.85;  // a little bounce at each step
+      };
+    },
+    step: function (o, u, dt, t) {
+      var q = o.bird;
+      switch (o.mode) {
+        case "hello": case "trot":  // heavy, bouncy steps
+          o.lift = Math.abs(Math.sin(u * 7)) * o.size * 0.05;
+          o.rot = 0.05 * Math.sin(u * 7);
+          if (u > 0.4 && counts(o, Math.floor(u * 7 / Math.PI))) {
+            say(o, "stomp", 0.4);
+            if (there(q)) q.lift = o.size * 0.05;
+          }
+          wander(o, dt, 0.2, 0.25, 0.5);
+          if (u > 3) does(o, "snort");
+          break;
+        case "snort":
+          o.rot = -o.face * 0.12 * Math.sin(clamp(u / 0.5, 0, 1) * Math.PI);
+          if (counts(o, 0)) { say(o, "snort", 0.7); for (var k = 0; k < 6; k++) bits.push({ x: o.x + o.face * o.size * 0.45, y: o.y, vx: o.face * S * rand(0.1, 0.25), vy: -S * rand(0, 0.1), life: 0.6, age: 0, r: S * 0.012, c: "#e8e0d0" }); }
+          if (u > 0.6 && counts(o, 1) && there(q)) { poke(q); say(o, "tweet", 0.5); puff(o, "🎵", 1); }
+          if (u > 1.5) does(o, "trot");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
