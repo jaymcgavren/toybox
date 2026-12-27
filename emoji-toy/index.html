@@ -5688,6 +5688,79 @@
     }
   });
 
+  // ---- Toys: a yo-yo, a kite, dice, stacking blocks, nesting dolls, a teddy and more ----
+  act("toy", "🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎯 🎮 🕹! 🃏 🀄 🎴 ♠! ♥! ♦! ♣! ♟! 🔮 🪄 🧱 🪩", {
+    voice: "pop",
+    front: true,
+    start: function (o) {
+      var e = plain(ALL[o.i].e);
+      o.kind = { "🪀": "yoyo", "🪁": "kite", "🎲": "dice", "🧩": "puzzle", "🧸": "teddy", "🪅": "pinata", "🪆": "dolls", "🧱": "blocks", "🪩": "disco", "🎮": "game", "🕹": "game", "🔮": "glow", "🪄": "glow", "🎯": "glow" }[e] || "cards";
+      o.y0 = o.y;
+    },
+    step: function (o, u, dt, t) {
+      var k, p;
+      switch (o.kind) {
+        case "yoyo":  // down on its string, and back up
+          k = (u % 1.4) / 1.4;
+          o.lift = -Math.sin(k * Math.PI) * S * 0.3; o.rot = u * 12;
+          for (var n = 0; n < 4; n++) bits.push({ x: o.x, y: o.y - o.size * 0.5 + (-o.lift) * n / 4 - S * 0.1, vx: 0, vy: 0, life: 0.05, age: 0, r: S * 0.004, c: "#ffffff" });
+          if (counts(o, Math.floor(u / 1.4))) say(o, "whee", 0.3);
+          break;
+        case "kite":  // high up, tugging and swooping on its string
+          o.y += (S * 0.25 - o.y) * Math.min(1, dt);
+          o.dx = Math.sin(t * 1.3) * S * 0.1; o.lift = Math.sin(t * 2.1) * S * 0.04; o.rot = 0.3 * Math.sin(t * 2);
+          if (Math.random() < 0.6) bits.push({ x: o.x + o.dx * Math.random(), y: o.y + o.size * 0.4 + Math.random() * S * 0.4, vx: 0, vy: 0, life: 0.1, age: 0, r: S * 0.004, c: "#ffffff" });
+          if (counts(o, Math.floor(u / 2))) say(o, "whoo", 0.3);
+          break;
+        case "dice":  // tumble, tumble, stop
+          k = u % 2.5;
+          if (k < 1) { o.rot = k * 14; o.lift = Math.abs(Math.sin(k * 9)) * o.size * 0.2 * (1 - k); o.x += Math.cos(u) * S * 0.2 * dt; }
+          else o.rot = Math.round(o.rot / (Math.PI / 2)) * (Math.PI / 2);
+          if (counts(o, Math.floor(u * 9 / Math.PI)) && k < 1) say(o, "block", 0.35);
+          break;
+        case "puzzle":  // a second piece slides in and clicks on
+          if (once(o, "piece")) { p = o.piece = bring(o, "🧩", o.x + S * 0.3, o.y, o.size * 0.95); if (p) { p.x = insideX(o.x + S * 0.3, S * 0.1); p.y = o.y; } }
+          p = o.piece;
+          if (there(p) && u > 1 && !p.done) { toss(p, o.x + o.size * 0.62, o.y, 0.8, 0.05); p.done = true; }
+          if (u > 1.9 && once(o, "click")) { say(o, "block", 0.6); sparkle(o.x + o.size * 0.3, o.y, "#ffe07a", 10); poke(o); }
+          break;
+        case "teddy":  // a little hug for itself, and hearts
+          o.sx = 1 + 0.06 * Math.sin(t * 3); o.rot = 0.08 * Math.sin(t * 1.5);
+          if (counts(o, Math.floor(u / 1.5))) { puff(o, "💕", 1); say(o, "purr", 0.4); }
+          break;
+        case "pinata":  // swinging, and sweets tumble out
+          o.rot = 0.4 * Math.sin(t * 2.4);
+          if (counts(o, Math.floor(u / 0.8)) && u > 0.5) { p = bring(o, pick(["🍬", "🍭", "🍫", "🎊"]), o.x, o.y + o.size * 0.3, S * 0.05); if (p) { var s = spot(o, 0.15, 0.3); toss(p, s.x, Math.max(s.y, o.y + o.size * 0.3), 0.8, 0.1, 6); } say(o, "pop", 0.3); }
+          break;
+        case "dolls":  // each doll opens to a smaller one inside
+          if (counts(o, Math.floor(u / 0.8)) && o.count <= 3 && u > 0.5) { p = bring(o, "🪆", o.x, o.y, o.size * Math.pow(0.7, o.count)); if (p) { p.x = o.x; p.y = o.y; toss(p, insideX(o.x + o.count * o.size * 0.5, S * 0.05), o.y + o.size * 0.2, 0.5, 0.1); } sound("pop", 0, 0.4, panAt(o.x), 0, true); }
+          break;
+        case "blocks":  // more bricks hop on to make a tower
+          if (counts(o, Math.floor(u / 0.7)) && o.count <= 4 && u > 0.4) { p = bring(o, "🧱", o.x, o.y + o.size, o.size * 0.8); if (p) toss(p, o.x, o.y - o.count * o.size * 0.45, 0.5, 0.1); say(o, "block", 0.5); }
+          break;
+        case "disco":  // spinning, throwing colored lights about
+          o.rot += dt * 2;
+          if (Math.random() < 0.6) { k = rand(0, TAU); bits.push({ x: o.x, y: o.y, vx: Math.cos(k) * S * 0.6, vy: Math.sin(k) * S * 0.6, life: 0.8, age: 0, r: S * 0.008, c: pick(RAINBOW) }); }
+          if (counts(o, Math.floor(u / BEAT))) sound("kalimba", SONG[o.count % SONG.length] >= 0 ? SONG[o.count % SONG.length] : 0, 0.3, panAt(o.x), 0, true);
+          break;
+        case "game":  // beep boop, an old-fashioned tune
+          o.lift = Math.abs(Math.sin(t * 8)) * o.size * 0.03;
+          if (counts(o, Math.floor(u / 0.18))) sound("brass", [0, 4, 7, 9, 7, 4, 5, 2][o.count % 8], 0.25, panAt(o.x), 0, true);
+          break;
+        case "glow":  // a magic shimmer
+          o.sx = o.sy = 1 + 0.05 * Math.sin(t * 3);
+          if (Math.random() < 0.3) sparkle(o.x + rand(-0.3, 0.3) * o.size, o.y + rand(-0.3, 0.3) * o.size, pick(["#e0b0ff", "#b0d8ff", "#fff6b0"]), 1);
+          if (counts(o, Math.floor(u / 2))) say(o, "shimmer", 0.3);
+          break;
+        default:  // cards and pieces flip over and back
+          o.sx = Math.cos(u * 3);
+          o.lift = Math.abs(Math.sin(u * 3)) * o.size * 0.05;
+          if (counts(o, Math.floor(u * 3 / Math.PI))) say(o, "page", 0.4);
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
