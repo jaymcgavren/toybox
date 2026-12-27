@@ -6096,6 +6096,101 @@
     }
   });
 
+  // ---- Letters, numbers, shapes and flags ----
+  // Letters spell a short word, one at a time, and then the thing itself
+  // pops out. The letters are the emoji letter tiles, so they're added to
+  // the list of emoji, but never dealt out by themselves.
+  var LETTER = {};
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(function (c) { LETTER[c] = ALL.length; ALL.push({ e: decode(c), fam: 0 }); });
+  var WORDS = "CAT🐱 DOG🐶 SUN☀️ BUS🚌 PIG🐷 COW🐮 HAT🎩 CAR🚗 BEE🐝 FOX🦊 OWL🦉 EGG🥚 ANT🐜 BED🛏️ KEY🔑 PIE🥧 BOX📦 MAP🗺️ FISH🐟 STAR⭐ MOON🌙 CAKE🎂 BALL⚽ DUCK🦆 FROG🐸 BEAR🐻 TREE🌳 BOAT⛵ BOOK📖 SOCK🧦 KITE🪁 TRAIN🚂 APPLE🍎 HEART❤️ HORSE🐴 MOUSE🐭 SHEEP🐑 SNAIL🐌 TRUCK🚚 CLOCK⏰ DRUM🥁 MILK🥛 BIRD🐦 LION🦁 CRAB🦀 CORN🌽 SHOE👟 RAIN🌧️".split(" ");
+  var NUMBERS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"];
+  var SHAPES = [["🔴", "🟠", "🟡", "🟢", "🔵", "🟣"], ["🟥", "🟧", "🟨", "🟩", "🟦", "🟪"], ["🔸", "🔶", "🟠", "🟧"], ["🔹", "🔷", "🔵", "🟦"]];
+  function tile(o, i, x, y, size) {  // a letter, number or shape that stays as long as o does
+    if (i === undefined || !drawable(i)) return null;
+    var p = popSmall(x, y, i, 0, 0, 60, size);
+    p.rot = 0; p.lift = 0; p.left = 1; p.owner = o; p.step = stepThing;
+    return p;
+  }
+  act("signs", "🔠 🔡 🔤 🅰! 🆎 🅱! 🆑 🆒 🆓 ℹ! 🆔 Ⓜ! 🆕 🆖 🅾! 🆗 🅿! 🆙 🆚 #!⃣ *!⃣ 0!⃣ 1!⃣ 2!⃣ 3!⃣ 4!⃣ 5!⃣ 6!⃣ 7!⃣ 8!⃣ 9!⃣ 🔟 🔢 🔣 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼! ◻! ◾ ◽ ▪! ▫! 🔶 🔷 🔸 🔹 💠 🔘 🔳 🔲", {
+    voice: "bell",
+    front: true,
+    start: function (o) {
+      var e = plain(ALL[o.i].e);
+      o.kind = /🔠|🔡|🔤|🅰|🆎|🅱|🆑|🆒|🆓|ℹ|🆔|Ⓜ|🆕|🆖|🅾|🆗|🅿|🆙|🆚/.test(e) ? "word" : /\u20E3|🔟|🔢/.test(e) ? "count" : "shapes";
+      o.tiles = [];
+    },
+    step: function (o, u, dt, t) {
+      var n, list, x0, gap, i;
+      o.rot = 0.05 * Math.sin(t * 2);
+      switch (o.kind) {
+        case "word":  // C... A... T... CAT!
+          if (once(o, "pick")) {
+            o.word = pick(WORDS); o.letters = Array.from(o.word).filter(function (c) { return c >= "A" && c <= "Z"; });
+            o.thing = o.word.slice(o.letters.length);
+            o.spellable = o.letters.every(function (c) { return drawable(LETTER[c]); });
+            o.y = clamp(o.y, S * 0.25, H - S * 0.35);
+          }
+          gap = S * 0.11; x0 = clamp(o.x - (o.letters.length - 1) * gap / 2, gap, W - gap * o.letters.length);
+          n = Math.floor((u - 0.6) / 0.6);
+          if (o.spellable && u > 0.6 && n < o.letters.length && counts(o, n)) {  // one letter at a time
+            var p = tile(o, LETTER[o.letters[n]], x0 + n * gap, o.y + o.size * 0.7, S * 0.1);
+            if (p) { poke(p); o.tiles.push(p); }
+            sound("bell", 2 + n, 0.5 * o.loud, panAt(x0 + n * gap), 0, true);
+          }
+          if (u > 0.9 + o.letters.length * 0.6 && once(o, "thing")) {  // and there it is
+            var q = bring(o, o.thing, o.x, o.y + o.size * 0.7, S * 0.16);
+            if (q) { q.x = o.x; q.y = o.y + o.size * 0.7; toss(q, o.x, o.y + o.size * 0.7 + S * 0.16, 0.6, 0.35); }
+            sound("fanfare", 5, 0.5 * o.loud, panAt(o.x), 0, true); sparkle(o.x, o.y + o.size * 0.9, "#ffe07a", 14);
+            o.tiles.forEach(function (p, k) { p.pokeAt = t + k * 0.1; });
+          }
+          if (u > 4.5 + o.letters.length * 0.6) { o.tiles.forEach(function (p) { p.left = 0; }); o.tiles = []; o.done = {}; o.modeAt = clock(); o.count = 0; }
+          break;
+        case "count":  // one, two, three, four, five
+          n = Math.floor((u - 0.5) / 0.5);
+          gap = S * 0.11; x0 = clamp(o.x - 2 * gap, gap, W - gap * 5);
+          if (u > 0.5 && n < 5 && counts(o, n)) { var c = tile(o, placeOf[plain(NUMBERS[n])], x0 + n * gap, o.y + o.size * 0.7, S * 0.09); if (c) { c.lift = S * 0.05; poke(c); o.tiles.push(c); } sound("kalimba", n * 2, 0.5 * o.loud, panAt(x0 + n * gap), 0, true); }
+          o.tiles.forEach(function (p, k) { p.lift = Math.abs(Math.sin(t * 6 + k * 0.7)) * S * 0.03; });
+          if (u > 5) { o.tiles.forEach(function (p) { p.left = 0; }); o.tiles = []; o.modeAt = clock(); o.count = 0; }
+          break;
+        default:  // shapes line up in order, small to big or round the rainbow
+          if (once(o, "row")) {
+            list = pick(SHAPES); gap = S * 0.1; x0 = clamp(o.x - (list.length - 1) * gap / 2, gap, W - gap * list.length);
+            list.forEach(function (e, k) { var p = tile(o, placeOf[plain(e)], x0 + k * gap, o.y + o.size * 0.7, S * 0.07); if (p) { p.left = 0.1; o.tiles.push(p); } });
+          }
+          n = Math.floor(u / 0.35);
+          o.tiles.forEach(function (p, k) {
+            if (k <= n && p.left < 1) { p.left = 1; poke(p); sound("glass", k + 2, 0.35 * o.loud, panAt(p.x), 0, true); }
+            p.lift = Math.abs(Math.sin(t * 5 + k * 0.6)) * S * 0.02;
+          });
+          break;
+      }
+    }
+  });
+  // Flags wave, and a few more march along behind in a parade.
+  act("flag", "", {
+    voice: "fanfare",
+    front: true,
+    start: function (o) {
+      o.dir = o.x < W / 2 ? 1 : -1; o.line = [];
+      var flags = FAMILIES.filter(function (f) { return f.group === "flags"; }).reduce(function (a, f) { return a.concat(f.items); }, []);
+      for (var k = 0; k < 4; k++) {
+        var i = pick(flags), p = drawable(i) ? tile(o, i, o.x - o.dir * (k + 1) * S * 0.12, o.y, S * 0.08) : null;
+        if (!p) continue;
+        p.also = function (p, t, dt) { var n = o.line.indexOf(p); follow(p, n > 0 && there(o.line[n - 1]) ? o.line[n - 1] : o, t, dt); p.rot = 0.15 * Math.sin(t * 6 + n); };
+        o.line.push(p);
+      }
+    },
+    step: function (o, u, dt, t) {
+      o.face = o.dir;
+      o.rot = 0.12 * Math.sin(t * 6); o.sx = 1 + 0.06 * Math.sin(t * 9);  // flapping
+      o.lift = Math.abs(Math.sin(t * 6)) * o.size * 0.04;
+      o.x += o.dir * S * 0.12 * dt;
+      if (counts(o, Math.floor(u / 0.6))) sound("drum", 3, 0.3 * o.loud, panAt(o.x), 0, true);
+      if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { o.dir = -o.dir; sound("fanfare", 5, 0.35 * o.loud, panAt(o.x), 0, true); }
+    }
+  });
+  FAMILIES.forEach(function (f) { if (f.group === "flags") f.items.forEach(function (i) { actOf[i] = ACTS.flag; ACTS.flag.items.push(i); }); });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
