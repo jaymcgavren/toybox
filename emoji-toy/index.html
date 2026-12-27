@@ -3971,6 +3971,30 @@
     }
   });
 
+  // ---- Feeding a baby: rocks the baby, gives it a bottle, and sings it to sleep ----
+  var LULLABY = [4, 2, 0, 2, 4, 4, 4, 2, 2, 2, 4, 7, 7];
+  act("feeding", "🧑~🍼 👨~🍼 👩~🍼", {
+    voice: "kalimba",
+    front: true,
+    step: function (o, u, dt, t) {
+      var n;
+      switch (o.mode) {
+        case "hello": case "rock":  // gently side to side
+          o.rot = 0.15 * Math.sin(u * 2.2);
+          o.dx = Math.sin(u * 2.2) * o.size * 0.05;
+          n = Math.floor(u / 0.45);
+          if (n < LULLABY.length && counts(o, n)) sound("kalimba", LULLABY[n] / 2 + 1, 0.4 * o.loud, panAt(o.x), 0, true);
+          if (u > 0.5 && once(o, "milk")) puff(o, "🍼", 1);
+          if (u > LULLABY.length * 0.45 + 0.5) { puff(o, "💤", 1); puff(o, "💕", 1); does(o, "hush"); }
+          break;
+        case "hush":  // still and quiet now
+          o.rot = 0.04 * Math.sin(u * 1.5);
+          if (u > 2.5) does(o, "rock");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
