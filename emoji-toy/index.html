@@ -2668,6 +2668,35 @@
     }
   });
 
+  // ---- Kangaroo: bounces about in big hops, right over anyone in the way ----
+  act("kangaroo", "🦘", {
+    voice: "boing",
+    start: function (o) { o.hops = 0; },
+    step: function (o, u, dt, t) {
+      var b, dx, dy, d;
+      switch (o.mode) {
+        case "hello": case "stand":  // up tall, looking about
+          o.sy = 1.06;
+          if (u < (o.mode === "hello" ? 0.5 : 1.2)) break;
+          b = nearest(o, others(o).filter(function (x) { d = Math.hypot(x.x - o.x, x.y - o.y); return d > S * 0.12 && d < S * 0.4; }));
+          if (b && Math.random() < 0.5) { dx = b.x - o.x; dy = b.y - o.y; d = Math.hypot(dx, dy); o.over = b; o.to = { x: b.x + dx / d * S * 0.25, y: b.y + dy / d * S * 0.25 }; }
+          else { o.over = null; o.to = spot(o, 0.25, 0.4); }
+          o.to.x = insideX(o.to.x, o.size * 0.5); o.to.y = insideY(o.to.y, o.size * 0.5);
+          does(o, "bounce");
+          break;
+        case "bounce":
+          o.sy = 1.1; o.rot = o.face * -0.15;
+          if (o.over && u > 0.25 && counts(o, 0)) poke(o.over);
+          if (!leap(o, o.to.x, o.to.y, u, 0.55, o.over ? 0.32 : 0.22)) break;
+          o.hops++;
+          sound("boing", 2 + o.hops % 5, 0.5 * o.loud, panAt(o.x), 0, true);
+          if (o.hops % 4) { o.over = null; o.to = spot(o, 0.25, 0.4); o.to.x = insideX(o.to.x, o.size * 0.5); does(o, "bounce"); }
+          else does(o, "stand");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
