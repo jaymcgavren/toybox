@@ -5487,6 +5487,57 @@
     }
   });
 
+  // ---- Cooking: an egg into the pan, a bubbling pot, toast that pops up, popcorn ----
+  act("cooking", "🥚 🍳 🥘 🍲 🫕 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🍕 🍿 🧈", {
+    voice: "sizzle",
+    front: true,
+    start: function (o) {
+      var e = plain(ALL[o.i].e);
+      o.kind = e === "🥚" ? "egg" : /🍳/.test(e) ? "fry" : /🥘|🍲|🫕/.test(e) ? "pot" : e === "🍿" ? "pop" : /🍕|🥞|🧇/.test(e) ? "flip" : "toast";
+    },
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.kind) {
+        case "egg":  // a wobble, a hop into a pan, and it's a fried egg
+          if (u < 1) { o.rot = 0.2 * Math.sin(u * 25); break; }
+          if (u < 1.6) { o.lift = Math.sin((u - 1) / 0.6 * Math.PI) * o.size * 0.4; o.rot = (u - 1) * 8; break; }
+          if (once(o, "fried")) { var i = placeOf["🍳"]; if (i !== undefined && drawable(i)) o.i = i; poke(o); say(o, "sizzle", 0.6); o.kind = "fry"; }
+          break;
+        case "fry":  // sizzle, sizzle
+          o.rot = 0.04 * Math.sin(t * 9);
+          if (Math.random() < 0.3) bits.push({ x: o.x + rand(-0.3, 0.3) * o.size, y: o.y - o.size * 0.2, vx: rand(-0.1, 0.1) * S, vy: -S * rand(0.1, 0.3), life: 0.4, age: 0, r: S * 0.006, c: "#fff6d0" });
+          if (counts(o, Math.floor(u / 1.4))) say(o, "sizzle", 0.4);
+          break;
+        case "pot":  // bubbling away, steam rising, and done: yum
+          o.rot = 0.03 * Math.sin(t * 11);
+          if (counts(o, Math.floor(u / 0.5))) { puff(o, pick(["🫧", "💨"]), 1); if (o.count % 3 === 0) say(o, "blub", 0.4); }
+          if (u > 5 && once(o, "done")) { puff(o, "😋", 1); sound("bell", 7, 0.4 * o.loud, panAt(o.x), 0, true); }
+          break;
+        case "toast":  // down in the toaster... ding! up it pops
+          k = u % 3;
+          if (k < 2) { o.sy = 0.9; o.lift = -o.size * 0.05; o.rot = 0.02 * Math.sin(t * 20); }
+          else { o.lift = Math.sin((k - 2) * Math.PI) * o.size * 0.6; o.rot = (k - 2) * 2; }
+          if (counts(o, Math.floor((u - 2) / 3) + 1) && u > 2) say(o, "ding", 0.5);
+          break;
+        case "flip":  // flipped high, with a spin
+          k = u % 2;
+          o.lift = Math.sin(clamp(k / 0.9, 0, 1) * Math.PI) * o.size * 0.7;
+          o.rot = clamp(k / 0.9, 0, 1) * TAU;
+          if (counts(o, Math.floor(u / 2))) say(o, "sizzle", 0.4);
+          break;
+        case "pop":  // pop! pop pop!
+          o.lift = Math.abs(Math.sin(u * 10)) * o.size * 0.03;
+          if (!(t - o.popAt < o.gap)) {
+            o.popAt = t; o.gap = rand(0.25, 0.5);
+            var p = placeOf["🍿"];
+            if (p !== undefined && drawable(p)) { var q = popSmall(o.x, o.y - o.size * 0.3, p, rand(-0.4, 0.4) * S, -S * rand(0.4, 0.8), 1.2, S * 0.035); q.drag = 1; }
+            say(o, "pop", 0.4);
+          }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
