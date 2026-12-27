@@ -51,8 +51,10 @@
   // vehicles zoom, flags wave. Now and then one wobbles like jelly, blasts
   // off like a rocket, swirls down a drain or moves one of 17 other ways
   // instead (see MOVES). Every few taps a parade, a shower or a ring
-  // goes by. The emoji come from a deck, so every one of the thousands of
-  // designs turns up before any comes round again.
+  // goes by. A few are sparkling, sleepy, hungry or one of 17 other
+  // things, if it suits them (see ADJ). The emoji come from a deck, so
+  // every one of the thousands of designs turns up before any comes
+  // round again.
   // Some animals act like themselves instead: they bring their favorite
   // things, make their own sounds and play with the others.
   //
@@ -75,6 +77,7 @@
   var VOLUME       = 0.75;   // overall loudness, 0 to 1
   var FRIEND_LEVEL = 0.35;   // the twinkle of the neighbors, compared with a tap
   var OLD_MOVE     = 0.4;    // how often a tapped emoji moves its group's own way, not one of its others
+  var ADJ_SHARE    = 0.04;   // how often a tapped emoji is sparkling, sleepy, hungry... (see ADJ)
   var IDLE_LEVEL   = 0.6;    // emoji that pop by themselves are a little quieter
   var MAX_VOICES   = 14;     // sounds at once
   var IDLE_MS      = 4000;   // after this long without a tap, emoji pop by themselves
@@ -414,7 +417,9 @@
     var g = groupOf(i), now = performance.now() / 1000;
     var o = { i: i, x: x, y: y, x0: x, y0: y, vx: 0, vy: 0, size: Math.min(S * BIG, MAX_PX / DPR) * rand(0.9, 1),
               born: now, life: rand(LIFE[0], LIFE[1]), rot: 0, move: moveOf(g), g: g,
-              phase: rand(0, TAU), dir: Math.random() < 0.5 ? -1 : 1, ground: 0, end: 0, group: newest };
+              phase: rand(0, TAU), dir: Math.random() < 0.5 ? -1 : 1, ground: 0, end: 0, group: newest,
+              loud: idle ? IDLE_LEVEL : 1, t0: now, pitch: 0, adj: Math.random() < ADJ_SHARE ? adjFor(i) : null };
+    if (o.adj) { o.size *= o.adj.size || 1; o.pitch = o.adj.pitch || 0; o.ax = o.ay = o.ar = 0; o.as = o.aa = 1; }
     if (o.move === "hop") { o.dir = x < W / 2 ? 1 : -1; o.ground = y; o.vy = -S * 1.4; o.vx = o.dir * S * 0.28; }
     if (o.move === "bounce") { o.vy = -S * 0.9; o.vx = rand(-0.2, 0.2) * S; }
     if (o.move === "zoom") o.dir = x < W / 2 ? 1 : -1;
@@ -431,6 +436,7 @@
       o.mx = o.my = o.ms = 1; o.tick = 0; o.loud = idle ? IDLE_LEVEL : 1;
       if (MOVES[o.move].start) MOVES[o.move].start(o, o.size);
     }
+    if (o.adj) { o.life *= o.adj.speed || 1; if (o.adj.start) o.adj.start(o); }
     bigs.push(o);
     bgTo = g.bg;
     return o;
@@ -490,7 +496,7 @@
     newest++;
     clearOld();
     var i = Math.random() < ACT_SHARE ? nextActor() : next(), f = ALL[i].fam, g = groupOf(i);
-    popBig(x, y, i, idle);
+    var big = popBig(x, y, i, idle);
     var n = randInt(FRIENDS[0], FRIENDS[1]), a0 = rand(0, TAU);
     for (var k = 0; k < n; k++) {
       var j = draw(f, false);
@@ -501,7 +507,7 @@
     sparkle(x, y, g.dot, 12);
     var loud = idle ? IDLE_LEVEL : 1, step = stepAt(y), pan = panAt(x);
     function hear() {
-      sound(actOf[i] ? actOf[i].voice : g.voice, step, loud, pan, 0);
+      sound(actOf[i] ? actOf[i].voice : g.voice, step + big.pitch, loud, pan, 0);
       for (var k = 0; k < 3; k++) sound("twinkle", randInt(3, 9), FRIEND_LEVEL * loud, pan, 0.06 + k * 0.05, true);
     }
     if (!idle && audioCtx && !audioOn()) { waiting = { go: hear, at: performance.now() }; wakeAudio(); }
@@ -593,7 +599,7 @@
   // True each time n goes up, for things that happen once per step or hop.
   function counts(o, n) { if (n < o.count) return false; o.count = n + 1; return true; }
   function say(o, name, loud, delay) {
-    sound(name, stepAt(o.y), loud * o.loud, panAt(o.x), delay || 0, true);
+    sound(name, stepAt(o.y) + (o.pitch || 0), loud * o.loud, panAt(o.x), delay || 0, true);
     if (o.act && o.act.name !== "parrot") lastSaid = { name: name, at: clock() + (delay || 0), by: o };
   }
   function insideX(x, r) { return clamp(x, r, W - r); }
@@ -6642,10 +6648,484 @@
     return g.more && g.more.length && Math.random() >= OLD_MOVE ? pick(g.more) : g.move;
   }
 
+
+  // ==================================================================
+  //  ADJECTIVES
+  //  Now and then (ADJ_SHARE) a tapped emoji is sparkling, sleepy,
+  //  hungry or one of 17 other things, on top of however it moves or
+  //  acts. Each adjective lists the emoji it suits, so a car is never
+  //  hungry and a crown is never stinky. All it shows is emoji.
+  //  An adjective has: fits (the emoji it suits), and optionally size,
+  //  pitch (notes up or down), speed (how fast it moves and acts),
+  //  start, step (each frame, after it moves) and leave (as it goes).
+  //  hold() lets an adjective take over from its own moves for a while.
+  // ==================================================================
+  var adjMissing = [];  // emoji named below that the deck doesn't have
+  function some(list) {  // these emoji, with their skin tones
+    var out = [];
+    list.split(" ").forEach(function (e) {
+      var v = versionsOf[bare(e)];
+      if (v) out = out.concat(v); else adjMissing.push(e);
+    });
+    return out;
+  }
+  function fams(list) {  // the whole families of these emoji
+    var out = [];
+    some(list).forEach(function (i) { if (out.indexOf(FAMILIES[ALL[i].fam].items[0]) < 0) out = out.concat(FAMILIES[ALL[i].fam].items); });
+    return out;
+  }
+  function but(list, not) { var no = new Set(some(not)); return list.filter(function (i) { return !no.has(i); }); }
+  function kinds() {
+    var K = {};
+    K.faces = fams("😀 🥰 😋 🤗 🤐 😌 😷 🤠 😎 😕 😤 💩 😺 🙈");
+    K.people = fams("👶 🙍 🧑‍⚕️ 👼 💆 🏇 🧘 🧑‍🤝‍🧑").concat(some("🫂 👪 🧑‍🧑‍🧒 🧑‍🧑‍🧒‍🧒 🧑‍🧒 🧑‍🧒‍🧒"));
+    K.animals = but(fams("🐵 🦃 🐸 🐢 🐳 🐌"), "🐾 🪶 🪽 🐚 🪸 🦪");
+    K.flyers = some("🐦 🕊️ 🦅 🦆 🦢 🦉 🦩 🦚 🦜 🐦‍⬛ 🪿 🐦‍🔥 🦋 🐝 🪲 🐞 🦗");
+    K.birds = but(fams("🦃"), "🪶 🪽");
+    K.small = some("🐭 🐁 🐀 🐹 🐰 🐇 🐿️ 🦔 🐣 🐤 🐥 🐸 🦎 🐟 🐠 🐡 🦀 🦐 🐌 🐛 🐜 🐝 🐞 🦗 🦋 🪲");
+    K.huge = some("🐘 🦣 🦏 🦛 🦒 🐳 🐋 🦍 🦧 🐻 🐻‍❄️ 🐼 🐪 🐫 🦬 🐂 🐃 🐄 🐮 🐴 🐎 🫎 🦕 🦖 🦁 🐯 🐅 🦓");
+    K.food = fams("🍇 🥑 🍞 🍱 🍦");
+    K.drinks = fams("🍼");
+    K.cars = but(fams("🚂"), "🚉 🚏 🛣️ 🛤️ 🛢️ ⛽ 🛞 🚥 🚦 🛑 🦽 🦼");
+    K.boats = some("⛵ 🛶 🚤 🛳️ ⛴️ 🛥️ 🚢");
+    K.planes = some("✈️ 🛩️ 🛫 🛬 🚁 🚟 🚠 🚡 🛰️ 🚀 🛸");
+    K.buildings = but(fams("🏟️ ⛪"), "🧱 🪨 🪵");
+    K.balls = some("⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏓 🎱");
+    K.toys = some("🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎮 🎈 🎁 🛷");
+    K.things = some("👟 🧦 🧢 🎩 👒 🎒 🧳 📦 📚 🛋️ 🪑 🛏️ 🧺 ☂️ 🌂 👓 🕶️");
+    K.plants = fams("💐 🌱");
+    K.music = fams("🎷").concat(some("🎼 🎵 🎶 🎙️ 🎤 🎧 📻 🔔 📯"));
+    K.metal = some("🔨 ⛏️ ⚒️ 🛠️ 🪚 🔧 🪛 🔩 ⚙️ 🗜️ 🔗 ⛓️ 🪝 🧰 🧲 🔑 🗝️ 🔒 🔓 🪙 ⚓ 🛡️ ✂️ 📎 🖇️ 🤖 🦾 🦿 🛰️ 🔔 🥄 🍴");
+    K.hot = some("☕ 🫖 🍵 🍲 🍜 🫕 🥘 🍳 🍛 🌶️ 🍕 🍝 🥟 🍠 🌭 🍔 🍟 ☀️ 🌞 🔥 🥵 ♨️ 🏜️");
+    return K;
+  }
+  function all() { var out = []; for (var k = 0; k < arguments.length; k++) out = out.concat(arguments[k]); return out; }
+  function sizeOf(o) { return o.size / (S * BIG); }  // effects grow and shrink with it
+  function beats(o, n) { if (n === o.adjTick) return false; o.adjTick = n; return true; }  // true once each time n changes
+  function every(o, gap, t, first) {  // true once every gap seconds
+    if (o.adjNext === undefined) o.adjNext = t + (first || 0);
+    if (t < o.adjNext) return false;
+    o.adjNext = t + gap;
+    return true;
+  }
+  function within(o, b, far) { return b !== o && !b.end && Math.hypot(b.x - o.x, b.y - o.y) < far; }
+  // A small emoji that goes along with o, put in place each frame, until o goes.
+  function tag(o, e, size, place) {
+    var i = emojiIndex(e);
+    if (i < 0) return null;
+    var p = popSmall(o.x, o.y, i, 0, 0, 60, size);
+    p.rot = 0; p.spin = 0;
+    p.step = function (p, t, dt) {
+      if (o.end || o.gone) p.life = Math.min(p.life, t - p.born + 0.3);
+      else place(p, o, t, dt);
+      return t - p.born < p.life;
+    };
+    return p;
+  }
+  function hold(o, t, step) {  // the adjective takes over from its moves until step says it's done
+    o.held = { at: t, x: o.x, y: o.y, count: o.count, step: step };
+    o.count = 0;
+  }
+  function letGo(o) {  // back to its own moves, from where it is now
+    var h = o.held, dx = o.x - h.x, dy = o.y - h.y;
+    o.held = null;
+    o.x0 += dx; o.y0 += dy; o.ground += dy;
+    if (o.x1 !== undefined) { o.x1 += dx; o.y1 += dy; }
+    if (o.act) { o.count = h.count; o.lift = 0; }
+    o.under = o.top = false; o.ax = o.ay = o.ar = 0;
+  }
+  function walkTo(o, x, y, speed, dt) {  // true once there
+    var dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy), far = speed * S * dt;
+    if (Math.abs(dx) > S * 0.02) o.face = dx > 0 ? 1 : -1;
+    if (d <= far) { o.x = x; o.y = y; return true; }
+    o.x += dx / d * far; o.y += dy / d * far;
+    return false;
+  }
+  function tune(o, notes, gap, loud) {
+    var v = o.g.voice === "block" ? "bell" : o.g.voice;
+    notes.forEach(function (n, k) { sound(v, n + o.pitch, loud * o.loud, panAt(o.x), k * gap, true); });
+  }
+
+  // What a hungry animal or person goes looking for, if there's nothing to eat nearby.
+  var MEAT = "🦁 🐯 🐅 🐆 🦊 🐶 🐕 🐩 🦮 🐕‍🦺 🐱 🐈 🐈‍⬛ 🦖 🦡 🦝";
+  var FISHERS = "🐧 🦭 🐻‍❄️ 🦦 🦩 🐳 🐋 🐬 🦢 🦆";
+  var HUNGRY_FOOD = { meat: ["🍖", "🍗"], fish: ["🍤", "🍣"], plants: ["🍎", "🥕", "🌽", "🍌", "🥜", "🍉", "🍓"] };
+  function foodFor(o) {
+    var best = null, bd = S * 0.7;
+    smalls.forEach(function (p) {  // a bit of food floating nearby
+      if (p.gone || p.step || p.show || p.heldBy || !ADJ_FOOD.has(p.i)) return;
+      var d = Math.hypot(p.x - o.x, p.y - o.y);
+      if (d < bd) { bd = d; best = p; }
+    });
+    if (best) {  // it's ours now, and stays put
+      best.owner = o; best.step = stepThing; best.left = 1; best.lift = 0; best.toss = null;
+      best.vx = best.vy = 0; best.spin = 0; best.life = (clock() - best.born) + 8;
+      return best;
+    }
+    var list = ADJ_MEAT.has(o.i) ? HUNGRY_FOOD.meat : ADJ_FISH.has(o.i) ? HUNGRY_FOOD.fish
+      : ADJ_PEOPLE.has(o.i) ? PEOPLE_FOOD.grownup : HUNGRY_FOOD.plants;
+    var at = spot(o, 0.22, 0.35);
+    return bring(o, pick(list), at.x, at.y, S * 0.08 * sizeOf(o));
+  }
+  function eat(o, u, dt, t) {  // to the food, then bite by bite
+    var h = o.held, p = h.food;
+    if (!there(p)) { if (h.there) puff(o, "\uD83D\uDE0B", 1); return true; }  // 😋 all gone
+    if (u > 8) return true;
+    if (!h.there) {
+      var side = o.x < p.x ? -1 : 1;
+      o.ar = 0.08 * Math.sin(u * 12);
+      if (walkTo(o, p.x + side * o.size * 0.45, p.y - o.size * 0.05, 0.5, dt) || u > 4) { h.there = true; h.eatAt = u; o.ar = 0; }
+      return false;
+    }
+    o.face = o.x < p.x ? 1 : -1;
+    munch(o, p, u - h.eatAt, 0.45);
+    if (!o.act) o.ay = -o.lift;
+    return false;
+  }
+  function hideFrom(o) {  // the nearest emoji bigger than it, or the nearest of any size
+    var big = null, any = null, db = Infinity, da = Infinity;
+    bigs.forEach(function (b) {
+      if (b === o || b.end || b.held) return;
+      var d = Math.hypot(b.x - o.x, b.y - o.y);
+      if (d < da) { da = d; any = b; }
+      if (b.size >= o.size * 0.95 && d < db) { db = d; big = b; }
+    });
+    return big || any;
+  }
+  function hide(o, u, dt, t) {  // behind someone, peeking out now and then; or off at the edge
+    var h = o.held, b = h.b, s = o.size;
+    if (b && (b.end || b.gone)) return true;
+    var side = h.side, tx, ty, out;
+    if (b) { tx = b.x + side * b.size * 0.08; ty = b.y + b.size * 0.04; out = b.size * 0.42; }
+    else { tx = side < 0 ? s * 0.08 : W - s * 0.08; ty = o.y; out = -side * s * 0.4; side = 1; }
+    o.under = true;
+    if (!h.there) {
+      if (walkTo(o, tx, ty, 0.8, dt) || u > 2) { h.there = true; h.hidAt = u; }
+      return false;
+    }
+    var k = Math.pow(Math.max(0, Math.sin((u - h.hidAt) * 1.9 - 1)), 2);
+    o.x = tx + side * out * k; o.y = ty;
+    o.ar = (b ? side : -h.side) * 0.3 * k;
+    if (k > 0.9 && !h.peeked) { h.peeked = true; sound("twinkle", 7 + o.pitch, 0.25 * o.loud, panAt(o.x), 0, true); }
+    if (k < 0.1) h.peeked = false;
+    return u - h.hidAt > 4.2;
+  }
+  function fly(o, u, dt, t) {  // flutters up and away, never to come back
+    o.y -= S * (0.1 + 0.22 * u) * dt;
+    o.x += Math.cos(u * 2.6) * S * 0.14 * dt;
+    o.ar = 0.12 * Math.sin(u * 8);
+    return false;
+  }
+  function froze(o, u, dt, t) {  // stays still in the ice, then shakes itself free
+    var h = o.held, k = sizeOf(o);
+    if (o.thawAt && !h.thaw) h.thaw = Math.min(2.6, t - h.at + 0.6);
+    var len = h.thaw || 2.6;
+    if (u < len - 0.6) {
+      if (every(o, 0.22, t)) {
+        var a = rand(0, TAU), r = o.size * 0.5;
+        drift("\u2744\uFE0F", o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, Math.cos(a) * S * 0.03, Math.sin(a) * S * 0.03, 0.9, 0.035 * k, 0, -0.5);  // ❄️
+      }
+      o.ax = 0;
+      return false;
+    }
+    o.ax = Math.sin(u * 60) * o.size * 0.04;
+    if (u < len) return false;
+    burst("\u2744\uFE0F", o.x, o.y, 7, 0.5, 0.04 * k);
+    sound("glass", 8 + o.pitch, 0.4 * o.loud, panAt(o.x), 0, true);
+    o.thawAt = 0;
+    return true;
+  }
+
+  var ADJ = {
+    sparkling: {  // a trail of ✨
+      fits: function (K) { return some("💎 💍 👑 ⭐ 🌟 🌠 💫 ✨ 🔮 🪄 🦄 🪩 🏆 🥇 🏅 🎖️ 💖 💗 💝 🎁 🌈 🪐 🎇 🎆 🫅 🤴 👸 🧚 🧚‍♂️ 🧚‍♀️ 🧜‍♀️ 🧞 🐠 🦚"); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o);
+        if (every(o, 0.08, t)) drift("\u2728", o.x + rand(-0.35, 0.35) * o.size, o.y + rand(-0.35, 0.35) * o.size, 0, S * 0.03, rand(0.5, 0.8), 0.035 * k, 0, -0.9);
+        if (beats(o, Math.floor(u / 1.4))) sound("twinkle", randInt(6, 9) + o.pitch, 0.2 * o.loud, panAt(o.x), 0, true);
+      }
+    },
+    flying: {  // sprouts a pair of 🪽 and flutters up and away
+      fits: function (K) {
+        return but(all(K.animals, K.food, K.cars, K.boats, K.toys, K.balls, K.things).filter(function (i) { return K.flyers.indexOf(i) < 0; }),
+          "🐦 🕊️ 🦅 🦆 🦢 🦉 🦩 🦚 🦜 🐦‍⬛ 🪿 🐦‍🔥 🪁 🎈");
+      },
+      start: function (o) {
+        [-1, 1].forEach(function (side) {
+          tag(o, "\uD83E\uDEBD", o.size * 0.38, function (p, o, t) {  // 🪽
+            var flap = o.held ? Math.abs(Math.sin(t * 14)) : 0.5 + 0.2 * Math.sin(t * 4);
+            p.x = o.x + side * o.size * 0.42; p.y = o.y - o.size * 0.12 + (o.ay || 0);
+            p.sx = side * (0.55 + 0.45 * flap); p.sy = 1; p.rot = side * (0.3 - 0.5 * flap);
+          });
+        });
+      },
+      step: function (o, u, dt, t) {
+        if (u > 1.1 && !o.flew) { o.flew = true; hold(o, t, fly); sound("boing", 6 + o.pitch, 0.3 * o.loud, panAt(o.x), 0, true); }
+      }
+    },
+    energetic: {  // twice as fast, with little 💥 popping off
+      speed: 2,
+      fits: function (K) { return but(all(K.animals, K.people, K.balls), "🐢 🐌 🦥 🐨 🛌 🛀 🧘 🧘‍♂️ 🧘‍♀️"); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o), a = rand(0, TAU);
+        o.ax = Math.sin(u * 40) * S * 0.003;
+        if (every(o, 0.4, t)) drift("\uD83D\uDCA5", o.x + Math.cos(a) * o.size * 0.5, o.y + Math.sin(a) * o.size * 0.5, Math.cos(a) * S * 0.2, Math.sin(a) * S * 0.2, 0.35, 0.03 * k, 0, 0.3);  // 💥
+      }
+    },
+    sleepy: {  // half as fast, nodding off, with 💤 floating up
+      speed: 0.5, pitch: -2,
+      fits: function (K) { return but(all(K.animals, K.people, K.faces), "😴 🛌 💩"); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o), nod = Math.sin(u * 1.4);
+        o.ar = 0.2 * nod; o.ay = Math.max(0, nod) * o.size * 0.04;
+        if (every(o, 1.1, t, 0.5)) drift("\uD83D\uDCA4", o.x + o.size * 0.35, o.y - o.size * 0.4, S * 0.05, -S * 0.12, 1.6, 0.04 * k, 0, 0.6);  // 💤
+      }
+    },
+    hungry: {  // goes for the nearest food, or one it finds, and munches it
+      fits: function (K) { return but(all(K.animals, K.people), "🫂 👼 🛌"); },
+      step: function (o, u, dt, t) {
+        if (u > 0.8 && !o.ate) {
+          o.ate = true;
+          var p = foodFor(o);
+          if (p) { hold(o, t, eat); o.held.food = p; }
+        }
+      }
+    },
+    spicy: {  // shakes, flips over and puffs 🔥
+      fits: function (K) { return all(but(K.food, "🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯 🍇 🍈 🍉 🍊 🍋 🍋‍🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍒 🍓 🫐 🥝 🥥 🍞 🥐 🥖 🥯 🥞 🧇 🧈 🧂 🍚 🍙 🥚"), some("🦖 🦕")); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o), ph = u % 2.4;
+        o.ax = 0; o.ar = 0;
+        if (ph < 0.9) {
+          o.ax = Math.sin(u * 60) * o.size * 0.04;
+          if (every(o, 0.12, t)) drift("\uD83D\uDD25", o.x + rand(-0.3, 0.3) * o.size, o.y - o.size * 0.3, rand(-0.05, 0.05) * S, -S * 0.25, 0.6, 0.035 * k, 0, -0.6);  // 🔥
+          if (beats(o, Math.floor(u / 2.4))) sound("pop", 0, 0.3 * o.loud, panAt(o.x), 0, true);
+        } else if (ph < 1.5) o.ar = o.dir * TAU * ease((ph - 0.9) / 0.6);
+      }
+    },
+    frozen: {  // stays still with ❄️ about it, then shakes itself free
+      fits: function (K) { return but(all(K.food, K.drinks, K.animals, some("💧 🌊 🥶")), "☕ 🫖 🍵 🍲 🍜 🫕 🥘 🍳 🍛 🌶️"); },
+      step: function (o, u, dt, t) { if (u > 0.45 && !o.froze) { o.froze = true; hold(o, t, froze); } }
+    },
+    bouncy: {  // bounces higher and higher, with 💫 on each landing
+      fits: function (K) { return all(K.balls, K.toys, K.animals); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o), w = 5.5, top = Math.max(0, Math.min(S * 0.25, o.size * (0.12 + 0.1 * u), o.y - o.size * 0.55));
+        o.ay = -top * Math.abs(Math.sin(u * w));
+        var n = Math.floor(u * w / Math.PI);
+        if (n !== o.landed) {
+          o.landed = n;
+          if (n > 0) {
+            for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCAB", o.x + s * o.size * 0.3, o.y + o.size * 0.4, s * S * 0.12, -S * 0.04, 0.5, 0.035 * k);  // 💫
+            sound("boing", 3 + o.pitch, 0.15 * o.loud, panAt(o.x), 0, true);
+          }
+        }
+      }
+    },
+    shy: {  // hides behind someone bigger and peeks out
+      fits: function (K) { return all(K.animals, K.faces, K.people); },
+      step: function (o, u, dt, t) {
+        if (u > 0.9 && !o.hid) {
+          o.hid = true;
+          var b = hideFrom(o);
+          hold(o, t, hide);
+          o.held.b = b;
+          o.held.side = b ? (o.x < b.x ? -1 : 1) : (o.x < W / 2 ? -1 : 1);
+        }
+      }
+    },
+    musical: {  // 🎵 notes float up while it plays a little tune
+      fits: function (K) { return all(K.music, K.birds, K.people, some("🦗")); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o);
+        o.ar = 0.12 * Math.sin(u * 4.4);
+        if (beats(o, u < 0.4 ? 0 : u < 3.6 ? 1 : 2) && u > 0.4) tune(o, [4, 5, 7, 5, 4, 2, 4], 0.22, 0.3);
+        if (every(o, 0.45, t, 0.4)) drift(pick(["\uD83C\uDFB5", "\uD83C\uDFB6"]), o.x + rand(-0.3, 0.3) * o.size, o.y - o.size * 0.4, rand(-0.06, 0.06) * S, -S * 0.18, 1.3, 0.04 * k, 0, 0);  // 🎵 🎶
+      }
+    },
+    lucky: {  // a trail of 🍀, and a 🪙 left behind as it goes
+      fits: function (K) { return all(K.animals, K.people, K.toys, some("🎩 👑 🧢 🎒 🔑 🗝️ 🧦 👟")); },
+      step: function (o, u, dt, t) {
+        if (every(o, 0.18, t)) drift("\uD83C\uDF40", o.x + rand(-0.2, 0.2) * o.size, o.y + o.size * 0.3, 0, S * 0.03, 0.9, 0.03 * sizeOf(o), 0, -0.8);  // 🍀
+      },
+      leave: function (o, t) {
+        var i = emojiIndex("\uD83E\uDE99");  // 🪙
+        if (i < 0) return;
+        var p = popSmall(clamp(o.x, S * 0.05, W - S * 0.05), clamp(o.y, S * 0.05, H - S * 0.05), i, rand(-0.1, 0.1) * S, -S * 0.5, 3.5, S * 0.07);
+        p.rot = 0;
+        p.step = function (p, t, dt) {
+          var floor = H - p.size * 0.5;
+          p.vy += S * 2.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+          if (p.y > floor) {
+            p.y = floor; p.vx *= 0.6;
+            if (p.vy > S * 0.2) { p.vy = -p.vy * 0.4; sound("glass", 9, 0.3, panAt(p.x), 0, true); } else p.vy = 0;
+          }
+          p.sx = p.vy ? Math.cos((t - p.born) * 12) : 1;  // it spins as it falls
+          return t - p.born < p.life;
+        };
+      }
+    },
+    giant: {  // twice the size, and the ground shakes when it stomps
+      size: 1.7, pitch: -3,
+      fits: function (K) { return all(K.small, K.food, K.toys, K.balls); },
+      step: function (o, u, dt, t) {
+        if (!every(o, 1.4, t, 0.5)) return;
+        bigs.forEach(function (b) { if (within(o, b, S * 0.8)) b.joltAt = t; });
+        o.joltAt = t;
+        for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCA8", o.x + s * o.size * 0.35, o.y + o.size * 0.4, s * S * 0.2, 0, 0.5, 0.05);  // 💨
+        sound("thump", 0, 0.5 * o.loud, panAt(o.x), 0, true);
+      }
+    },
+    tiny: {  // half the size, with a higher voice
+      size: 0.5, pitch: 4,
+      fits: function (K) { return all(K.huge, K.cars, K.boats, K.planes, K.buildings); },
+      step: function (o, u, dt, t) { if (every(o, 2.4, t, 1)) sound("twinkle", 9, 0.2 * o.loud, panAt(o.x), 0, true); }
+    },
+    hot: {  // ♨️ steam rises, and frozen emoji nearby thaw
+      fits: function (K) { return K.hot; },
+      step: function (o, u, dt, t) {
+        o.as = 1 + 0.015 * Math.sin(u * 8);
+        if (!every(o, 0.3, t)) return;
+        drift("\u2668\uFE0F", o.x + rand(-0.25, 0.25) * o.size, o.y - o.size * 0.35, rand(-0.03, 0.03) * S, -S * 0.15, 1.1, 0.035 * sizeOf(o), 0, 0.5);  // ♨️
+        bigs.forEach(function (b) { if (b.held && b.adj === ADJ.frozen && within(o, b, (o.size + b.size) * 0.9)) b.thawAt = t; });
+      }
+    },
+    stinky: {  // 💨 follows it about, and faces close by squirm 😖 and turn away
+      fits: function (K) { return some("🦨 🧀 🧦 🗑️ 💩 🧄 🧅 🐟 🥚 🥾 👟 🚽 🐷 🐖 🐗 🐐 🦡"); },
+      step: function (o, u, dt, t) {
+        if (every(o, 0.35, t)) drift("\uD83D\uDCA8", o.x + rand(-0.3, 0.3) * o.size, o.y + o.size * 0.2, rand(-0.06, 0.06) * S, -S * 0.04, 1, 0.04 * sizeOf(o), 0, 0.3);  // 💨
+        bigs.forEach(function (b) {
+          if (!within(o, b, S * 0.45) || !ADJ_NOSES.has(b.i) || t < (b.yuckAt || 0) + 3) return;
+          var away = b.x < o.x ? -1 : 1;
+          b.yuckAt = t; poke(b); puff(b, "\uD83D\uDE16", 1);  // 😖
+          b.x += away * S * 0.04;
+          if (b.act) b.face = away; else b.x0 += away * S * 0.04;
+        });
+      }
+    },
+    loving: {  // 💕 float over to the nearest emoji of its kind
+      fits: function (K) { return but(all(K.animals, K.people, K.faces), "😤 💩"); },
+      step: function (o, u, dt, t) {
+        if (!every(o, 0.8, t, 0.3)) return;
+        var i = emojiIndex("\uD83D\uDC95"), to = kinOf(o), x0 = o.x, y0 = o.y - o.size * 0.3;  // 💕
+        if (i < 0) return;
+        var p = popSmall(x0, y0, i, 0, 0, 1.2, S * 0.05 * sizeOf(o));
+        p.rot = 0;
+        p.step = function (p, t) {
+          var f = (t - p.born) / 1.2, live = to && !to.gone && !to.end;
+          var x1 = live ? to.x : x0, y1 = live ? to.y - to.size * 0.3 : y0 - S * 0.3;
+          p.x = x0 + (x1 - x0) * f; p.y = y0 + (y1 - y0) * f - Math.sin(f * Math.PI) * S * 0.08;
+          if (f >= 1 && live && !p.hit) { p.hit = true; poke(to); }
+          return f < 1;
+        };
+      }
+    },
+    rainy: {  // a little 🌧️ follows overhead, dripping 💧, and plants grow
+      fits: function (K) { return all(K.plants, K.faces, some("☂️ ☔ 🌂 🐸 🐌 🦆 🪿")); },
+      start: function (o) {
+        o.cloud = tag(o, "\uD83C\uDF27\uFE0F", o.size * 0.55, function (p, o, t) {  // 🌧️
+          p.x = o.x + Math.sin(t * 1.3) * o.size * 0.05; p.y = Math.max(p.size * 0.5, o.y - o.size * 0.85);
+        });
+      },
+      step: function (o, u, dt, t) {
+        var c = o.cloud;
+        if (ADJ_PLANTS.has(o.i)) o.as = 1 + Math.min(0.3, u * 0.05);
+        if (c && !c.gone && every(o, 0.2, t)) drift("\uD83D\uDCA7", c.x + rand(-0.3, 0.3) * c.size, c.y + c.size * 0.3, 0, S * 0.2, 0.7, 0.025 * sizeOf(o), 1.5, -0.3);  // 💧
+      }
+    },
+    ghostly: {  // see-through, drifting over the others, trailing 🌫️
+      fits: function (K) { return all(K.faces, K.animals, some("🎃 🕯️ 🏰")); },
+      step: function (o, u, dt, t) {
+        o.aa = 0.4 + 0.15 * Math.sin(u * 2.5);
+        o.ay = Math.sin(u * 1.7) * o.size * 0.06;
+        o.top = true;
+        if (every(o, 0.6, t)) drift("\uD83C\uDF2B\uFE0F", o.x + rand(-0.3, 0.3) * o.size, o.y + o.size * 0.3, rand(-0.04, 0.04) * S, S * 0.02, 1.4, 0.05 * sizeOf(o), 0, 0.4);  // 🌫️
+      }
+    },
+    grumpy: {  // stomps about, and 💢 shows when anyone bumps it
+      pitch: -2,
+      fits: function (K) { return but(all(K.faces, K.animals, K.people), "😇 🥰 😍 🤩 😘 😗 ☺️ 😚 😙 🥲"); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o), ph = (u + 1.2) % 1.8;
+        o.ay = ph < 0.25 ? -Math.sin(ph / 0.25 * Math.PI) * o.size * 0.08 : 0;
+        if (beats(o, Math.floor((u + 0.95) / 1.8)) && u > 0.5) {
+          for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCA8", o.x + s * o.size * 0.3, o.y + o.size * 0.4, s * S * 0.12, 0, 0.4, 0.035 * k);  // 💨
+          sound("block", 0, 0.3 * o.loud, panAt(o.x), 0, true);
+        }
+        var bumped = bigs.some(function (b) { return within(o, b, (o.size + b.size) * 0.42); });
+        if ((bumped && t > (o.grrAt || 0) + 1.5) || (!o.grrAt && u > 2.5)) {
+          o.grrAt = t; poke(o);
+          drift("\uD83D\uDCA2", o.x + o.size * 0.32, o.y - o.size * 0.4, 0, -S * 0.05, 0.9, 0.05 * k, 0, 0.2);  // 💢
+          sound("block", 1 + o.pitch, 0.35 * o.loud, panAt(o.x), 0, true);
+        }
+      }
+    },
+    magnetic: {  // pulls emoji of its own group closer, with a 🧲 going round it
+      fits: function (K) { return all(K.metal, K.cars); },
+      start: function (o) {
+        tag(o, "\uD83E\uDDF2", o.size * 0.3, function (p, o, t) {  // 🧲
+          var a = (t - o.t0) * 2.2;
+          p.x = o.x + Math.cos(a) * o.size * 0.62; p.y = o.y + Math.sin(a) * o.size * 0.62; p.rot = a + Math.PI / 2;
+        });
+      },
+      step: function (o, u, dt, t) {
+        o.ar = 0.2 * Math.sin(u * 2);
+        bigs.forEach(function (b) {
+          if (!within(o, b, S * 0.7) || b.g !== o.g || b.held) return;
+          var dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy);
+          if (d < (o.size + b.size) * 0.45) return;
+          var m = S * 0.12 * dt / d;
+          b.x += dx * m; b.y += dy * m;
+          if (!b.act) { b.x0 += dx * m; b.y0 += dy * m; b.ground += dy * m; }
+        });
+        smalls.forEach(function (p) {
+          if (p.gone || p.step || p.show || p.heldBy || groupOf(p.i) !== o.g) return;
+          var dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy);
+          if (d > S * 0.7 || d < o.size * 0.5) return;
+          var m = S * 0.35 * dt / d;
+          p.x += dx * m; p.y += dy * m;
+        });
+      }
+    }
+  };
+  // Which adjectives suit each emoji, worked out the first time one is needed.
+  var adjOf = null, ADJ_FOOD, ADJ_PEOPLE, ADJ_MEAT, ADJ_FISH, ADJ_NOSES, ADJ_PLANTS;
+  function adjFits(i) {
+    if (!adjOf) {
+      var K = kinds();
+      adjOf = {};
+      Object.keys(ADJ).forEach(function (name) {
+        ADJ[name].name = name;
+        new Set(ADJ[name].fits(K)).forEach(function (j) { (adjOf[j] = adjOf[j] || []).push(name); });
+      });
+      ADJ_FOOD = new Set(K.food); ADJ_PEOPLE = new Set(K.people); ADJ_PLANTS = new Set(K.plants);
+      ADJ_MEAT = new Set(some(MEAT)); ADJ_FISH = new Set(some(FISHERS));
+      ADJ_NOSES = new Set(all(K.faces, K.people, K.animals));
+    }
+    return adjOf[i] || [];
+  }
+  function adjFor(i) {  // one adjective that suits it, or none
+    var list = adjFits(i);
+    return list.length ? ADJ[pick(list)] : null;
+  }
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
-    var age = t - o.born, s = o.size;
-    switch (o.move) {
+    var s = o.size, a = o.adj, dt0 = dt;
+    if (a && !o.end) {
+      if (o.held) {  // its adjective has taken over: its own moves and acts wait
+        o.born += dt; o.life -= dt;
+        if (o.act) { o.modeAt += dt; o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1; o.under = o.top = false; }
+      } else if (a.speed) {  // faster or slower, by moving its clocks along
+        var k = (1 - a.speed) * dt;
+        o.born += k;
+        if (o.act) o.modeAt += k;
+        dt *= a.speed;
+      }
+    }
+    var age = t - o.born;
+    if (o.held) { if (!o.end && o.held.step(o, t - o.held.at, dt0, t)) letGo(o); }
+    else switch (o.move) {
       case "float": case "spin": case "wave": case "swing":
         o.y -= S * 0.09 * dt;
         o.x = o.x0 + Math.sin(age * 1.3 + o.phase) * S * 0.04;
@@ -6706,8 +7186,10 @@
       }
     });
     var gone = o.x < -s || o.x > W + s || o.y < -s || o.y > H + s;
+    if (a && !o.end && !gone) a.step(o, t - o.t0, dt0, t);
     if (!o.end && (age > o.life || gone)) {
       o.end = t;
+      if (a && a.leave) a.leave(o, t);
       if (!gone) {
         if (MOVES[o.move]) (MOVES[o.move].pop || twinkleOut)(o);  // nothing but emoji for these
         else sparkle(o.x, o.y, o.g.dot, 14);
@@ -6787,6 +7269,7 @@
       rot += 0.3 * Math.sin(w * 45) * (1 - w);
       if (Math.random() < 0.4) sparkle(x, y, "#8fd8ff", 1);
     }
+    if (o.adj) { x += o.ax; y += o.ay; rot += o.ar; sc *= o.as; alpha *= o.aa; }
     drawEmoji(o.i, x, y, o.size, sc, rot, alpha, sx, sy, skew);
     if (mv && mv.draw) mv.draw(o, x, y, sc, alpha);
   }
