@@ -2273,6 +2273,37 @@
     }
   });
 
+  // ---- Hamster: stuffs its cheeks with nuts until they bulge, then dozes ----
+  act("hamster", "🐹", {
+    voice: "squeak",
+    front: "🐹",
+    start: function (o) { o.size *= 0.8; o.cheeks = 0; o.nuts = []; },
+    step: function (o, u, dt, t) {
+      var c, k;
+      o.sx = 1 + o.cheeks;
+      switch (o.mode) {
+        case "hello":
+          o.rot = 0.1 * Math.sin(u * 20);
+          if (u > 0.4) {
+            for (k = 0; k < 4; k++) { c = spot(o, 0.2, 0.45); c = bring(o, pick(["🥜", "🌰", "🫘"]), c.x, c.y, S * 0.06); if (c) o.nuts.push(c); }
+            does(o, "gather");
+          }
+          break;
+        case "gather":  // one nut at a time, into the cheeks
+          c = nearest(o, o.nuts.filter(there));
+          if (!c) { say(o, "squeak", 0.5); does(o, "doze"); break; }
+          trot(o, u, 26, 0.05);
+          if (go(o, c.x, c.y - o.size * 0.3, 0.6, dt)) { c.left = 0; o.cheeks = Math.min(0.32, o.cheeks + 0.08); say(o, "pop", 0.4); poke(o); does(o, "gather"); }
+          break;
+        case "doze":  // a round, full, sleepy hamster
+          o.sy = 0.94 + 0.03 * Math.sin(u * 3);
+          if (counts(o, Math.floor(u / 1.4))) puff(o, "💤", 1);
+          if (u > 3.5) { o.cheeks = 0; o.nuts = []; say(o, "squeak", 0.5); does(o, "hello"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
