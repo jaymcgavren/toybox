@@ -2151,6 +2151,42 @@
     }
   });
 
+  // ---- Giraffe: stretches up to the treetops, and splays its legs to drink ----
+  act("giraffe", "🦒", {
+    voice: "hum",
+    start: function (o) {
+      o.size *= 1.2;
+      var p = spot(o, 0.25, 0.4);
+      o.tree = bring(o, pick(["🌳", "🌴"]), p.x, Math.min(p.y, H * 0.35), S * 0.2);
+    },
+    step: function (o, u, dt, t) {
+      var tr = o.tree, k;
+      switch (o.mode) {
+        case "hello": case "walk":
+          trot(o, u, 6, 0.03);
+          o.rot = 0.04 * Math.sin(u * 3);
+          if (!there(tr)) { wander(o, dt, 0.12); if (u > 3) does(o, "drink"); break; }
+          if (go(o, tr.x + (o.x < tr.x ? -1 : 1) * o.size * 0.3, tr.y + o.size * 0.55, 0.15, dt)) { o.face = o.x < tr.x ? 1 : -1; does(o, "stretch"); }
+          break;
+        case "stretch":  // up, up, and a mouthful of leaves
+          k = Math.min(1, u / 0.6, Math.max(0, (3 - u) / 0.6));
+          o.sy = 1 + 0.25 * k; o.sx = 1 - 0.06 * k;
+          if (u > 0.6 && u < 2.4 && counts(o, Math.floor((u - 0.6) / 0.45))) {
+            say(o, "crunch", 0.35);
+            if (there(tr)) { poke(tr); var q = popSmall(tr.x + rand(-0.4, 0.4) * tr.size, tr.y, placeOf["🍃"], rand(-0.05, 0.05) * S, S * 0.12, 2, S * 0.05); q.spin = rand(-2, 2); }
+          }
+          if (u > 3) does(o, "drink");
+          break;
+        case "drink":  // legs wide, head right down
+          k = Math.min(1, u / 0.6, Math.max(0, (2.6 - u) / 0.6));
+          o.sx = 1 + 0.25 * k; o.sy = 1 - 0.2 * k; o.rot = o.face * 0.35 * k;
+          if (u > 0.6 && counts(o, Math.floor((u - 0.6) / 0.5))) { sparkle(o.x + o.face * o.size * 0.4, o.y + o.size * 0.4, "#8fd8ff", 3); say(o, "plop", 0.3); }
+          if (u > 2.6) { if (there(tr)) does(o, "walk"); else { o.to = null; does(o, "walk"); } }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
