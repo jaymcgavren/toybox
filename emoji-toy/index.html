@@ -4779,6 +4779,33 @@
     }
   });
 
+  // ---- Kneeling: plants a little flower, or pets a kitten that comes to say hello ----
+  act("kneel", "🧎 🧎~♂! 🧎~♀! 🧎~➡! 🧎~♀!~➡! 🧎~♂!~➡!", {
+    voice: "kalimba",
+    step: function (o, u, dt, t) {
+      var p = o.thing;
+      switch (o.mode) {
+        case "hello": case "scoot":
+          o.rot = 0.05 * Math.sin(u * 5);
+          wander(o, dt, 0.06, 0.1, 0.2);
+          if (u > 1.5) does(o, Math.random() < 0.5 ? "plant" : "pet");
+          break;
+        case "plant":  // a seed, a pat, and a flower comes up
+          if (once(o, "seed")) { p = o.thing = bring(o, "🌱", o.x - o.face * o.size * 0.5, o.y + o.size * 0.35, S * 0.07); if (p) { p.toss = null; p.x = o.x - o.face * o.size * 0.5; p.y = o.y + o.size * 0.35; } }
+          o.rot = -o.face * 0.15 * Math.abs(Math.sin(u * 6));
+          if (u > 1.4 && there(p) && once(o, "grow")) { turnInto(p, pick(["🌷", "🌼", "🌸"])); sparkle(p.x, p.y, "#9be86b", 8); sound("glass", 7, 0.4 * o.loud, panAt(p.x), 0, true); }
+          if (u > 3) { if (there(p)) p.left = 0; does(o, "scoot"); }
+          break;
+        case "pet":  // a kitten comes trotting over for a stroke
+          if (once(o, "kitty")) { var s = spot(o, 0.3, 0.4); p = o.thing = bring(o, pick(["🐱", "🐶", "🐰"]), s.x, s.y, S * 0.08); if (p) { p.x = s.x; p.y = s.y; toss(p, o.x - o.face * o.size * 0.5, o.y + o.size * 0.25, 1, 0.05); } }
+          if (u > 1.2) { o.rot = -o.face * 0.1 * Math.sin(u * 5); if (there(p)) p.rot = 0.1 * Math.sin(u * 5); }
+          if (u > 1.5 && counts(o, Math.floor(u / 0.8)) && there(p)) { say(o, "purr", 0.6); puff(p, "💕", 1); }
+          if (u > 3.6) { if (there(p)) p.left = 0; does(o, "scoot"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
