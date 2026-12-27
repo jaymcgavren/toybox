@@ -2340,6 +2340,46 @@
     }
   });
 
+  // ---- Beaver: gnaws at a log, carries it off, and slaps its tail on the water ----
+  act("beaver", "🦫", {
+    voice: "chitter",
+    start: function (o) { var p = spot(o, 0.25, 0.4); o.log = bring(o, "🪵", p.x, p.y, S * 0.11); },
+    step: function (o, u, dt, t) {
+      var g = o.log;
+      switch (o.mode) {
+        case "hello":
+          o.rot = 0.08 * Math.sin(u * 15);
+          if (u > 0.4) does(o, "fetch");
+          break;
+        case "fetch":
+          trot(o, u, 10, 0.04);
+          if (!there(g)) { var p = spot(o, 0.25, 0.4); g = o.log = bring(o, "🪵", p.x, p.y, S * 0.11); if (!g) { does(o, "slap"); break; } }
+          if (reach(o, g, 0.3, dt)) does(o, "gnaw");
+          break;
+        case "gnaw":  // chips fly
+          o.rot = o.face * 0.08 * Math.sin(u * 30);
+          if (counts(o, Math.floor(u / 0.18))) {
+            if (o.count % 2) say(o, "crunch", 0.35);
+            for (var k = 0; k < 2; k++) bits.push({ x: g.x, y: g.y, vx: rand(-0.3, 0.3) * S, vy: -S * rand(0.1, 0.35), life: 0.6, age: 0, r: S * 0.009, c: "#c89a5a" });
+          }
+          if (u > 1.6) { if (there(g)) { g.heldBy = o; g.toss = null; } o.to = spot(o, 0.3, 0.5); does(o, "carry"); }
+          break;
+        case "carry":
+          trot(o, u, 10, 0.04);
+          if (go(o, o.to.x, o.to.y, 0.25, dt)) { if (there(g)) { g.heldBy = null; toss(g, o.x + o.face * o.size * 0.5, o.y + o.size * 0.3, 0.3, 0.05); } does(o, "slap"); }
+          break;
+        case "slap":  // smack goes the tail
+          o.rot = -o.face * 0.25 * Math.sin(clamp(u / 0.4, 0, 1) * Math.PI);
+          if (u > 0.2 && counts(o, 0)) {
+            say(o, "splash", 0.7); sparkle(o.x - o.face * o.size * 0.4, o.y + o.size * 0.35, "#8fd8ff", 10);
+            others(o).forEach(function (b) { if (Math.hypot(b.x - o.x, b.y - o.y) < S * 0.5) b.joltAt = t; });
+          }
+          if (u > 1) does(o, "fetch");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
