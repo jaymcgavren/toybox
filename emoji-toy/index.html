@@ -4755,6 +4755,30 @@
     }
   });
 
+  // ---- Runner: races across, kicking up dust, and jumps over anyone in the way ----
+  act("runner", "🏃 🏃~♂! 🏃~♀! 🏃~➡! 🏃~♀!~➡! 🏃~♂!~➡!", {
+    voice: "hop",
+    step: function (o, u, dt, t) {
+      var b;
+      switch (o.mode) {
+        case "hello": case "run":
+          if (o.mode === "hello" || !o.dir) o.dir = o.x < W / 2 ? 1 : -1;
+          trot(o, u, 18, 0.08);
+          o.face = o.dir;
+          o.x += o.dir * S * 0.55 * dt;
+          if (counts(o, Math.floor(u / 0.06))) bits.push({ x: o.x - o.dir * o.size * 0.3, y: o.y + o.size * 0.4, vx: -o.dir * S * 0.1, vy: -S * 0.04, life: 0.4, age: 0, r: S * 0.008, c: "#e8d2a6" });
+          b = others(o).filter(function (x) { return (x.x - o.x) * o.dir > 0 && (x.x - o.x) * o.dir < S * 0.25 && Math.abs(x.y - o.y) < S * 0.12; })[0];
+          if (b) { o.to = { x: insideX(o.x + o.dir * S * 0.4, o.size * 0.5), y: o.y }; o.over = b; does(o, "jump"); break; }
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { o.dir = -o.dir; say(o, "boing", 0.4); }
+          break;
+        case "jump":
+          if (u > 0.2 && once(o, "poke") && o.over) poke(o.over);
+          if (leap(o, o.to.x, o.to.y, u, 0.5, 0.3)) { say(o, "hop", 0.5); does(o, "run"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
