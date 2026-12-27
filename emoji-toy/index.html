@@ -3320,6 +3320,41 @@
     }
   });
 
+  // ---- Ant: leads a little line of ants, each carrying a crumb ----
+  act("ant", "🐜", {
+    voice: "block",
+    start: function (o) {
+      o.size *= 0.7; o.troop = [];
+      var big = bring(o, pick(["🍪", "🍞", "🍓"]), o.x, o.y, S * 0.07);
+      if (big) { big.heldBy = o; big.toss = null; }
+      for (var k = 0; k < 4; k++) {
+        var a = bring(o, "🐜", o.x - (k + 1) * S * 0.06, o.y, S * 0.05);
+        if (!a) break;
+        a.crumb = bring(o, pick(["🍪", "🍞", "🌽", "🍓"]), a.x, a.y, S * 0.03);
+        a.also = function (a, t, dt) {
+          var n = o.troop.indexOf(a), x0 = a.x;
+          follow(a, n > 0 && there(o.troop[n - 1]) ? o.troop[n - 1] : o, t, dt);
+          if (Math.abs(a.x - x0) > S * 0.0005) a.sx = a.x > x0 ? -1 : 1;
+          if (there(a.crumb)) { a.crumb.toss = null; a.crumb.x = a.x; a.crumb.y = a.y - a.size * 0.45 - (a.lift || 0); }
+        };
+        o.troop.push(a);
+      }
+    },
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "march":  // left, right, left, right
+          trot(o, u, 18, 0.03);
+          if (wander(o, dt, 0.18, 0.25, 0.45) && counts(o, Math.floor(u))) say(o, "block", 0.3);
+          if (u > 4) does(o, "rest");
+          break;
+        case "rest":  // a stop to wave the feelers
+          o.rot = 0.1 * Math.sin(u * 12);
+          if (u > 0.8) does(o, "march");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
