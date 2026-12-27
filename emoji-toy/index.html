@@ -2697,6 +2697,37 @@
     }
   });
 
+  // ---- Turkey: struts, gobbles, and fans out its tail ----
+  addVoice("gobble", 0.6, function (v, f, t) {
+    var b = near(f, 420), w = through(v, "bandpass", 1100);
+    for (var k = 0; k < 7; k++) cry(w, "sawtooth", t + k * 0.06, 0.05, 1, [b * (1.2 - k * 0.04), b * 0.9]);
+  });
+  act("turkey", "🦃", {
+    voice: "gobble",
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello": case "strut":
+          trot(o, u, 10, 0.04);
+          o.rot = 0.08 * Math.sin(u * 10);
+          wander(o, dt, 0.15, 0.2, 0.4);
+          if (u > 2.5) does(o, "fan");
+          break;
+        case "fan":  // puffs up, tail out wide, and a shimmy
+          k = Math.min(1, u / 0.4, Math.max(0, (2 - u) / 0.4));
+          o.sx = 1 + 0.25 * k; o.sy = 1 + 0.18 * k;
+          o.rot = 0.04 * Math.sin(u * 40) * k;
+          if (counts(o, 0)) say(o, "gobble", 0.8);
+          if (u < 1.6 && counts(o, Math.floor(u / 0.1))) {
+            var a = -Math.PI / 2 + rand(-1.1, 1.1);
+            bits.push({ x: o.x + Math.cos(a) * o.size * 0.5, y: o.y + Math.sin(a) * o.size * 0.5, vx: Math.cos(a) * S * 0.12, vy: Math.sin(a) * S * 0.12, life: 0.7, age: 0, r: S * 0.012, c: pick(["#c8742a", "#e8b04a", "#8a4a1a"]) });
+          }
+          if (u > 2) does(o, "strut");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
