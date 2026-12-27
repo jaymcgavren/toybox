@@ -516,6 +516,7 @@
   ALL.forEach(function (a, i) { placeOf[plain(a.e)] = i; });
   function act(name, emoji, def) {
     def.name = name;
+    def.start = def.start || function () {};  // some bring nothing
     def.items = emoji.split(" ").map(function (e) { return placeOf[plain(decode(e))]; }).filter(function (i) { return i !== undefined; });
     def.items.forEach(function (i) { actOf[i] = def; });
     ACTS[name] = def;
@@ -2115,6 +2116,36 @@
           if (u > 0.7 && counts(o, 0)) say(o, "grumble", 0.6);
           if (u > 1.4 && counts(o, 1)) puff(o, "💤", 1);
           if (u > 3.4) does(o, "sway");
+          break;
+      }
+    }
+  });
+
+  // ---- Llama: bounces straight up on the spot and hums, and the others hum back ----
+  act("llama", "🦙", {
+    voice: "hum",
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello": case "walk":
+          trot(o, u, 9, 0.04);
+          wander(o, dt, 0.14, 0.2, 0.4);
+          if (u > 2) does(o, "bounce");
+          break;
+        case "bounce":  // boing, boing, boing
+          k = (u % 0.45) / 0.45;
+          o.lift = Math.sin(k * Math.PI) * o.size * 0.35;
+          o.sy = 1 + 0.08 * Math.sin(k * Math.PI);
+          if (counts(o, Math.floor(u / 0.45))) say(o, "hop", 0.45);
+          if (u > 1.8) does(o, "hum");
+          break;
+        case "hum":
+          o.sx = 1.06 + 0.03 * Math.sin(u * 5);
+          if (counts(o, 0)) {
+            say(o, "hum", 0.8); puff(o, "🎵", 1);
+            others(o, "llama").forEach(function (b, n) { say(b, "hum", 0.6, 0.9 * (n + 1)); b.pokeAt = t + 0.9 * (n + 1); });
+          }
+          if (u > 1.6) does(o, "walk");
           break;
       }
     }
