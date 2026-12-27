@@ -3194,6 +3194,39 @@
     }
   });
 
+  // ---- Crab: scuttles sideways, snips its claws, and builds a sandcastle ----
+  addVoice("snip", 0.3, function (v, f, t) { [0, 0.1].forEach(function (d) { tone(v, "square", near(f, 2400), t + d, 0.001, 0.15, 0.01); }); });
+  act("crab", "🦀", {
+    voice: "snip",
+    front: true,
+    start: function (o) { var p = spot(o, 0.2, 0.35); o.castle = bring(o, "🏰", p.x, p.y, S * 0.14); if (o.castle) o.castle.left = 0.15; },
+    step: function (o, u, dt, t) {
+      var c = o.castle;
+      switch (o.mode) {
+        case "hello": case "scuttle":  // sideways, quick little legs
+          o.rot = 0.08 * Math.sin(u * 30);
+          if (!there(c)) { o.x += Math.sin(u * 1.5) * S * 0.3 * dt; if (u > 2) does(o, "snip"); break; }
+          if (go(o, c.x + (o.x < c.x ? -1 : 1) * S * 0.12, c.y, 0.35, dt) || c.left >= 1) does(o, c.left >= 1 ? "dance" : "build");
+          break;
+        case "build":  // a scoop of sand at a time
+          o.rot = 0.15 * Math.sin(u * 12);
+          if (counts(o, Math.floor(u / 0.3))) {
+            sparkle(c.x, c.y + c.size * 0.3, "#f0d890", 4);
+            if (there(c)) { c.left = Math.min(1, c.left + 0.085); poke(c); }
+            if (o.count % 3 === 0) say(o, "snip", 0.4);
+          }
+          if (!there(c) || c.left >= 1) { sound("fanfare", 4, 0.4 * o.loud, panAt(o.x), 0, true); does(o, "dance"); }
+          break;
+        case "snip": case "dance":  // a happy sideways dance
+          o.sx = 1 + 0.08 * Math.abs(Math.sin(u * 14));
+          o.x += Math.sin(u * 5) * S * 0.25 * dt;
+          if (counts(o, Math.floor(u / 0.6))) say(o, "snip", 0.5);
+          if (u > 2.5) does(o, "scuttle");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
