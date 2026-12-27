@@ -64,7 +64,8 @@
   var LIFE         = [5, 7]; // seconds a tapped emoji stays
   var ACT_LIFE     = [10, 12]; // the same, for animals that act like themselves
   var ACT_SHARE    = 0.3;    // how much of the time a tap brings one of those
-  var MAX_BIG      = 10;     // tapped emoji at once; the oldest makes way
+  var OLD_GROUPS   = 1;      // groups (an emoji and all it brought) that stay when a new one pops; older ones leave
+  var LEAVE        = 0.4;    // seconds they take to fade away
   var MAX_SMALL    = 90;     // small emoji at once
   var SHOW_EVERY   = 12;     // every this many taps, a parade, shower or ring
   var VOLUME       = 0.75;   // overall loudness, 0 to 1
@@ -396,6 +397,8 @@
   resize();
 
   var bigs = [], smalls = [], bits = [];
+  var newest = 0;    // the number of the latest group
+  var maker = null;  // whichever emoji is moving now: what it makes joins its group
   var bg = [20, 20, 40], bgTo = [40, 24, 70];
 
   function spring(t) { return t <= 0 ? 0 : 1 - Math.exp(-t * 7) * Math.cos(t * 16); }
@@ -404,7 +407,7 @@
     var g = groupOf(i), now = performance.now() / 1000;
     var o = { i: i, x: x, y: y, x0: x, y0: y, vx: 0, vy: 0, size: S * BIG * rand(0.9, 1.1),
               born: now, life: rand(LIFE[0], LIFE[1]), rot: 0, move: g.move, g: g,
-              phase: rand(0, TAU), dir: Math.random() < 0.5 ? -1 : 1, ground: 0, end: 0 };
+              phase: rand(0, TAU), dir: Math.random() < 0.5 ? -1 : 1, ground: 0, end: 0, group: newest };
     if (o.move === "hop") { o.dir = x < W / 2 ? 1 : -1; o.ground = y; o.vy = -S * 1.4; o.vx = o.dir * S * 0.28; }
     if (o.move === "bounce") { o.vy = -S * 0.9; o.vx = rand(-0.2, 0.2) * S; }
     if (o.move === "zoom") o.dir = x < W / 2 ? 1 : -1;
@@ -419,14 +422,14 @@
       if (o.act.name !== "monkey") lastActor = o;
     }
     bigs.push(o);
-    while (bigs.length > MAX_BIG) bigs.shift().end = now;  // drops off at once
     bgTo = g.bg;
     return o;
   }
   function popSmall(x, y, i, vx, vy, life, size) {
     var o = { i: i, x: x, y: y, vx: vx, vy: vy, size: size || S * SMALL * rand(0.8, 1.15),
               born: performance.now() / 1000, life: life, rot: rand(-0.3, 0.3), spin: rand(-1.5, 1.5),
-              drag: 1.6, fall: 0, show: null };
+              drag: 1.6, fall: 0, show: null, group: maker ? maker.group : newest };
+    if (o.group < newest - OLD_GROUPS) o.leaveAt = o.born + LEAVE;  // made by one that's already leaving
     smalls.push(o);
     while (smalls.length > MAX_SMALL) smalls.shift().gone = true;
     return o;
@@ -439,9 +442,18 @@
     if (bits.length > 400) bits.splice(0, bits.length - 400);
   }
 
+  // Only the newest groups stay, so the screen is easy to follow.
+  function clearOld() {
+    var now = clock();
+    bigs.forEach(function (o) { if (o.group < newest - OLD_GROUPS && !o.end) o.end = now; });
+    smalls.forEach(function (o) { if (o.group < newest - OLD_GROUPS && !o.leaveAt) o.leaveAt = now + LEAVE; });
+  }
+
   // ---- A tap ----
   var taps = 0, showTurn = 0;
   function tapAt(x, y, idle) {
+    newest++;
+    clearOld();
     var i = Math.random() < ACT_SHARE ? nextActor() : next(), f = ALL[i].fam, g = groupOf(i);
     popBig(x, y, i, idle);
     var n = randInt(FRIENDS[0], FRIENDS[1]), a0 = rand(0, TAU);
@@ -6256,6 +6268,7 @@
   }
   function updateSmall(o, t, dt) {
     var age = t - o.born, sh = o.show;
+    if (o.leaveAt && t > o.leaveAt) return false;
     if (o.step) return o.step(o, t, dt);
     if (sh && sh.kind === "parade") {
       o.x += o.vx * dt;
@@ -6331,6 +6344,7 @@
   function drawSmall(o, t) {
     var age = t - o.born, sc = spring(age * 1.4) * wobble(o, t) * (o.left === undefined ? 1 : o.left), alpha = 1;
     if (!o.show || o.show.kind === "ring") alpha = clamp((o.life - age) / 0.6, 0, 1);
+    if (o.leaveAt) alpha *= clamp((o.leaveAt - t) / LEAVE, 0, 1);
     drawEmoji(o.i, o.x, o.y - (o.lift || 0), o.size, sc, o.rot, alpha, o.sx, o.sy);
   }
 
@@ -6346,11 +6360,13 @@
   }
   function keep(list, stays) {
     list.slice().forEach(function (o) {
+      maker = o;
       if (o.gone || stays(o)) return;
       o.gone = true;
       var k = list.indexOf(o);
       if (k >= 0) list.splice(k, 1);
     });
+    maker = null;
   }
   function frame(ms) {
     requestAnimationFrame(frame);
