@@ -4571,6 +4571,34 @@
     }
   });
 
+  // ---- Fairy: flutters about, and her sparkly dust makes buds bloom ----
+  act("fairy", "🧚 🧚~♂! 🧚~♀!", {
+    voice: "twinkle",
+    front: true,
+    start: function (o) {
+      o.size *= 0.85; o.buds = [];
+      for (var k = 0; k < 3; k++) { var p = spot(o, 0.25, 0.45), q = bring(o, "🌱", p.x, p.y, S * 0.07); if (q) o.buds.push(q); }
+    },
+    step: function (o, u, dt, t) {
+      var b;
+      o.sx = 1 - 0.12 * Math.abs(Math.sin(t * 14));  // wings
+      o.lift = Math.sin(t * 3) * S * 0.03;
+      if (Math.random() < 0.3) bits.push({ x: o.x + rand(-0.2, 0.2) * o.size, y: o.y + o.size * 0.3, vx: 0, vy: S * 0.1, life: 0.8, age: 0, r: S * 0.007, c: pick(["#fff6b0", "#ffd0f0", "#c8f0ff"]) });
+      switch (o.mode) {
+        case "hello": case "flit":
+          b = o.bud = nearest(o, o.buds.filter(function (q) { return there(q) && !q.grown; }));
+          if (!b) { wander(o, dt, 0.2, 0.2, 0.4); if (u > 3) { o.buds = []; for (var k = 0; k < 3; k++) { var p = spot(o, 0.25, 0.45), q = bring(o, "🌱", p.x, p.y, S * 0.07); if (q) o.buds.push(q); } does(o, "flit"); } break; }
+          if (go(o, b.x, b.y - o.size * 0.55, 0.3, dt)) does(o, "bloom");
+          break;
+        case "bloom":  // a sprinkle, and up it comes
+          b = o.bud;
+          if (u > 0.6 && there(b) && once(o, "bloom")) { b.grown = true; turnInto(b, pick(["🌷", "🌸", "🌼", "🌻", "🌺"])); b.size = S * 0.1; sparkle(b.x, b.y, "#ffd0f0", 10); sound("glass", randInt(6, 9), 0.45 * o.loud, panAt(b.x), 0, true); }
+          if (u > 1) does(o, "flit");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
