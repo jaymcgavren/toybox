@@ -4696,6 +4696,35 @@
     }
   });
 
+  // ---- Spa and hair: a calm, sparkly rest; or a comb, a mirror and a happy hop ----
+  act("spa", "💆 💆~♂! 💆~♀! 💇 💇~♂! 💇~♀! 🧖 🧖~♂! 🧖~♀!", {
+    voice: "glass",
+    front: true,
+    start: function (o) { o.hair = Array.from(ALL[o.i].e)[0] === "💇"; o.steam = Array.from(ALL[o.i].e)[0] === "🧖"; },
+    step: function (o, u, dt, t) {
+      var c = o.comb;
+      switch (o.mode) {
+        case "hello": case "relax":  // breathing slowly, all calm
+          o.sy = 1 + 0.03 * Math.sin(t * 1.5); o.rot = 0.04 * Math.sin(t * 0.9);
+          if (counts(o, Math.floor(u / 0.6))) { if (o.steam) puff(o, "💨", 1); else sparkle(o.x + rand(-0.4, 0.4) * o.size, o.y - o.size * 0.4, "#c8f0ff", 2); }
+          if (u > 0.5 && once(o, "calm")) puff(o, o.steam ? "💨" : "😌", 1);
+          if (u > 3) does(o, o.hair ? "comb" : "relax");
+          break;
+        case "comb":  // swish, swish through the hair, then a look in the mirror
+          if (once(o, "comb")) { c = o.comb = bring(o, "🪮", o.x, o.y - o.size * 0.5, S * 0.06); }
+          if (there(c)) { c.toss = null; c.x = o.x + Math.sin(u * 6) * o.size * 0.3; c.y = o.y - o.size * 0.45; c.rot = 0.5 * Math.sin(u * 6); }
+          if (counts(o, Math.floor(u / 0.5))) say(o, "swish", 0.3);
+          if (u > 2) { if (there(c)) c.left = 0; does(o, "mirror"); }
+          break;
+        case "mirror":
+          if (once(o, "mirror")) { var m = bring(o, "🪞", o.x + o.face * o.size * 0.6, o.y, S * 0.09); if (m) { m.x = o.x + o.face * o.size * 0.6; m.y = o.y; m.toss = null; } sparkle(o.x, o.y - o.size * 0.4, "#ffffff", 10); sound("glass", 8, 0.4 * o.loud, panAt(o.x), 0, true); }
+          o.lift = Math.abs(Math.sin(u * 7)) * o.size * 0.06;
+          if (u > 1.8) does(o, "relax");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
