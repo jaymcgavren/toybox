@@ -3649,6 +3649,43 @@
     }
   });
 
+  // ---- Mechanic: taps away at a car with a wrench until it drives off happy ----
+  act("mechanic", "🧑~🔧 👨~🔧 👩~🔧", {
+    voice: "block",
+    front: true,
+    hands: true,
+    start: function (o) {
+      o.wrench = bring(o, "🔧", o.x, o.y, S * 0.07);
+      if (o.wrench) { o.wrench.heldBy = o; o.wrench.toss = null; }
+    },
+    step: function (o, u, dt, t) {
+      var c = o.car;
+      switch (o.mode) {
+        case "hello": case "walk":
+          stroll(o, u, dt);
+          if (u > 1) { var p = spot(o, 0.25, 0.4); c = o.car = bring(o, pick(["🚗", "🚙", "🚕", "🛻"]), p.x, p.y, S * 0.13); if (c) does(o, "go"); }
+          break;
+        case "go":
+          o.lift = Math.abs(Math.sin(u * 8)) * o.size * 0.04;
+          if (!there(c) || visit(o, c, 0.35, dt)) does(o, "fix");
+          break;
+        case "fix":  // clink, clank, and a few sparks
+          if (!there(c)) { does(o, "walk"); break; }
+          o.rot = -o.face * 0.15 * Math.abs(Math.sin(u * 10));
+          if (there(o.wrench)) o.wrench.rot = Math.sin(u * 20) * 0.6;
+          if (counts(o, Math.floor(u / 0.3))) { say(o, "block", 0.5); sparkle(c.x - o.face * c.size * 0.3, c.y, "#ffe07a", 3); c.rot = 0.05 * (o.count % 2 ? 1 : -1); }
+          if (u > 2.4) { poke(c); c.rot = 0; sound("toot", 5, 0.5 * o.loud, panAt(c.x), 0, true); does(o, "wave"); }
+          break;
+        case "wave":  // the car zooms away
+          if (there(c) && once(o, "off")) { c.sx = c.x < W / 2 ? 1 : -1; } if (there(c) && once(o, "go")) toss(c, c.x < W / 2 ? -S * 0.3 : W + S * 0.3, c.y, 1.2, 0.02);
+          if (there(c) && !c.toss) c.left = 0;
+          o.rot = 0.2 * Math.sin(u * 10);
+          if (u > 1.6) does(o, "walk");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
