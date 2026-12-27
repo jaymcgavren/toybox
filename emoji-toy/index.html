@@ -5167,6 +5167,102 @@
     }
   });
 
+  // ==================================================================
+  //  THINGS THAT ACT LIKE THEMSELVES
+  //  Vehicles, weather, plants, food, toys and more, the same way as the
+  //  animals and people. They move, turn, grow, shrink, wobble, swap for
+  //  another emoji or make effects around themselves, but they're never
+  //  drawn differently.
+  // ==================================================================
+  addVoice("choo", 0.8, function (v, f, t) { [0, 0.3].forEach(function (d) { hiss(v, t + d, 0.08, 0.5, "bandpass", 900); tone(v, "triangle", near(f, 500), t + d, 0.01, 0.3, 0.1); }); });
+  addVoice("horn", 0.9, function (v, f, t) { var w = through(v, "lowpass", 700); tone(w, "sawtooth", 110, t, 0.05, 0.7, 0.25); tone(w, "sawtooth", 138, t, 0.05, 0.5, 0.25); });
+  function roadMark(o, rails) {  // the road or the track, drawn just ahead
+    var x = o.x + o.dir * o.size * 0.5, y = o.y + o.size * 0.45;
+    if (rails) { [-1, 1].forEach(function (s) { bits.push({ x: x, y: y + s * S * 0.012, vx: 0, vy: 0, life: 2.5, age: 0, r: S * 0.005, c: "#c8c8c8" }); }); }
+    else bits.push({ x: x, y: y, vx: 0, vy: 0, life: 2.5, age: 0, r: S * 0.007, c: "#ffffff" });
+  }
+  function turnBack(o) { o.dir = -o.dir; o.face = o.dir; }
+  act("road", "🚗 🚕 🚙 🚌 🚎 🚐 🚑 🚒 🚓 🚚 🚛 🚜 🛻 🏎! 🏍! 🛵 🛺 🚲 🛴 🛹 🛼 🚘 🚖 🚍 🚔", {
+    voice: "toot",
+    front: "🚘🚖🚍🚔",
+    start: function (o) {
+      var e = ALL[o.i].e;
+      o.dir = o.x < W / 2 ? 1 : -1; o.face = o.dir;
+      o.fast = /🏎|🏍/.test(e) ? 1.6 : /🚜/.test(e) ? 0.5 : 1;
+      o.lights = /🚑|🚒|🚓|🚔/.test(e);
+    },
+    step: function (o, u, dt, t) {
+      var L = o.light;
+      if (o.lights && Math.random() < 0.3) sparkle(o.x + rand(-0.2, 0.2) * o.size, o.y - o.size * 0.4, Math.floor(t * 4) % 2 ? "#ff5a5a" : "#5aa8ff", 1);
+      if (o.head) {  // coming straight at us, then back again
+        var k = (u % 4) / 4;
+        o.sx = o.sy = 0.6 + 0.6 * Math.sin(k * Math.PI);
+        o.lift = -Math.sin(k * Math.PI) * S * 0.06;
+        if (counts(o, Math.floor(u / 4))) { say(o, "toot", 0.5); sparkle(o.x - o.size * 0.2, o.y, "#fff6b0", 3); sparkle(o.x + o.size * 0.2, o.y, "#fff6b0", 3); }
+        return;
+      }
+      switch (o.mode) {
+        case "hello": case "drive":
+          o.face = o.dir;
+          o.lift = Math.abs(Math.sin(u * 14)) * o.size * 0.012;
+          o.x += o.dir * S * 0.28 * o.fast * dt;
+          if (counts(o, Math.floor(u / 0.12)) && o.count % 2) roadMark(o, false);
+          if (!o.lit && u > 0.8) {  // a traffic light up ahead
+            o.lit = true;
+            L = o.light = bring(o, "🚦", insideX(o.x + o.dir * S * 0.35, S * 0.08), o.y - o.size * 0.25, S * 0.09);
+          }
+          if (there(L) && !L.passed && (L.x - o.x) * o.dir < o.size * 0.5) { L.passed = true; does(o, "stop"); break; }
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { turnBack(o); o.lit = false; if (there(L)) L.left = 0; say(o, "toot", 0.5); }
+          break;
+        case "stop":  // red, red, ... green, go!
+          if (there(L)) sparkle(L.x, L.y - L.size * (u < 1.3 ? 0.25 : -0.25), u < 1.3 ? "#ff5a5a" : "#5aff7a", 1);
+          if (u > 1.3 && once(o, "go")) { say(o, "toot", 0.6); poke(o); }
+          if (u > 1.6) does(o, "drive");
+          break;
+      }
+    }
+  });
+  act("rail", "🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚊 🚝 🚞 🚋", {
+    voice: "choo",
+    start: function (o) {
+      o.dir = o.x < W / 2 ? 1 : -1; o.face = o.dir; o.cars = [];
+      for (var k = 0; k < 2; k++) {
+        var c = bring(o, ALL[o.i].e === "🚂" ? "🚃" : ALL[o.i].e, o.x - o.dir * (k + 1) * o.size * 0.6, o.y + o.size * 0.15, o.size * 0.55);
+        if (!c) break;
+        c.toss = null; c.x = o.x - o.dir * (k + 1) * o.size * 0.6; c.y = o.y + o.size * 0.15;
+        c.also = function (c, t, dt) {  // the carriages follow along the track
+          var n = o.cars.indexOf(c), lead = n > 0 && there(o.cars[n - 1]) ? o.cars[n - 1] : null;
+          var tx = lead ? lead.x - o.dir * c.size * 1.05 : o.x - o.dir * (o.size * 0.5 + c.size * 0.5), ty = o.y + o.size * 0.15;
+          c.x += (tx - c.x) * Math.min(1, dt * 8); c.y += (ty - c.y) * Math.min(1, dt * 8);
+          c.sx = o.dir > 0 ? -1 : 1;
+          c.lift = Math.abs(Math.sin(t * 14 + n)) * c.size * 0.02;
+        };
+        o.cars.push(c);
+      }
+    },
+    step: function (o, u, dt, t) {
+      o.face = o.dir;
+      o.lift = Math.abs(Math.sin(u * 14)) * o.size * 0.01;
+      o.x += o.dir * S * 0.22 * dt;
+      if (counts(o, Math.floor(u / 0.1))) roadMark(o, true);
+      if (Math.floor(u / 1.6) !== o.chuff) { o.chuff = Math.floor(u / 1.6); say(o, "choo", 0.5); if (ALL[o.i].e === "🚂") puff(o, "💨", 1); }
+      if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) turnBack(o);
+    }
+  });
+  act("boat", "⛵ 🛶 🚤 🛳! ⛴! 🛥! 🚢", {
+    voice: "horn",
+    start: function (o) { o.dir = o.x < W / 2 ? 1 : -1; o.fast = /🚤|🛥/.test(ALL[o.i].e) ? 1.6 : /⛵|🛶/.test(ALL[o.i].e) ? 1 : 0.6; },
+    step: function (o, u, dt, t) {
+      o.face = o.dir;
+      o.lift = Math.sin(t * 2 + o.born) * S * 0.015;  // bobbing on the waves
+      o.rot = 0.06 * Math.sin(t * 2 + o.born);
+      o.x += o.dir * S * 0.15 * o.fast * dt;
+      if (Math.random() < 0.3 * o.fast) bits.push({ x: o.x - o.dir * o.size * 0.4, y: o.y + o.size * 0.4, vx: -o.dir * S * 0.05, vy: rand(-0.02, 0.02) * S, life: 1, age: 0, r: S * 0.008, c: "#c8ecff" });
+      if (counts(o, Math.floor(u / 3.5))) say(o, o.fast > 1.2 ? "toot" : "horn", 0.4);
+      if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) turnBack(o);
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
