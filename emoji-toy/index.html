@@ -4661,6 +4661,41 @@
     }
   });
 
+  // ---- Genie: swirls up out of a lamp, showers stars and gifts, and swirls back in ----
+  act("genie", "🧞 🧞~♂! 🧞~♀!", {
+    voice: "shimmer",
+    front: true,
+    start: function (o) { o.lamp = bring(o, "🪔", o.x, o.y + o.size * 0.45, S * 0.09); if (o.lamp) { o.lamp.x = o.x; o.lamp.y = o.y + o.size * 0.45; o.lamp.toss = null; } },
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello":  // out of the lamp in a swirl
+          k = clamp(u / 1.2, 0, 1);
+          o.sx = o.sy = Math.max(0.05, k); o.rot = (1 - k) * 4;
+          if (counts(o, Math.floor(u / 0.05)) && u < 1.2) bits.push({ x: o.x + Math.cos(u * 15) * S * 0.12 * k, y: o.y + o.size * 0.4 - k * o.size * 0.6, vx: 0, vy: -S * 0.05, life: 0.6, age: 0, r: S * 0.012, c: "#b8a0ff" });
+          if (u > 1.3) { say(o, "shimmer", 0.6); does(o, "grant"); }
+          break;
+        case "grant":  // a shower of stars and presents
+          o.lift = Math.sin(u * 2) * S * 0.03;
+          if (u < 2 && counts(o, Math.floor(u / 0.15))) {
+            var i = placeOf[plain(pick(["⭐", "✨", "🎁", "🌟", "💎", "🍭"]))];
+            if (i !== undefined && drawable(i)) { var p = popSmall(rand(0.1, 0.9) * W, -S * 0.05, i, 0, S * rand(0.25, 0.4), 4, S * rand(0.05, 0.08)); p.drag = 0; p.show = { kind: "shower" }; }
+          }
+          if (u > 3) does(o, "back");
+          break;
+        case "back":  // and back into the lamp
+          k = clamp(1 - u / 1, 0, 1);
+          o.sx = o.sy = Math.max(0.05, k); o.rot = (1 - k) * 4;
+          if (u > 1.2) { sparkle(o.x, o.y + o.size * 0.4, "#b8a0ff", 10); does(o, "wait"); }
+          break;
+        case "wait":
+          o.sx = o.sy = 0.05;
+          if (u > 1.5) does(o, "hello");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
