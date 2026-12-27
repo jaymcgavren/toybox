@@ -4440,6 +4440,27 @@
     }
   });
 
+  // ---- Expecting and nursing: a gentle sway, a hum, and hearts ----
+  act("expecting", "🤰 🫃 🫄 🤱", {
+    voice: "hum",
+    front: true,
+    step: function (o, u, dt, t) {
+      o.rot = 0.08 * Math.sin(t * 1.6);
+      o.dx = Math.sin(t * 1.6) * o.size * 0.03;
+      switch (o.mode) {
+        case "hello": case "sway":
+          if (counts(o, Math.floor(u / 1.2))) { var b = { x: o.x, y: o.y + o.size * 0.3, size: o.size * 0.4 }; puff(b, "💕", 1); }
+          if (u > 0.5 && once(o, "hum")) say(o, "hum", 0.5);
+          if (u > 3.6) does(o, "rest");
+          break;
+        case "rest":  // quiet and cosy
+          if (once(o, "z")) puff(o, pick(["💤", "🌙", "💕"]), 1);
+          if (u > 2.4) does(o, "sway");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
