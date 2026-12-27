@@ -3178,6 +3178,22 @@
     }
   });
 
+  // ---- Jellyfish: pulses up, drifts slowly down, and glows ----
+  act("jellyfish", "🪼", {
+    voice: "glass",
+    step: function (o, u, dt, t) {
+      var k = (u % 1.6) / 1.6;
+      o.sy = 1 - 0.18 * Math.sin(Math.min(1, k * 4) * Math.PI);
+      o.sx = 1 + 0.1 * Math.sin(Math.min(1, k * 4) * Math.PI);
+      if (k < 0.3) o.y -= S * 0.25 * dt;  // the push
+      else o.y += S * 0.05 * dt;  // and the drift
+      o.x += Math.sin(t * 0.7 + o.born) * S * 0.03 * dt;
+      if (o.y < o.size * 0.7) o.y = o.size * 0.7;
+      if (counts(o, Math.floor(u / 0.25))) sparkle(o.x + rand(-0.3, 0.3) * o.size, o.y + o.size * 0.3, pick(["#ffb0e8", "#b0d8ff", "#e0b0ff"]), 1);
+      if (!(t - o.chimeAt < 3.2)) { o.chimeAt = t; sound("glass", 7, 0.3 * o.loud, panAt(o.x), 0, true); }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
