@@ -413,6 +413,7 @@
       o.move = "act"; o.life = rand(ACT_LIFE[0], ACT_LIFE[1]); o.loud = idle ? IDLE_LEVEL : 1;
       o.face = Math.random() < 0.5 ? -1 : 1; o.turn = o.face; o.lift = 0; o.dx = 0; o.sx = o.sy = 1; o.wait = 0.8;
       o.head = "🐶🐱🐰🐸".indexOf(ALL[i].e) >= 0 || o.act.front === true || (o.act.front || "").indexOf(ALL[i].e) >= 0;  // just a face, seen from the front
+      o.flip = ALL[i].e.indexOf("\u27A1") >= 0 ? -1 : 1;  // a person with an arrow already faces right
       does(o, "hello");
       o.act.start(o);
       if (o.act.name !== "monkey") lastActor = o;
@@ -4725,6 +4726,35 @@
     }
   });
 
+  // ---- Walking: strolls along, stops to smell a flower, and waves ----
+  // These people are drawn from the side. Most face left, like the animals;
+  // the ones with an arrow already face right.
+  act("walker", "🚶 🚶~♂! 🚶~♀! 🚶~➡! 🚶~♀!~➡! 🚶~♂!~➡! 🧍 🧍~♂! 🧍~♀!", {
+    voice: "kalimba",
+    start: function (o) { o.still = Array.from(ALL[o.i].e)[0] === "🧍"; if (o.still) o.head = true; },
+    step: function (o, u, dt, t) {
+      var f = o.flower;
+      switch (o.mode) {
+        case "hello": case "walk":
+          if (o.still) { o.rot = 0.04 * Math.sin(u * 2); if (u > 1.5) does(o, "wave"); break; }  // someone standing looks about
+          trot(o, u, 9, 0.04);
+          if (!there(f)) { var p = spot(o, 0.3, 0.5); f = o.flower = bring(o, pick(["🌷", "🌼", "🌸", "🌻"]), p.x, p.y, S * 0.08); }
+          if (!f || reach(o, f, 0.15, dt)) does(o, "smell");
+          break;
+        case "smell":  // a lean in, and ahh
+          o.rot = o.face * 0.15 * Math.sin(clamp(u / 1.2, 0, 1) * Math.PI);
+          if (u > 0.6 && once(o, "ahh")) { if (there(f)) { poke(f); f.left = 0.9; } puff(o, "💕", 1); sound("glass", 7, 0.35 * o.loud, panAt(o.x), 0, true); }
+          if (u > 1.4) { if (there(f)) f.left = 0; o.flower = null; does(o, "wave"); }
+          break;
+        case "wave":
+          o.rot = 0.12 * Math.sin(u * 9);
+          if (once(o, "hi")) puff(o, "👋", 1);
+          if (u > 1.2) does(o, "walk");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
@@ -4845,7 +4875,7 @@
     if (o.move === "hop") { var sq = clamp(-o.vy / (S * 1.5), -1, 1); sy = 1 + 0.08 * sq; sx = 1 - 0.05 * sq; }
     var x = o.x, y = o.y, rot = o.rot;
     if (o.act) {  // the emoji face left, so they're flipped to go right
-      sx = o.head ? o.sx : (o.turn > 0 ? -1 : 1) * Math.max(0.4, Math.abs(o.turn)) * o.sx; sy = o.sy;
+      sx = o.head ? o.sx : (o.turn > 0 ? -1 : 1) * o.flip * Math.max(0.4, Math.abs(o.turn)) * o.sx; sy = o.sy;
       x += o.dx; y += (1 - sy) * o.size * 0.45 - o.lift;
     }
     // Whatever the others do to it: a wobble, a bump of the ground, a splash.
