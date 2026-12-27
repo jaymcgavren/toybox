@@ -4636,6 +4636,31 @@
     }
   });
 
+  // ---- Elf: taps away at the workbench, and out hops a toy ----
+  act("elf", "🧝 🧝~♂! 🧝~♀!", {
+    voice: "block",
+    front: true,
+    step: function (o, u, dt, t) {
+      var p;
+      switch (o.mode) {
+        case "hello": case "tap":  // tap, tap, tap
+          o.rot = o.face * 0.12 * Math.abs(Math.sin(u * 10));
+          if (counts(o, Math.floor(u / 0.3))) { say(o, "block", 0.45); sparkle(o.x + o.face * o.size * 0.45, o.y + o.size * 0.3, "#ffe07a", 2); }
+          if (u > 1.5) {
+            p = bring(o, pick(["🧸", "🪀", "🚂", "🎁", "🪁", "🎈", "🧩", "🪅"]), o.x + o.face * o.size * 0.45, o.y + o.size * 0.3, S * 0.08);
+            if (p) { p.x = o.x + o.face * o.size * 0.45; p.y = o.y + o.size * 0.3; var s = spot(o, 0.2, 0.4); toss(p, s.x, s.y, 0.8, 0.25, 4); p.also = function (q, t) { if (!q.toss) q.lift = Math.abs(Math.sin(t * 7 + q.born)) * S * 0.03; }; }
+            sound("bell", 6, 0.4 * o.loud, panAt(o.x), 0, true);
+            does(o, "cheer");
+          }
+          break;
+        case "cheer":
+          o.lift = Math.abs(Math.sin(u * 8)) * o.size * 0.08;
+          if (u > 1) does(o, "tap");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
