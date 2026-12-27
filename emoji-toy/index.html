@@ -5816,6 +5816,69 @@
     }
   });
 
+  // ---- Tools: a hammer taps a box together, a brush paints a stripe, gears turn, a magnet pulls ----
+  act("tool", "🔨 ⛏! ⚒! 🛠! 🪚 🔧 🪛 🔩 ⚙! 🗜! 🪝 🧰 🧲 🪜 🪏 🖌! 🖍! ✏! ✒! 🖋! 🖊! 📏 📐", {
+    voice: "block",
+    front: true,
+    start: function (o) {
+      var e = plain(ALL[o.i].e);
+      o.kind = /🔨|⚒|🛠|⛏/.test(e) ? "hammer" : /🖌|🖍|✏|✒|🖋|🖊/.test(e) ? "paint" : e === "⚙" ? "gear" : e === "🧲" ? "magnet" : /🔧|🪛|🔩/.test(e) ? "turn" : e === "🪚" ? "saw" : e === "🪏" ? "dig" : "wobble";
+      o.color = pick(RAINBOW);
+    },
+    step: function (o, u, dt, t) {
+      var p, k;
+      switch (o.kind) {
+        case "hammer":  // tap, tap, tap, and the box gets built
+          if (once(o, "box")) { p = o.box = bring(o, "📦", o.x + o.size * 0.5, o.y + o.size * 0.3, S * 0.12); if (p) { p.x = insideX(o.x + o.size * 0.5, S * 0.07); p.y = o.y + o.size * 0.3; p.left = 0.2; } }
+          p = o.box;
+          k = (u % 0.5) / 0.5;
+          o.rot = -0.8 + 0.8 * Math.min(1, k * 4);
+          if (counts(o, Math.floor(u / 0.5)) && u > 0.3) {
+            say(o, "block", 0.5); sparkle(o.x + o.size * 0.35, o.y + o.size * 0.3, "#ffe07a", 3);
+            if (there(p) && p.left < 1) { p.left = Math.min(1, p.left + 0.16); poke(p); if (p.left >= 1) sound("fanfare", 5, 0.4 * o.loud, panAt(o.x), 0, true); }
+          }
+          break;
+        case "paint":  // a stripe of color across the screen
+          if (!o.dir) o.dir = o.x < W / 2 ? 1 : -1;
+          o.x += o.dir * S * 0.3 * dt;
+          o.rot = o.dir * 0.4 + 0.1 * Math.sin(u * 10);
+          if (counts(o, Math.floor(u / 0.03))) for (k = 0; k < 2; k++) bits.push({ x: o.x - o.dir * o.size * 0.3, y: o.y + o.size * 0.35 + (k - 0.5) * S * 0.015, vx: 0, vy: 0, life: 3, age: 0, r: S * 0.012, c: o.color });
+          if (!(t - o.swishAt < 0.6)) { o.swishAt = t; say(o, "swish", 0.3); }
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { o.dir = -o.dir; o.color = pick(RAINBOW); o.y = insideY(o.y + S * 0.08, o.size * 0.5); }
+          break;
+        case "gear":  // turning, and any gear next to it turns the other way
+          k = others(o, "tool").filter(function (b) { return b.kind === "gear" && b.born < o.born && Math.hypot(b.x - o.x, b.y - o.y) < S * 0.4; })[0];
+          o.turnDir = k ? -(k.turnDir || 1) : 1;
+          o.rot += dt * 1.5 * o.turnDir;
+          if (counts(o, Math.floor(u / 0.5))) sound("block", 7, 0.15, panAt(o.x), 0, true);
+          break;
+        case "magnet":  // little things slide over and stick
+          o.rot = 0.1 * Math.sin(t * 3);
+          smalls.forEach(function (q) { if (q.step || q.show || q.owner) return; var d = Math.hypot(q.x - o.x, q.y - o.y); if (d < S * 0.5 && d > o.size * 0.4) { q.x += (o.x - q.x) * dt * 1.5; q.y += (o.y - q.y) * dt * 1.5; q.vx = q.vy = 0; } });
+          if (counts(o, Math.floor(u / 1.2))) say(o, "glass", 0.3);
+          break;
+        case "turn":  // round and round, tightening up
+          o.rot += dt * 6;
+          o.sy = 1 - 0.1 * clamp(u / 4, 0, 1);
+          if (counts(o, Math.floor(u / 0.4))) sound("block", 6, 0.25, panAt(o.x), 0, true);
+          break;
+        case "saw":  // back and forth, sawdust flying
+          o.dx = Math.sin(u * 12) * o.size * 0.15;
+          if (Math.random() < 0.6) bits.push({ x: o.x, y: o.y + o.size * 0.3, vx: rand(-0.2, 0.2) * S, vy: -S * rand(0, 0.2), life: 0.5, age: 0, r: S * 0.007, c: "#e8c890" });
+          if (counts(o, Math.floor(u * 12 / Math.PI))) say(o, "swish", 0.25);
+          break;
+        case "dig":  // a scoop of earth, and another
+          o.rot = 0.6 * Math.sin(u * 4);
+          if (counts(o, Math.floor(u * 4 / Math.PI)) && o.count % 2) for (k = 0; k < 5; k++) bits.push({ x: o.x, y: o.y + o.size * 0.4, vx: rand(-0.3, 0.3) * S, vy: -S * rand(0.2, 0.5), life: 0.7, age: 0, r: S * 0.01, c: "#8a5a2b" });
+          break;
+        default:  // a wobble and a bounce
+          o.rot = 0.15 * Math.sin(t * 3);
+          o.lift = Math.abs(Math.sin(t * 3)) * o.size * 0.04;
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
