@@ -3608,6 +3608,47 @@
     }
   });
 
+  // ---- Cook: flips a pancake high out of the pan, then serves it to someone ----
+  addVoice("sizzle", 0.6, function (v, f, t) { hiss(v, t, 0.15, 0.3, "highpass", 5000); hiss(v, t + 0.15, 0.12, 0.2, "highpass", 6000); });
+  act("cook", "🧑~🍳 👨~🍳 👩~🍳", {
+    voice: "sizzle",
+    front: true,
+    hands: true,
+    start: function (o) {
+      o.pan = bring(o, "🍳", o.x, o.y, S * 0.09);
+      if (o.pan) { o.pan.heldBy = o; o.pan.toss = null; }
+      o.flips = 0;
+    },
+    step: function (o, u, dt, t) {
+      var c = o.cake, pan = o.pan, b;
+      switch (o.mode) {
+        case "hello": case "cook":
+          if (!there(c)) { c = o.cake = bring(o, "🥞", o.x, o.y, S * 0.075); o.flips = 0; }
+          if (!there(c) || !there(pan)) { stroll(o, u, dt); break; }
+          if (!c.toss) {  // into the air, a spin, and back in the pan
+            if (o.flips >= 3) { o.diner = nearest(o, others(o)); does(o, "serve"); break; }
+            toss(c, pan.x, pan.y - pan.size * 0.2, 0.9, 0.35, 0);
+            c.spinning = true;
+            if (o.flips++) { say(o, "sizzle", 0.5); poke(pan); }
+          }
+          if (c.toss) c.rot = (t - c.toss.at) / c.toss.dur * TAU;
+          break;
+        case "serve":  // over it goes to someone hungry
+          b = o.diner;
+          if (there(c) && once(o, "throw")) {
+            if (b) { toss(c, b.x, b.y - b.size * 0.1, 0.8, 0.25, 6); }
+            else toss(c, o.x + o.face * S * 0.2, o.y + o.size * 0.3, 0.6, 0.15, 6);
+          }
+          if (u > 0.9 && once(o, "yum")) {
+            if (b && !b.gone) { puff(b, pick(["😋", "💕"]), 1); poke(b); sound("glass", 7, 0.4 * o.loud, panAt(b.x), 0, true); }
+            if (there(c)) c.left = 0;
+          }
+          if (u > 1.6) { o.cake = null; does(o, "cook"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
