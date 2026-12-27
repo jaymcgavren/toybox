@@ -5915,6 +5915,51 @@
     }
   });
 
+  // ---- Parties: poppers and confetti burst; festival things sway and chime; prizes are handed out ----
+  act("party", "🎉 🎊 🎁 🎀 🎃 🎄 🎋 🎍 🎎 🎏 🎐 🎑 🧧 🎗! 🎟! 🎫 🎖! 🏆 🏅 🥇 🥈 🥉", {
+    voice: "pop",
+    front: true,
+    start: function (o) { var e = plain(ALL[o.i].e); o.kind = /🎉|🎊/.test(e) ? "pop" : /🎖|🏆|🏅|🥇|🥈|🥉/.test(e) ? "prize" : /🎐/.test(e) ? "chime" : /🎄/.test(e) ? "tree" : "sway"; },
+    step: function (o, u, dt, t) {
+      var b;
+      switch (o.kind) {
+        case "pop":  // bang! a shower of confetti
+          o.rot = 0.1 * Math.sin(t * 5);
+          if (counts(o, Math.floor(u / 2))) {
+            say(o, "pop", 0.6); confetti(o.x, o.y - o.size * 0.3, 30);
+            var i = placeOf["🎊"];
+            for (var k = 0; k < 3 && i !== undefined && drawable(i); k++) { var p = popSmall(o.x, o.y, i, rand(-0.5, 0.5) * S, -S * rand(0.3, 0.6), 1.5, S * 0.05); p.spin = rand(-4, 4); }
+            sound("twinkle", 8, 0.4, panAt(o.x), 0.1, true);
+          }
+          break;
+        case "prize":  // hops over to someone and sits on them, gleaming
+          b = o.winner;
+          if (!b || b.end || b.gone) { b = o.winner = pick(others(o).filter(function (x) { return x.act && x.act.name !== "party"; })); o.at = clock(); }
+          if (Math.random() < 0.2) sparkle(o.x + rand(-0.3, 0.3) * o.size, o.y + rand(-0.3, 0.3) * o.size, "#ffe07a", 1);
+          if (!b) { o.rot = 0.1 * Math.sin(t * 3); break; }
+          o.sx = o.sy = 0.6;
+          go(o, b.x, b.y - b.size * 0.6 - (b.lift || 0), 0.8, dt);
+          if (once(o, "won") ) sound("fanfare", 6, 0.4, panAt(o.x), 0.5, true);
+          o.rot = 0.12 * Math.sin(t * 6);
+          o.top = true;
+          break;
+        case "chime":  // tinkling in the breeze
+          o.rot = 0.2 * Math.sin(t * 2);
+          if (counts(o, Math.floor(u / 0.7))) sound("glass", randInt(5, 9), 0.25, panAt(o.x), 0, true);
+          break;
+        case "tree":  // twinkling lights all over
+          if (Math.random() < 0.4) sparkle(o.x + rand(-0.35, 0.35) * o.size, o.y + rand(-0.4, 0.3) * o.size, pick(RAINBOW), 1);
+          if (counts(o, Math.floor(u / 1.5))) say(o, "jingle", 0.3);
+          break;
+        default:  // swaying and bobbing, a little sparkle
+          o.rot = 0.12 * Math.sin(t * 2 + o.born);
+          o.lift = Math.abs(Math.sin(t * 2 + o.born)) * o.size * 0.04;
+          if (counts(o, Math.floor(u / 2))) sparkle(o.x, o.y - o.size * 0.4, pick(RAINBOW), 5);
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
@@ -5960,7 +6005,7 @@
         o.y -= S * 0.03 * dt;
         break;
       case "act":
-        o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1; o.under = false;
+        o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1; o.under = o.top = false;
         o.act.step(o, Math.max(0, t - o.modeAt), dt, t);
         o.turn += (o.face - o.turn) * Math.min(1, dt * 20);
         o.x = insideX(o.x, s * 0.45); o.y = insideY(o.y, s * 0.45);
@@ -6121,7 +6166,8 @@
     });
     smalls.forEach(function (o) { if (!o.heldBy) drawSmall(o, t); });
     bigs.forEach(function (o) { if (o.under) drawBig(o, t); });  // hiding behind the others
-    bigs.forEach(function (o) { if (!o.under) drawBig(o, t); });
+    bigs.forEach(function (o) { if (!o.under && !o.top) drawBig(o, t); });
+    bigs.forEach(function (o) { if (o.top) drawBig(o, t); });  // sitting on top of another
     smalls.forEach(function (o) { if (o.heldBy) drawSmall(o, t); });  // in front of whoever carries it
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
