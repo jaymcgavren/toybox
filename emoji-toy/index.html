@@ -4540,6 +4540,37 @@
     }
   });
 
+  // ---- Wizard: waves a wand, and the little things close by turn into flowers and butterflies ----
+  act("wizard", "🧙 🧙~♂! 🧙~♀!", {
+    voice: "shimmer",
+    front: true,
+    hands: true,
+    start: function (o) { o.wand = bring(o, "🪄", o.x, o.y, S * 0.07); if (o.wand) { o.wand.heldBy = o; o.wand.toss = null; } },
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "walk":
+          stroll(o, u, dt, 0.1);
+          if (u > 1.5) does(o, "spell");
+          break;
+        case "spell":  // a swish, a swirl of sparkles, and...
+          if (there(o.wand)) o.wand.rot = Math.sin(u * 10) * 0.8;
+          if (u < 1 && counts(o, Math.floor(u / 0.05))) {
+            var a = u * 12;
+            bits.push({ x: o.x + Math.cos(a) * S * 0.2, y: o.y + Math.sin(a) * S * 0.12, vx: 0, vy: -S * 0.05, life: 0.8, age: 0, r: S * 0.01, c: pick(RAINBOW) });
+          }
+          if (u > 1 && once(o, "poof")) {  // ...the little things nearby change
+            say(o, "shimmer", 0.6);
+            smalls.forEach(function (p) {
+              if (p.step || p.show || Math.hypot(p.x - o.x, p.y - o.y) > S * 0.45) return;
+              turnInto(p, pick(["🌸", "🌼", "🦋", "⭐", "🌷"])); sparkle(p.x, p.y, "#fff6b0", 4);
+            });
+          }
+          if (u > 2) does(o, "walk");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
