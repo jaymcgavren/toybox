@@ -5326,6 +5326,83 @@
     for (var k = 0; k < n; k++) { var a = rand(0, TAU), sp = S * rand(0.2, 0.7); bits.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.8, 1.4), age: 0, r: S * rand(0.008, 0.014), c: pick(RAINBOW) }); }
   }
 
+  // ---- Weather: the sky changes color; rain falls and opens umbrellas; snow drifts down ----
+  addVoice("rain", 1.2, function (v, f, t) { for (var k = 0; k < 20; k++) hiss(v, t + k * 0.05 + Math.random() * 0.03, 0.01, 0.25, "highpass", 3000 + Math.random() * 2000); });
+  addVoice("whoo", 1, function (v, f, t) { hiss(v, t, 0.4, 0.3, "bandpass", 500); hiss(v, t + 0.3, 0.3, 0.2, "bandpass", 700); });
+  function stepRain(p, t, dt) {  // a raindrop or a snowflake; umbrellas below open up
+    p.y += p.vy * dt; p.x += p.vx * dt + (p.snow ? Math.sin(t * 2 + p.born * 5) * S * 0.04 * dt : 0);
+    if (p.snow) p.rot += dt;
+    bigs.forEach(function (b) {
+      if (b.end || Math.abs(b.x - p.x) > b.size * 0.4 || Math.abs(b.y - p.y) > b.size * 0.4) return;
+      if (plain(ALL[b.i].e) === "🌂") { var i = placeOf[plain("☂️")]; if (i !== undefined && drawable(i)) { b.i = i; poke(b); sound("boing", 6, 0.4, panAt(b.x), 0, true); } }
+      if (!p.snow) b.wetAt = b.wetAt > t - 2 ? b.wetAt : t;
+    });
+    return p.y < H + p.size && t - p.born < p.life;
+  }
+  function drops(o, e, n, snow) {
+    var i = placeOf[plain(e)];
+    if (i === undefined || !drawable(i)) return;
+    for (var k = 0; k < n; k++) {
+      var p = popSmall(o.x + rand(-0.4, 0.4) * o.size, o.y + o.size * 0.3, i, snow ? 0 : S * 0.02, S * (snow ? 0.15 : 0.6), 4, S * (snow ? 0.05 : 0.03));
+      p.step = stepRain; p.snow = snow; p.rot = 0; p.owner = o;
+    }
+  }
+  act("weather", "☀! 🌞 🌝 ☁! ⛅ ⛈! 🌤! 🌥! 🌦! 🌧! 🌨! 🌩! 🌫! 🌬! 🌀 🌈 ❄! ☃! ⛄ 🌂 ☂! ☔ ⛱! 🌡!", {
+    voice: "glass",
+    start: function (o) {
+      var e = plain(ALL[o.i].e);
+      o.kind = /☀|🌞|🌝|🌤/.test(e) ? "sun" : /⛈|🌦|🌧|🌩|☔/.test(e) ? "rain" : /🌨|❄|☃|⛄/.test(e) ? "snow" : e === "🌬" ? "wind" : e === "🌀" ? "spin" : e === "🌈" ? "rainbow" : /🌂|☂|⛱/.test(e) ? "umbrella" : e === "🌡" ? "warm" : "cloud";
+      var tint = { sun: [96, 74, 20], rain: [36, 50, 76], snow: [70, 90, 110], rainbow: [70, 40, 90], cloud: [50, 62, 84], wind: [40, 70, 80], spin: [30, 50, 90], warm: [100, 50, 30] }[o.kind];
+      o.tint = tint; o.dirX = o.x < W / 2 ? 1 : -1;
+    },
+    step: function (o, u, dt, t) {
+      var k;
+      if (o.tint && once(o, "tint")) bgTo = o.tint;  // the whole sky changes
+      switch (o.kind) {
+        case "sun":  // warm rays all round
+          o.rot = 0.1 * Math.sin(t);
+          o.sx = o.sy = 1 + 0.04 * Math.sin(t * 2);
+          if (Math.random() < 0.4) { k = rand(0, TAU); bits.push({ x: o.x + Math.cos(k) * o.size * 0.5, y: o.y + Math.sin(k) * o.size * 0.5, vx: Math.cos(k) * S * 0.15, vy: Math.sin(k) * S * 0.15, life: 0.7, age: 0, r: S * 0.01, c: "#ffe07a" }); }
+          o.y -= S * 0.01 * dt;
+          break;
+        case "rain": case "snow":  // drifting along, raining or snowing
+          o.x += Math.sin(t * 0.5 + o.born) * S * 0.05 * dt;
+          if (counts(o, Math.floor(u / (o.kind === "rain" ? 0.12 : 0.35)))) drops(o, o.kind === "rain" ? "💧" : "❄️", 1, o.kind === "snow");
+          if (o.kind === "rain" && counts(o, 0)) say(o, "rain", 0.4);
+          if (/☃|⛄/.test(plain(ALL[o.i].e))) { o.rot = 0.08 * Math.sin(t * 2); o.y = Math.max(o.y, H * 0.5); }
+          break;
+        case "cloud":  // floating slowly by
+          o.x += o.dirX * S * 0.05 * dt;
+          o.lift = Math.sin(t * 0.8 + o.born) * S * 0.015;
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dirX = -o.dirX;
+          break;
+        case "wind":  // whoosh: everything leans and slides along
+          o.dx = Math.sin(t * 3) * S * 0.02;
+          if (counts(o, Math.floor(u / 2))) say(o, "whoo", 0.5);
+          others(o).forEach(function (b) { b.x += Math.sin(t * 0.7) * S * 0.08 * dt; });
+          smalls.forEach(function (p) { if (!p.step && !p.show) p.x += S * 0.15 * dt * Math.sin(t * 0.7); });
+          if (Math.random() < 0.3) bits.push({ x: o.x + o.size * 0.4, y: o.y + rand(-0.2, 0.2) * o.size, vx: S * 0.4, vy: 0, life: 0.8, age: 0, r: S * 0.006, c: "#e0f0ff" });
+          break;
+        case "spin":
+          o.rot += dt * 4;
+          others(o).forEach(function (b) { if (Math.hypot(b.x - o.x, b.y - o.y) < S * 0.4) b.rot = (b.rot || 0) + 0.15 * Math.sin(t * 6); });
+          break;
+        case "rainbow":  // an arc of colors that shimmers
+          if (counts(o, Math.floor(u / 0.3))) RAINBOW.forEach(function (c, n) { var a = Math.PI + rand(0, Math.PI); bits.push({ x: o.x + Math.cos(a) * (o.size * 0.7 - n * S * 0.012), y: o.y + o.size * 0.2 + Math.sin(a) * (o.size * 0.7 - n * S * 0.012), vx: 0, vy: 0, life: 1.2, age: 0, r: S * 0.01, c: c }); });
+          if (counts(o, 0)) say(o, "shimmer", 0.4);
+          break;
+        case "umbrella":  // twirls; rain from any cloud opens it
+          o.rot = 0.15 * Math.sin(t * 2);
+          if (counts(o, Math.floor(u / 2.5))) sparkle(o.x, o.y - o.size * 0.4, "#c8ecff", 4);
+          break;
+        case "warm":
+          o.rot = 0.1 * Math.sin(t * 3);
+          if (Math.random() < 0.2) sparkle(o.x, o.y - o.size * 0.4, "#ff9a5a", 1);
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
