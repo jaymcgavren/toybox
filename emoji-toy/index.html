@@ -5067,6 +5067,40 @@
     }
   });
 
+  // ---- Gym: a big heave of the weights, or cartwheel after cartwheel ----
+  act("gym", "🏋! 🏋!~♂! 🏋!~♀! 🤸 🤸~♂! 🤸~♀!", {
+    voice: "boing",
+    front: true,
+    start: function (o) { o.lifts = Array.from(ALL[o.i].e)[0] === "🏋"; },
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello": case "go":
+          if (o.lifts) {  // down, and up, and hold it
+            k = (u % 2) / 2;
+            o.sy = 1 - 0.1 * Math.sin(Math.min(1, k * 3) * Math.PI) + (k > 0.33 ? 0.06 : 0);
+            o.rot = k > 0.33 ? 0.03 * Math.sin(u * 30) : 0;
+            if (counts(o, Math.floor(u / 2))) say(o, "stomp", 0.4);
+            if (k > 0.33 && k < 0.36 && once(o, "star" + Math.floor(u / 2))) sparkle(o.x, o.y - o.size * 0.5, "#ffe07a", 8);
+            if (u > 6) does(o, "rest");
+          } else {  // over and over across the screen
+            if (o.mode === "hello" && !o.dir) o.dir = o.x < W / 2 ? 1 : -1;
+            o.rot = o.dir * u * 6;
+            o.lift = Math.abs(Math.sin(u * 3)) * o.size * 0.15;
+            o.x += o.dir * S * 0.25 * dt;
+            if (counts(o, Math.floor(u * 3 / Math.PI))) say(o, "hop", 0.35);
+            if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { o.dir = -o.dir; does(o, "rest"); }
+          }
+          break;
+        case "rest":  // ta-da
+          o.sy = 1.05;
+          if (once(o, "tada")) { sound("fanfare", 5, 0.35 * o.loud, panAt(o.x), 0, true); puff(o, "⭐", 1); }
+          if (u > 1.2) does(o, "go");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
