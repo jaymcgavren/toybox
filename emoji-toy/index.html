@@ -4308,6 +4308,81 @@
     }
   });
 
+  // ---- People with a gesture: each acts it out ----
+  // A frown or a pout cheers up when hearts float in; "no" turns into "OK";
+  // a raised hand hops for a star; a bow is bowed back to; a shrug finds an idea.
+  // Swaps a person for the same person making another gesture.
+  function regesture(o, from, to) {
+    var i = placeOf[plain(ALL[o.i].e.replace(from, to))];
+    if (i === undefined || !drawable(i)) return false;
+    o.i = i; poke(o);
+    return true;
+  }
+  act("gesture", "🙍 🙍~♂! 🙍~♀! 🙎 🙎~♂! 🙎~♀! 🙅 🙅~♂! 🙅~♀! 🙆 🙆~♂! 🙆~♀! 💁 💁~♂! 💁~♀! 🙋 🙋~♂! 🙋~♀! 🧏 🧏~♂! 🧏~♀! 🙇 🙇~♂! 🙇~♀! 🤦 🤦~♂! 🤦~♀! 🤷 🤷~♂! 🤷~♀!", {
+    voice: "kalimba",
+    front: true,
+    start: function (o) { o.kind = Array.from(ALL[o.i].e)[0]; },
+    step: function (o, u, dt, t) {
+      var b, k = o.kind;
+      switch (o.mode) {
+        case "hello":
+          if (u < 0.5) break;
+          does(o, k === "🙍" || k === "🙎" ? "glum" : k === "🙅" ? "nope" : k === "🙆" ? "joy" : k === "💁" ? "give" : k === "🙋" ? "me" : k === "🧏" ? "sign" : k === "🙇" ? "bow" : "think");
+          break;
+        case "glum":  // hearts float over, and the frown turns upside down
+          o.sy = 0.96; o.rot = 0.03 * Math.sin(u * 2);
+          if (counts(o, Math.floor(u / 0.5)) && u > 0.6 && u < 2) { var hrt = { x: o.x + rand(-0.4, 0.4) * o.size, y: o.y + o.size * 0.4, size: o.size * 0.5 }; puff(hrt, "💕", 1); }
+          if (u > 2.4 && regesture(o, k, "🙆")) { o.kind = "🙆"; sound("glass", 8, 0.5 * o.loud, panAt(o.x), 0, true); does(o, "joy"); }
+          else if (u > 2.4) does(o, "joy");
+          break;
+        case "nope":  // shakes its head no, no, no... oh, OK!
+          o.rot = 0.15 * Math.sin(u * 18) * (u < 1.4 ? 1 : 0);
+          if (u > 1.6 && regesture(o, k, "🙆")) { o.kind = "🙆"; does(o, "joy"); }
+          else if (u > 1.6) does(o, "joy");
+          break;
+        case "joy":  // big happy jumps
+          o.lift = Math.abs(Math.sin(u * 6)) * o.size * 0.18;
+          if (counts(o, Math.floor(u * 6 / Math.PI))) { sound("boing", 4 + o.count % 4, 0.45 * o.loud, panAt(o.x), 0, true); sparkle(o.x, o.y - o.size * 0.5, "#ffe07a", 4); }
+          if (u > 2) does(o, "stroll");
+          break;
+        case "give":  // here, this is for you
+          b = nearest(o, others(o));
+          if (once(o, "gift")) { if (b) giveStar(o, b, pick(["🌸", "🎁", "🍪", "🎈"])); else puff(o, "🌸", 1); sound("bell", 6, 0.4 * o.loud, panAt(o.x), 0, true); }
+          o.rot = o.face * 0.08;
+          if (u > 2) does(o, "stroll");
+          break;
+        case "me":  // me! me! pick me!
+          o.lift = Math.abs(Math.sin(u * 9)) * o.size * 0.08;
+          o.rot = 0.1 * Math.sin(u * 9);
+          if (u > 1.6 && once(o, "star")) { giveStar(o, o, "⭐"); sound("glass", 9, 0.4 * o.loud, panAt(o.x), 0, true); }
+          if (u > 2.8) does(o, "stroll");
+          break;
+        case "sign":  // a wave, and "I love you" in sign
+          o.rot = 0.1 * Math.sin(u * 8);
+          if (once(o, "wave")) puff(o, "👋", 1);
+          if (u > 1 && once(o, "love")) { puff(o, "🤟", 1); puff(o, "💕", 1); sound("glass", 7, 0.4 * o.loud, panAt(o.x), 0, true); }
+          if (u > 2.6) does(o, "stroll");
+          break;
+        case "bow":  // a deep bow, and the nearest one bows back
+          b = nearest(o, others(o));
+          o.rot = (b && b.x < o.x ? -1 : 1) * 0.4 * Math.sin(clamp(u / 1.4, 0, 1) * Math.PI);
+          if (u > 0.7 && once(o, "back") && b) { b.pokeAt = t + 0.3; sound("bell", 5, 0.35 * o.loud, panAt(o.x), 0, true); }
+          if (u > 2) does(o, "stroll");
+          break;
+        case "think":  // a shrug, a think, and an idea!
+          o.sy = 1 + 0.08 * Math.abs(Math.sin(u * 7)) * (u < 0.9 ? 1 : 0);
+          if (once(o, "q")) puff(o, "❓", 1);
+          if (u > 1.5 && once(o, "idea")) { puff(o, "💡", 1); sound("glass", 9, 0.45 * o.loud, panAt(o.x), 0, true); poke(o); }
+          if (u > 2.6) does(o, "stroll");
+          break;
+        case "stroll":
+          stroll(o, u, dt, 0.12);
+          if (u > 2) does(o, "hello");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
