@@ -3784,6 +3784,40 @@
     }
   });
 
+  // ---- Singer: sings a little tune, and everyone close by bobs along ----
+  var TUNE = [4, 4, 5, 7, 7, 5, 4, 2, 0, 0, 2, 4, 4, 2, 2];
+  act("singer", "🧑~🎤 👨~🎤 👩~🎤", {
+    voice: "kalimba",
+    front: true,
+    hands: true,
+    start: function (o) { o.mic = bring(o, "🎤", o.x, o.y, S * 0.07); if (o.mic) { o.mic.heldBy = o; o.mic.toss = null; } },
+    step: function (o, u, dt, t) {
+      var n;
+      switch (o.mode) {
+        case "hello": case "walk":
+          stroll(o, u, dt, 0.12);
+          if (u > 1.2) does(o, "sing");
+          break;
+        case "sing":  // one note at a time, swaying to it
+          n = Math.floor(u / 0.3);
+          o.rot = 0.1 * Math.sin(u * Math.PI / 0.6);
+          o.lift = Math.abs(Math.sin(u * Math.PI / 0.3)) * o.size * 0.03;
+          if (n < TUNE.length && counts(o, n)) {
+            sound("kalimba", TUNE[n] > 4 ? Math.min(9, TUNE[n] - 2) : TUNE[n] / 2 + 1, 0.55 * o.loud, panAt(o.x), 0, true);
+            if (n % 3 === 0) puff(o, pick(["🎵", "🎶"]), 1);
+            if (n % 2 === 0) others(o).forEach(function (b) { if (Math.hypot(b.x - o.x, b.y - o.y) < S * 0.5) b.joltAt = t; });
+          }
+          if (u > TUNE.length * 0.3 + 0.6) does(o, "bow");
+          break;
+        case "bow":
+          o.rot = o.face * 0.3 * Math.sin(clamp(u / 0.8, 0, 1) * Math.PI);
+          if (once(o, "clap")) { sound("clap", 5, 0.4 * o.loud, panAt(o.x), 0.2, true); sparkle(o.x, o.y - o.size * 0.5, "#ffe07a", 10); }
+          if (u > 1) does(o, "walk");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
