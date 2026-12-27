@@ -1929,6 +1929,49 @@
     }
   });
 
+  // ---- Raccoon: washes its apple in the water, then eats it ----
+  addVoice("chitter", 0.4, function (v, f, t) { for (var k = 0; k < 5; k++) tone(v, "triangle", near(f, 1400) * (1 + (k % 2) * 0.15), t + k * 0.05, 0.003, 0.4, 0.02); });
+  act("raccoon", "🦝", {
+    voice: "chitter",
+    front: "🦝",
+    start: function (o) {
+      var p = spot(o, 0.25, 0.4), q = spot(o, 0.3, 0.5);
+      o.apple = bring(o, pick(["🍎", "🍏", "🍇"]), p.x, p.y, S * 0.08);
+      o.pool = bring(o, "💧", q.x, q.y, S * 0.13);
+    },
+    step: function (o, u, dt, t) {
+      var a = o.apple, w = o.pool;
+      switch (o.mode) {
+        case "hello":
+          o.rot = 0.08 * Math.sin(u * 18);
+          if (u > 0.4) does(o, "fetch");
+          break;
+        case "fetch":
+          trot(o, u, 14, 0.05);
+          if (!there(a)) { does(o, "done"); break; }
+          if (reach(o, a, 0.4, dt)) { a.heldBy = o; a.toss = null; does(o, "carry"); }
+          break;
+        case "carry":
+          trot(o, u, 14, 0.05);
+          if (!there(w) || reach(o, w, 0.4, dt)) does(o, "wash");
+          break;
+        case "wash":  // rub-a-dub
+          o.dx = Math.sin(u * 30) * o.size * 0.04;
+          o.rot = 0.06 * Math.sin(u * 15);
+          if (there(w) && counts(o, Math.floor(u / 0.25))) { sparkle(w.x, w.y - w.size * 0.3, "#8fd8ff", 3); if (o.count % 2) say(o, "splash", 0.35); }
+          if (u > 1.6) { say(o, "chitter", 0.6); sparkle(o.x, o.y, "#fff6b0", 6); does(o, "eat"); }
+          break;
+        case "eat":
+          if (munch(o, a, u, 0.4)) does(o, "done");
+          break;
+        case "done":  // a happy look round, and another apple turns up
+          o.rot = 0.12 * Math.sin(u * 8);
+          if (u > 1) { var p = spot(o, 0.25, 0.45); o.apple = bring(o, pick(["🍎", "🍏", "🍇"]), p.x, p.y, S * 0.08); does(o, "fetch"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
