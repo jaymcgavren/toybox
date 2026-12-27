@@ -5030,6 +5030,43 @@
     }
   });
 
+  // ---- Ball play: dribbling and shooting, throwing to someone, or juggling ----
+  act("ballplay", "⛹! ⛹!~♂! ⛹!~♀! 🤾 🤾~♂! 🤾~♀! 🤹 🤹~♂! 🤹~♀!", {
+    voice: "boing",
+    front: true,
+    start: function (o) {
+      o.kind = { "⛹": "hoop", "🤾": "throw", "🤹": "juggle" }[Array.from(ALL[o.i].e)[0]];
+      o.balls = [];
+      for (var k = 0; k < (o.kind === "juggle" ? 3 : 1); k++) { var b = bring(o, o.kind === "hoop" ? "🏀" : pick(["🔴", "🟡", "🔵", "🎾"]), o.x, o.y, S * 0.06); if (b) o.balls.push(b); }
+      o.n = 0;
+    },
+    step: function (o, u, dt, t) {
+      var b = o.balls[0], k;
+      switch (o.mode) {
+        case "hello": case "play":
+          if (o.kind === "juggle") {  // up and over, one after another
+            if (counts(o, Math.floor(u / 0.33))) { k = o.balls[o.n % o.balls.length]; if (there(k)) { toss(k, o.x + (o.n % 2 ? 1 : -1) * o.size * 0.4, o.y + o.size * 0.1, 0.95, 0.35); say(o, "pop", 0.25); } o.n++; }
+            break;
+          }
+          if (there(b) && !b.toss) {  // dribble: down to the floor and back up to the hand
+            k = b.y > o.y + o.size * 0.3;
+            toss(b, o.x + o.face * o.size * 0.4, o.y + o.size * (k ? 0.1 : 0.45), 0.25, 0);
+            if (!k) say(o, "boing", 0.3);
+          }
+          o.lift = Math.abs(Math.sin(u * 9)) * o.size * 0.02;
+          wander(o, dt, 0.12, 0.15, 0.3);
+          if (u > 2.6) does(o, "shoot");
+          break;
+        case "shoot":  // up it goes to the nearest friend, or high in the air
+          if (once(o, "up") && there(b)) { var to = nearest(o, others(o)); if (o.kind === "hoop" || !to) to = { x: o.x + o.face * S * 0.2, y: o.size * 0.6 }; toss(b, to.x, to.y - (to.size || 0) * 0.3, 1, 0.3, 6); }
+          o.sy = 1.08; o.lift = Math.sin(clamp(u / 0.5, 0, 1) * Math.PI) * o.size * 0.15;
+          if (u > 1 && once(o, "swish")) { sparkle(b ? b.x : o.x, b ? b.y : o.y, "#ffe07a", 8); sound("glass", 8, 0.4 * o.loud, panAt(o.x), 0, true); }
+          if (u > 1.4) { if (there(b)) toss(b, o.x + o.face * o.size * 0.4, o.y + o.size * 0.2, 0.8, 0.1); does(o, "play"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
