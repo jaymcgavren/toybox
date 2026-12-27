@@ -5263,6 +5263,69 @@
     }
   });
 
+  // ---- Things that fly: take off, loop, hover or drift, with a trail behind ----
+  addVoice("whirr", 0.8, function (v, f, t) { for (var k = 0; k < 10; k++) hiss(v, t + k * 0.07, 0.02, 0.35, "lowpass", 600); });
+  act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
+    voice: "whoosh",
+    start: function (o) {
+      var e = plain(ALL[o.i].e);
+      o.kind = /✈|🛩|🛫|🛬/.test(e) ? "plane" : e === "🚀" ? "rocket" : e === "🚁" ? "copter" : e === "🎈" ? "balloon" : e === "🪂" ? "chute" : "hover";
+      o.diag = /✈|🛫|🚀/.test(e);  // these emoji point up and to the right
+      o.dir = o.x < W / 2 ? 1 : -1;
+      if (o.kind === "plane" || o.kind === "rocket") o.head = true;  // turned by hand below
+    },
+    step: function (o, u, dt, t) {
+      var k, a;
+      switch (o.kind) {
+        case "plane":  // across, a loop the loop, and across
+          k = u % 6;
+          if (k < 2 || k > 4.5) { o.x += o.dir * S * 0.35 * dt; o.rot = o.dir * (o.diag ? Math.PI / 4 : 0); o.c = null; }
+          else {
+            if (!o.c) o.c = { x: o.x, y: o.y - S * 0.15 };
+            a = (k - 2) / 2.5 * TAU;
+            o.x = o.c.x + Math.sin(a) * S * 0.15 * o.dir; o.y = o.c.y + Math.cos(a) * S * 0.15;
+            o.rot = o.dir * ((o.diag ? Math.PI / 4 : 0) - a);
+          }
+          o.sx = o.dir > 0 ? 1 : -1;
+          if (Math.random() < 0.5) bits.push({ x: o.x - o.dir * o.size * 0.3, y: o.y, vx: 0, vy: 0, life: 1.2, age: 0, r: S * 0.012, c: "#ffffff" });
+          if (counts(o, Math.floor(u / 2.5))) say(o, "whoosh", 0.4);
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dir = -o.dir;
+          break;
+        case "rocket":  // up and up, then a slow drift back down
+          o.rot = o.diag ? -Math.PI / 4 : 0;
+          k = u % 5;
+          if (k < 2.5) { o.y -= S * (0.1 + k * 0.3) * dt; if (Math.random() < 0.7) bits.push({ x: o.x, y: o.y + o.size * 0.45, vx: rand(-0.05, 0.05) * S, vy: S * 0.2, life: 0.6, age: 0, r: S * rand(0.008, 0.016), c: pick(["#ffe07a", "#ff9a3a", "#ffffff"]) }); }
+          else { o.y += S * 0.15 * dt; o.dx = Math.sin(u * 2) * S * 0.03; }
+          if (counts(o, Math.floor(u / 5))) say(o, "whoosh", 0.6);
+          if (o.y < o.size * 0.5 && k < 2.5 && once(o, "star" + Math.floor(u / 5))) sparkle(o.x, o.y, "#fff6b0", 12);
+          break;
+        case "copter":  // hovering, nose down a little as it moves
+          o.lift = Math.sin(t * 3) * S * 0.015;
+          o.rot = 0.06 * Math.sin(t * 7) + (o.to ? (o.to.x > o.x ? 0.1 : -0.1) : 0);
+          wander(o, dt, 0.15, 0.2, 0.4);
+          if (counts(o, Math.floor(u / 1.4))) say(o, "whirr", 0.4);
+          break;
+        case "balloon":  // floats up, swaying on its string, and pops into confetti at the top
+          o.y -= S * 0.07 * dt; o.dx = Math.sin(t * 1.5 + o.born) * S * 0.04; o.rot = 0.1 * Math.sin(t * 1.5 + o.born);
+          if (o.y < o.size * 0.6 && once(o, "pop")) { say(o, "pop", 0.6); confetti(o.x, o.y, 20); o.y = H * 0.85; }
+          break;
+        case "chute":  // drifting gently down, swinging side to side
+          o.y += S * 0.06 * dt; o.rot = 0.25 * Math.sin(t * 1.4); o.dx = Math.sin(t * 1.4) * S * 0.05;
+          if (o.y > H - o.size * 0.6) { o.y = o.size * 0.6; say(o, "boing", 0.4); }
+          break;
+        default:  // hovers and beams down a twinkle
+          o.lift = Math.sin(t * 2) * S * 0.02;
+          wander(o, dt, 0.1, 0.2, 0.4);
+          if (Math.random() < 0.3) bits.push({ x: o.x + rand(-0.15, 0.15) * o.size, y: o.y + o.size * 0.4, vx: 0, vy: S * 0.2, life: 0.6, age: 0, r: S * 0.008, c: "#c8f0ff" });
+          if (counts(o, Math.floor(u / 2))) say(o, "glass", 0.3);
+          break;
+      }
+    }
+  });
+  function confetti(x, y, n) {  // a burst of little colored bits
+    for (var k = 0; k < n; k++) { var a = rand(0, TAU), sp = S * rand(0.2, 0.7); bits.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.8, 1.4), age: 0, r: S * rand(0.008, 0.014), c: pick(RAINBOW) }); }
+  }
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
