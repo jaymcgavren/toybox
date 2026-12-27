@@ -539,7 +539,10 @@
   function does(o, mode) { o.mode = mode; o.modeAt = clock(); o.count = 0; o.x1 = o.x; o.y1 = o.y; }
   // True each time n goes up, for things that happen once per step or hop.
   function counts(o, n) { if (n < o.count) return false; o.count = n + 1; return true; }
-  function say(o, name, loud, delay) { sound(name, stepAt(o.y), loud * o.loud, panAt(o.x), delay || 0, true); }
+  function say(o, name, loud, delay) {
+    sound(name, stepAt(o.y), loud * o.loud, panAt(o.x), delay || 0, true);
+    if (o.act && o.act.name !== "parrot") lastSaid = { name: name, at: clock() + (delay || 0), by: o };
+  }
   function insideX(x, r) { return clamp(x, r, W - r); }
   function insideY(y, r) { return clamp(y, r, H - r); }
   // A place on the screen between near and far (x S) from o.
@@ -2913,6 +2916,34 @@
             bits.push({ x: o.x + Math.cos(a) * o.size * 0.6, y: o.y + Math.sin(a) * o.size * 0.6, vx: Math.cos(a) * S * 0.03, vy: Math.sin(a) * S * 0.03, life: 0.6, age: 0, r: S * 0.012, c: pick(["#1fb8a8", "#2a7ae0", "#7bd35a", "#ffd84a"]) });
           }
           if (u > 2.6) does(o, "strut");
+          break;
+      }
+    }
+  });
+
+  // ---- Parrot: says back whatever it last heard, and bobs its head to it ----
+  var lastSaid = null;  // the last animal sound, for a parrot to copy
+  act("parrot", "🦜", {
+    voice: "tweet",
+    start: function (o) { o.heard = clock(); },
+    step: function (o, u, dt, t) {
+      var s = lastSaid;
+      switch (o.mode) {
+        case "hello": case "listen":  // head on one side
+          o.rot = o.face * 0.15;
+          if (s && s.at > o.heard && s.at < t - 0.4 && s.by !== o) { o.heard = t; o.copy = s.name; does(o, "copy"); break; }
+          if (u > 3) { o.to = spot(o, 0.25, 0.45); does(o, "hop"); }
+          break;
+        case "copy":  // says it back, bobbing away
+          o.lift = Math.abs(Math.sin(u * 9)) * o.size * 0.06;
+          o.rot = 0.15 * Math.sin(u * 9);
+          if (counts(o, 0)) { say(o, o.copy, 0.7); puff(o, "🎵", 1); }
+          if (u > 0.8 && counts(o, 1)) say(o, o.copy, 0.6);
+          if (u > 2) does(o, "listen");
+          break;
+        case "hop":
+          o.sy = 1 + 0.12 * Math.sin(u * 30);
+          if (go(o, o.to.x, o.to.y, 0.4, dt)) { say(o, "tweet", 0.4); does(o, "listen"); }
           break;
       }
     }
