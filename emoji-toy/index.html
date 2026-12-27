@@ -1241,6 +1241,62 @@
     }
   });
 
+  // ---- Horse: gallops across, and any other horses join in ----
+  // Unicorns and zebras run with the horses; a unicorn leaves a rainbow.
+  addVoice("neigh", 1.1, function (v, f, t) {
+    var b = near(f, 520), w = through(v, "lowpass", 2200), o = cry(w, "sawtooth", t, 0.85, 0.5, [b * 1.2, b * 1.5, b * 1.35, b * 1.1, b * 0.8]);
+    var lfo = audioCtx.createOscillator(), depth = audioCtx.createGain();
+    lfo.frequency.value = 16; depth.gain.value = b * 0.07;
+    lfo.connect(depth); depth.connect(o.frequency);
+    lfo.start(t); lfo.stop(t + 0.9);
+  });
+  addVoice("clop", 0.3, function (v, f, t) {
+    [0, 0.09].forEach(function (d) { tone(v, "triangle", near(f, 1100), t + d, 0.002, 0.5, 0.02, [1.2, 0.8, 0.03]); });
+  });
+  var RAINBOW = ["#ff6b6b", "#ffb347", "#ffe66b", "#7be37b", "#6bc8ff", "#b48cff"];
+  function gallopTo(o, dir) {
+    o.dir = dir;
+    o.to = { x: dir > 0 ? W - o.size * 0.6 : o.size * 0.6, y: insideY(o.y + rand(-0.15, 0.15) * S, S * 0.2) };
+    does(o, "gallop");
+  }
+  act("horse", "🐴 🐎 🦄 🦓", {
+    voice: "neigh",
+    front: "🐴",
+    start: function (o) { o.unicorn = ALL[o.i].e === "🦄"; },
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello":  // up on its back legs
+          k = Math.sin(clamp(u / 0.8, 0, 1) * Math.PI);
+          o.rot = -o.face * 0.3 * k;
+          if (counts(o, 0)) say(o, "neigh", 0.6);
+          if (u > 0.8) {
+            gallopTo(o, o.x < W / 2 ? 1 : -1);
+            others(o, "horse").forEach(function (b) { if (b.mode === "graze" || b.mode === "hello") gallopTo(b, o.dir); });
+          }
+          break;
+        case "gallop":
+          k = Math.sin(u * 9);
+          o.lift = Math.abs(k) * o.size * 0.13;
+          o.rot = 0.08 * k;
+          if (counts(o, Math.floor(u * 9 / Math.PI))) say(o, "clop", 0.4);
+          if (o.unicorn) bits.push({ x: o.x - o.face * o.size * 0.4, y: o.y - o.lift + rand(-0.1, 0.1) * o.size, vx: -o.face * S * 0.1, vy: 0, life: 0.9, age: 0, r: S * 0.012, c: RAINBOW[Math.floor(t * 12) % 6] });
+          if (go(o, o.to.x, o.to.y, 0.55, dt)) does(o, "graze");
+          break;
+        case "graze":  // head down for a bite of grass, then off the other way
+          o.rot = o.face * 0.18 * Math.min(1, u / 0.3);
+          if (u > 0.4 && counts(o, Math.floor((u - 0.4) / 0.5))) say(o, "crunch", 0.3);
+          if (o.unicorn && counts(o, 0)) { puff(o, "🌈", 1); sparkle(o.x, o.y - o.size * 0.4, "#fff6b0", 10); }
+          if (u > 1.8) {
+            gallopTo(o, -o.dir);
+            if (Math.random() < 0.5) say(o, "neigh", 0.5);
+            others(o, "horse").forEach(function (b) { if (b.mode === "graze") gallopTo(b, o.dir); });
+          }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
