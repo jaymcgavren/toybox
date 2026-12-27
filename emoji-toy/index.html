@@ -4599,6 +4599,43 @@
     }
   });
 
+  // ---- Mermaid: swims along with a flick of the tail, little fish all round ----
+  act("mermaid", "🧜 🧜~♂! 🧜~♀!", {
+    voice: "blub",
+    front: true,
+    start: function (o) {
+      o.fish = [];
+      for (var k = 0; k < 3; k++) {
+        var q = bring(o, pick(["🐠", "🐟", "🐡"]), o.x, o.y, S * 0.06);
+        if (!q) break;
+        q.a = k / 3 * TAU;
+        q.also = function (q, t, dt) {
+          if (q.toss) return;
+          var a = q.a + t * 1.2, x = o.x + Math.cos(a) * o.size * 0.75, y = o.y + Math.sin(a) * o.size * 0.45, vx = x - q.x;
+          q.x += vx * Math.min(1, dt * 4); q.y += (y - q.y) * Math.min(1, dt * 4);
+          q.sx = vx > 0 ? -1 : 1;
+        };
+        o.fish.push(q);
+      }
+    },
+    step: function (o, u, dt, t) {
+      o.rot = 0.12 * Math.sin(t * 3);
+      o.lift = Math.sin(t * 3) * S * 0.025;
+      switch (o.mode) {
+        case "hello": case "swim":
+          wander(o, dt, 0.14, 0.2, 0.4);
+          if (counts(o, Math.floor(u / 1.2))) bubbles(o, 2);
+          if (u > 3.5) does(o, "twirl");
+          break;
+        case "twirl":  // a twirl in the water
+          o.sx = Math.cos(u * 8);
+          if (once(o, "song")) { sound("glass", 7, 0.4 * o.loud, panAt(o.x), 0, true); sound("glass", 9, 0.35 * o.loud, panAt(o.x), 0.25, true); }
+          if (u > 1.6) does(o, "swim");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
