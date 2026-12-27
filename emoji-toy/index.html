@@ -3253,6 +3253,35 @@
     }
   });
 
+  // ---- Snail: slides along slowly on a shiny trail, and tucks in when someone comes close ----
+  act("snail", "🐌", {
+    voice: "plop",
+    start: function (o) { o.size *= 0.8; var p = spot(o, 0.2, 0.3); o.leaf = bring(o, "🍃", p.x, p.y, S * 0.08); },
+    step: function (o, u, dt, t) {
+      var l = o.leaf, b;
+      if (o.mode !== "tuck" && !(t - o.tuckAt < 4)) {
+        b = others(o).filter(function (x) { return Math.hypot(x.x - o.x, x.y - o.y) < (x.size + o.size) * 0.5; })[0];
+        if (b) { o.tuckAt = t; does(o, "tuck"); }
+      }
+      switch (o.mode) {
+        case "hello": case "slide":
+          o.sx = 1 + 0.04 * Math.sin(u * 3);
+          if (counts(o, Math.floor(u / 0.15))) bits.push({ x: o.x - o.face * o.size * 0.3, y: o.y + o.size * 0.35, vx: 0, vy: 0, life: 2.5, age: 0, r: S * 0.006, c: "#e0f0ff" });
+          if (there(l)) { if (reach(o, l, 0.04, dt)) does(o, "nibble"); }
+          else if (wander(o, dt, 0.04, 0.15, 0.3) || u > 5) { var p = spot(o, 0.2, 0.3); o.leaf = bring(o, "🍃", p.x, p.y, S * 0.08); does(o, "slide"); }
+          break;
+        case "nibble":
+          if (munch(o, l, u, 0.6)) { say(o, "glass", 0.3); does(o, "slide"); }
+          break;
+        case "tuck":  // in, quick, and slowly out again
+          o.sx = o.sy = 1 - 0.15 * Math.sin(clamp(u / 1.6, 0, 1) * Math.PI);
+          if (counts(o, 0)) say(o, "plop", 0.4);
+          if (u > 1.6) does(o, "slide");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
