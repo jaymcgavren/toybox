@@ -2987,6 +2987,32 @@
     }
   });
 
+  // ---- Lizard: quick dashes, little push-ups, and a warm spot in the sun ----
+  act("lizard", "🦎", {
+    voice: "chitter",
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello": case "dash":  // zip, stop; zip, stop
+          k = u % 0.7;
+          if (k < 0.3) { wander(o, dt, 0.9, 0.2, 0.4); o.rot = 0.1 * Math.sin(u * 40); }
+          if (u > 2.1) does(o, "pushups");
+          break;
+        case "pushups":  // up and down, three times
+          o.lift = Math.abs(Math.sin(u * 7)) * o.size * 0.08;
+          if (counts(o, Math.floor(u * 7 / Math.PI))) say(o, "hop", 0.25);
+          if (u > 1.4) does(o, "bask");
+          break;
+        case "bask":  // flat and still in the sunshine
+          o.sy = 0.92;
+          if (counts(o, 0)) puff(o, "☀️", 1);
+          if (counts(o, Math.floor(u / 0.3) + 1)) sparkle(o.x + rand(-0.3, 0.3) * o.size, o.y - o.size * 0.2, "#ffe07a", 1);
+          if (u > 3) does(o, "dash");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
