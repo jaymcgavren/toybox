@@ -4885,6 +4885,34 @@
     }
   });
 
+  // ---- Climber: climbs up to the top, plants a flag, and slides back down ----
+  act("climber", "🧗 🧗~♂! 🧗~♀!", {
+    voice: "hop",
+    front: true,
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "climb":  // hand over hand
+          o.rot = 0.12 * Math.sin(u * 7);
+          o.y -= S * 0.13 * dt * Math.abs(Math.sin(u * 7));
+          if (counts(o, Math.floor(u * 7 / Math.PI))) say(o, "hop", 0.25);
+          if (o.y < o.size * 0.7) does(o, "top");
+          if (u > 6) does(o, "top");
+          break;
+        case "top":  // made it!
+          if (once(o, "flag")) { var f = bring(o, pick(["🚩", "🏁"]), o.x + o.size * 0.5, o.y - o.size * 0.3, S * 0.08); if (f) { f.x = o.x + o.size * 0.45; f.y = o.y - o.size * 0.25; f.toss = null; } sound("fanfare", 7, 0.5 * o.loud, panAt(o.x), 0, true); sparkle(o.x, o.y, "#ffe07a", 12); }
+          o.lift = Math.abs(Math.sin(u * 8)) * o.size * 0.06;
+          if (u > 1.8) does(o, "slide");
+          break;
+        case "slide":  // wheee, all the way down
+          o.y += S * 0.4 * dt;
+          o.rot = 0.1;
+          if (once(o, "whee")) say(o, "whee", 0.5);
+          if (o.y > H - o.size * 0.6 || u > 3) does(o, "climb");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
