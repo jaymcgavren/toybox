@@ -4806,6 +4806,28 @@
     }
   });
 
+  // ---- White cane: walks steadily along, the cane tapping out the way ----
+  addVoice("tap", 0.2, function (v, f, t) { tone(v, "triangle", 1500, t, 0.001, 0.4, 0.015); });
+  act("cane", "🧑~🦯 🧑~🦯~➡! 👨~🦯 👨~🦯~➡! 👩~🦯 👩~🦯~➡!", {
+    voice: "tap",
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "walk":  // tap, step, tap, step
+          if (o.mode === "hello") o.dir = o.x < W / 2 ? 1 : -1;
+          o.face = o.dir;
+          o.lift = Math.abs(Math.sin(u * 6)) * o.size * 0.025;
+          o.x += o.dir * S * 0.1 * dt;
+          if (counts(o, Math.floor(u / 0.52))) { say(o, "tap", 0.4); sparkle(o.x + o.dir * o.size * 0.45, o.y + o.size * 0.45, "#ffffff", 2); }
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6 || u > 5) does(o, "pause");
+          break;
+        case "pause":  // a stop, a listen, and on the other way
+          o.rot = 0.04 * Math.sin(u * 3);
+          if (u > 1.2) { o.dir = -o.dir; does(o, "walk"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
