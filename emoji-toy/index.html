@@ -3227,6 +3227,32 @@
     }
   });
 
+  // ---- Shrimp and lobster: flick themselves backwards, then curl and wave ----
+  act("shrimp", "🦐 🦞", {
+    voice: "plop",
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello": case "rest":
+          o.rot = 0.08 * Math.sin(u * 6);
+          if (u > 1) does(o, "flick");
+          break;
+        case "flick":  // a quick snap of the tail sends it backwards
+          k = u % 0.6;
+          if (k < 0.15) { o.x -= o.face * S * 1.2 * dt; o.sy = 0.85; o.rot = o.face * 0.2; }
+          if (counts(o, Math.floor(u / 0.6))) { say(o, "plop", 0.35); bubbles(o, 1); }
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.face = -o.face;
+          if (u > 2.4) does(o, "wave");
+          break;
+        case "wave":  // a wave of the feelers
+          o.rot = 0.15 * Math.sin(u * 8);
+          o.sx = 1 + 0.06 * Math.sin(u * 16);
+          if (u > 1.4) { o.face = Math.random() < 0.5 ? 1 : -1; does(o, "rest"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
