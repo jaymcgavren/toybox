@@ -5607,6 +5607,37 @@
     }
   });
 
+  // ---- Instruments: each plays its own sound, on a shared beat, so two play in time ----
+  addVoice("sax", 0.5, function (v, f, t) { var w = through(v, "lowpass", 1600); tone(w, "sawtooth", f / 2, t, 0.03, 0.5, 0.15); });
+  addVoice("brass", 0.5, function (v, f, t) { var w = through(v, "lowpass", 2400); tone(w, "square", f, t, 0.02, 0.35, 0.12); });
+  addVoice("reed", 0.5, function (v, f, t) { var w = through(v, "lowpass", 1800); tone(w, "sawtooth", f, t, 0.02, 0.3, 0.15); tone(w, "sawtooth", f * 1.006, t, 0.02, 0.3, 0.15); });
+  addVoice("bow", 0.6, function (v, f, t) { var w = through(v, "lowpass", 2200); var o = tone(w, "sawtooth", f, t, 0.08, 0.35, 0.18); var l = audioCtx.createOscillator(), d = audioCtx.createGain(); l.frequency.value = 6; d.gain.value = f * 0.01; l.connect(d); d.connect(o.frequency); l.start(t); l.stop(t + 1.2); });
+  addVoice("flute", 0.5, function (v, f, t) { tone(v, "sine", f * 2, t, 0.04, 0.5, 0.15); hiss(v, t, 0.05, 0.05, "bandpass", f * 2); });
+  addVoice("shaker", 0.2, function (v, f, t) { hiss(v, t, 0.03, 0.5, "highpass", 5000); });
+  addVoice("bongo", 0.3, function (v, f, t) { tone(v, "sine", 220 + (f % 3) * 40, t, 0.002, 0.8, 0.06, [1.3, 1, 0.03]); });
+  var BEAT = 0.32, SONG = [0, 2, 4, 2, 4, 5, 4, -1, 2, 4, 5, 7, 5, 4, 2, -1];  // one tune they all know
+  act("music", "🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉 📯 🎧 📻 🔔", {
+    voice: "kalimba",
+    front: true,
+    start: function (o) {
+      var e = plain(ALL[o.i].e);
+      o.sound = { "🎷": "sax", "🎺": "brass", "🪊": "brass", "📯": "brass", "🪗": "reed", "🎸": "pluck", "🪕": "pluck", "🎹": "kalimba", "🎻": "bow", "🪈": "flute", "🪉": "glass", "🥁": "drum", "🪘": "bongo", "🪇": "shaker", "🔔": "bell", "🎧": "kalimba", "📻": "kalimba" }[e];
+      o.drums = /🥁|🪘|🪇/.test(e);
+    },
+    step: function (o, u, dt, t) {
+      var n = Math.floor(t / BEAT), k = (t / BEAT) % 1;
+      o.rot = 0.12 * Math.sin(t / BEAT * Math.PI);  // swaying to the beat
+      o.lift = (1 - k) * o.size * 0.04;
+      if (n !== o.beat) {
+        o.beat = n;
+        if (o.drums) { if (n % 2 === 0 || o.sound === "shaker") sound(o.sound, n % 4 ? 2 : 0, 0.45 * o.loud, panAt(o.x), 0, true); }
+        else if (SONG[n % SONG.length] >= 0) sound(o.sound, SONG[n % SONG.length] + (o.y < H / 2 ? 2 : 0), 0.4 * o.loud, panAt(o.x), 0, true);
+        if (n % 4 === 0) puff(o, pick(["🎵", "🎶"]), 1);
+      }
+      wander(o, dt, 0.04, 0.1, 0.2);
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
