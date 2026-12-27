@@ -514,10 +514,15 @@
   var ACTS = {}, actOf = {}, placeOf = {};
   function plain(e) { return e.replace(/\uFE0F/g, ""); }
   ALL.forEach(function (a, i) { placeOf[plain(a.e)] = i; });
+  // Every version of an emoji, with its skin tones, alone or in a pair.
+  function bare(e) { return plain(e).replace(/\uD83C[\uDFFB-\uDFFF]/g, ""); }
+  var versionsOf = {};
+  ALL.forEach(function (a, i) { var b = bare(a.e); (versionsOf[b] = versionsOf[b] || []).push(i); });
   function act(name, emoji, def) {
     def.name = name;
     def.start = def.start || function () {};  // some bring nothing
-    def.items = emoji.split(" ").map(function (e) { return placeOf[plain(decode(e))]; }).filter(function (i) { return i !== undefined; });
+    def.items = [];
+    emoji.split(" ").forEach(function (e) { def.items = def.items.concat(versionsOf[bare(decode(e))] || []); });
     def.items.forEach(function (i) { actOf[i] = def; });
     ACTS[name] = def;
   }
@@ -526,7 +531,7 @@
   function nextActor() {
     for (var tries = 0; tries < 20; tries++) {
       if (!actorTurns.length) {
-        actorTurns = shuffle(Object.keys(ACTS)).filter(function (n) { return n !== "cat"; });
+        actorTurns = shuffle(ANIMAL_ACTS).filter(function (n) { return n !== "cat"; });
         actorTurns.splice(actorTurns.indexOf("dog"), 0, "cat");  // the turn after the dog's, so they often meet
       }
       var i = pick(ACTS[actorTurns.pop()].items);
@@ -605,6 +610,7 @@
     if (p.owner.end || p.owner.gone) p.life = Math.min(p.life, t - p.born + 0.6);  // leaves with its animal
     if (h) {  // in the mouth: low in the middle of a face, at the front of a body
       var bx = h.head ? 0 : h.face * h.size * 0.4, by = h.head ? h.size * 0.33 : -h.size * 0.12;
+      if (h.act && h.act.hands) { bx = h.face * h.size * 0.42; by = h.size * 0.22; }  // a person holds it to one side
       p.x += (h.x + bx - p.x) * Math.min(1, dt * 20);
       p.y += (h.y + by - h.lift - p.y) * Math.min(1, dt * 20);
       p.lift = 0;
@@ -3411,6 +3417,54 @@
           if (!leap(o, o.to.x, o.to.y, u, 0.45, 0.2)) break;
           say(o, "hop", 0.3);
           does(o, "chirp");
+          break;
+      }
+    }
+  });
+
+  // ==================================================================
+  //  PEOPLE WHO ACT LIKE THEMSELVES
+  //  The same as the animals. People are seen from the front, so they
+  //  aren't flipped, and they hold things to one side, as if in a hand.
+  // ==================================================================
+  // The animals keep their turns in the share of taps that brings one;
+  // people and things turn up often enough on their own.
+  var ANIMAL_ACTS = Object.keys(ACTS);
+  addVoice("heartbeat", 0.6, function (v, f, t) { [0, 0.22].forEach(function (d, n) { tone(v, "sine", 70 + n * 8, t + d, 0.005, 1, 0.05, [1.4, 0.9, 0.05]); }); });
+  // Off to someone else: the nearest, or the one given.
+  function visit(o, b, speed, dt) {
+    var side = o.x < b.x ? -1 : 1;
+    o.face = -side;
+    return go(o, insideX(b.x + side * (b.size + o.size) * 0.45, o.size * 0.5), b.y, speed, dt);
+  }
+  function stroll(o, u, dt, speed) { o.lift = Math.abs(Math.sin(u * 8)) * o.size * 0.04; o.rot = 0.05 * Math.sin(u * 8); return wander(o, dt, speed || 0.15, 0.2, 0.4); }
+  act("doctor", "🧑~⚕! 👨~⚕! 👩~⚕!", {
+    voice: "heartbeat",
+    front: true,
+    hands: true,
+    start: function (o) { o.tool = bring(o, "🩺", o.x, o.y, S * 0.08); if (o.tool) { o.tool.heldBy = o; o.tool.toss = null; } },
+    step: function (o, u, dt, t) {
+      var p = o.patient;
+      switch (o.mode) {
+        case "hello": case "walk":
+          stroll(o, u, dt);
+          if (u > 1.5) {
+            o.patient = nearest(o, others(o));
+            if (!o.patient) { var q = spot(o, 0.2, 0.35); o.patient = bring(o, "🧸", q.x, q.y, S * 0.1); }
+            does(o, "visit");
+          }
+          break;
+        case "visit":
+          if (!p || p.end || p.gone) { does(o, "walk"); break; }
+          o.lift = Math.abs(Math.sin(u * 8)) * o.size * 0.04;
+          if (visit(o, p, 0.3, dt)) { o.hearted = false; does(o, "listen"); }
+          break;
+        case "listen":  // ba-dum, ba-dum, and a heart for a healthy heart
+          if (!p || p.end || p.gone) { does(o, "walk"); break; }
+          o.rot = -o.face * 0.08;
+          if (counts(o, Math.floor(u / 0.8))) { say(o, "heartbeat", 0.8); poke(p); }
+          if (u > 1.8 && !o.hearted) { o.hearted = true; var b = { x: p.x, y: p.y, size: p.size }; puff(b, "💗", 2); sound("glass", 6, 0.4 * o.loud, panAt(o.x), 0, true); }
+          if (u > 2.8) does(o, "walk");
           break;
       }
     }
