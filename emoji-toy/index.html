@@ -4828,6 +4828,29 @@
     }
   });
 
+  // ---- Wheelchair: rolls smoothly along, and turns a happy circle ----
+  act("wheelchair", "🧑~🦼 🧑~🦼~➡! 👨~🦼 👨~🦼~➡! 👩~🦼 👩~🦼~➡! 🧑~🦽 🧑~🦽~➡! 👨~🦽 👨~🦽~➡! 👩~🦽 👩~🦽~➡!", {
+    voice: "toot",
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "roll":  // smooth and quick
+          if (o.mode === "hello") o.dir = o.x < W / 2 ? 1 : -1;
+          o.face = o.dir;
+          o.x += o.dir * S * 0.3 * dt;
+          o.rot = 0.02 * Math.sin(u * 10);
+          if (counts(o, Math.floor(u / 0.15))) bits.push({ x: o.x - o.dir * o.size * 0.35, y: o.y + o.size * 0.42, vx: -o.dir * S * 0.05, vy: 0, life: 0.4, age: 0, r: S * 0.006, c: "#ffffff" });
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6 || u > 3.5) does(o, "spin");
+          break;
+        case "spin":  // round we go, wheee
+          o.sx = Math.cos(u * 7);
+          o.lift = Math.abs(Math.sin(u * 3.5)) * o.size * 0.03;
+          if (once(o, "whee")) { say(o, "whee", 0.6); sparkle(o.x, o.y, "#ffe07a", 8); }
+          if (u > 1.8) { o.dir = o.x < W / 2 ? 1 : -1; does(o, "roll"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
