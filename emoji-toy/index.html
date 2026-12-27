@@ -6275,7 +6275,7 @@
     return i !== undefined && drawable(i) ? i : -1;
   }
   // A little emoji that drifts and slows, grows or shrinks, then fades.
-  function puff(e, x, y, vx, vy, life, size, fall, grow) {
+  function drift(e, x, y, vx, vy, life, size, fall, grow) {
     var i = emojiIndex(e);
     if (i < 0) return null;
     var p = popSmall(x, y, i, vx, vy, life, S * (size || 0.05));
@@ -6292,7 +6292,7 @@
   function burst(e, x, y, n, speed, size) {
     for (var k = 0; k < n; k++) {
       var a = k / n * TAU + rand(-0.3, 0.3), v = S * speed * rand(0.7, 1.2);
-      puff(e, x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.5, 0.8), size);
+      drift(e, x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.5, 0.8), size);
     }
   }
   function twinkleOut(o) { burst("\u2728", o.x, o.y, 5, 0.45, 0.045); }  // a few ✨ as it pops
@@ -6376,7 +6376,7 @@
     },
     balloon: {  // rises with a gentle bob, drifting with a little wind, then pops
       start: function (o, s) { o.rise = clamp((o.y0 - s * 0.6) / 3, S * 0.03, S * 0.11); },  // takes a few seconds to reach the top
-      pop: function (o) { puff("\uD83D\uDCA5", o.x, o.y, 0, 0, 0.45, 0.12, 0, 0.4); twinkleOut(o); },  // 💥
+      pop: function (o) { drift("\uD83D\uDCA5", o.x, o.y, 0, 0, 0.45, 0.12, 0, 0.4); twinkleOut(o); },  // 💥
       step: function (o, age, dt, t, s) {
         var b = Math.sin(age * 1.6 + o.phase) - Math.sin(o.phase);
         o.y -= o.rise * dt;
@@ -6410,7 +6410,7 @@
           o.y = fl;
           if (o.hop > S * 0.15) {
             o.vy = -o.hop; o.hop *= 0.7; o.vx *= 0.9;
-            for (var k = -1; k <= 1; k += 2) puff("\uD83D\uDCA7", o.x + k * s * 0.25, fl + s * 0.3, k * S * 0.2, -S * 0.5, 0.6, 0.04, 2.5);  // 💧
+            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA7", o.x + k * s * 0.25, fl + s * 0.3, k * S * 0.2, -S * 0.5, 0.6, 0.04, 2.5);  // 💧
             sound(o.g.voice, 2, 0.2 * o.loud, panAt(o.x), 0, true);
           } else { o.vy = 0; o.vx *= Math.exp(-dt * 2.5); }
         }
@@ -6427,7 +6427,7 @@
           var tau = u - 0.4;
           h = o.high * 4 * tau * (1 - tau);
           o.my = 1 + 0.15 * Math.max(0, 1 - tau * 2); o.mx = 1 / o.my;
-          if (o.jn !== n) { o.jn = n; puff("\uD83D\uDCA8", o.x, o.y0 + s * 0.4, 0, S * 0.05, 0.5, 0.06); }  // 💨
+          if (o.jn !== n) { o.jn = n; drift("\uD83D\uDCA8", o.x, o.y0 + s * 0.4, 0, S * 0.05, 0.5, 0.06); }  // 💨
         } else {
           var v = u - 1.4, a = 0.25 * Math.exp(-v * 5) * Math.cos(v * 20);
           o.my = 1 - a; o.mx = 1 + a * 0.8;
@@ -6449,7 +6449,7 @@
         o.smoke += dt * (going ? 14 : 4);
         while (o.smoke > 1) {
           o.smoke -= 1;
-          puff("\u2601\uFE0F", o.x + rand(-0.15, 0.15) * s, o.y + s * 0.45, rand(-0.08, 0.08) * S, S * (going ? 0.15 : 0.05), rand(0.7, 1.1), 0.06, 0, 0.8);  // ☁️
+          drift("\u2601\uFE0F", o.x + rand(-0.15, 0.15) * s, o.y + s * 0.45, rand(-0.08, 0.08) * S, S * (going ? 0.15 : 0.05), rand(0.7, 1.1), 0.06, 0, 0.8);  // ☁️
         }
       }
     },
@@ -6462,7 +6462,7 @@
           if (ticks(o, 1)) { sound(o.g.voice, 0, 0.2 * o.loud, panAt(o.x), 0, true); o.pokeAt = t; }
           o.y = fl - Math.abs(Math.sin(o.rot * 2)) * s * 0.05;
           o.dust += dt * 1.5;
-          if (o.dust > 1) { o.dust -= 1; puff("\uD83D\uDCA8", o.x - Math.sign(o.vx) * s * 0.4, fl + s * 0.35, -o.vx * 0.3, 0, 0.6, 0.04); }  // 💨
+          if (o.dust > 1) { o.dust -= 1; drift("\uD83D\uDCA8", o.x - Math.sign(o.vx) * s * 0.4, fl + s * 0.35, -o.vx * 0.3, 0, 0.6, 0.04); }  // 💨
         }
         o.x += o.vx * dt;
         if (o.x < s * 0.5 || o.x > W - s * 0.5) { o.vx = -o.vx; o.x = clamp(o.x, s * 0.5, W - s * 0.5); }
@@ -6540,7 +6540,7 @@
           if (o.jn !== n) {
             o.jn = n;
             sound(o.g.voice, 1, 0.25 * o.loud, panAt(o.x), 0, true);
-            for (var k = -1; k <= 1; k += 2) puff("\uD83D\uDCA8", o.x + k * s * 0.5, o.y, k * S * 0.3, 0, 0.5, 0.04);  // 💨
+            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA8", o.x + k * s * 0.5, o.y, k * S * 0.3, 0, 0.5, 0.04);  // 💨
           }
         }
       }
@@ -6561,7 +6561,7 @@
               b.pokeAt = t; o.pokeAt = t;
               o.vx = -dx / d * S * 0.25; o.vy = -dy / d * S * 0.25;
               o.rest = age + 1;
-              puff("\u2728", o.x + dx / 2, o.y + dy / 2, 0, -S * 0.1, 0.5, 0.04);  // ✨
+              drift("\u2728", o.x + dx / 2, o.y + dy / 2, 0, -S * 0.1, 0.5, 0.04);  // ✨
               sound(o.g.voice, 4, 0.22 * o.loud, panAt(o.x), 0, true);
             }
           }
@@ -6584,7 +6584,7 @@
           if (o.jn !== n) {
             o.jn = n; o.pokeAt = t;
             sound(o.g.voice, 1, 0.22 * o.loud, panAt(o.x), 0, true);
-            for (var k = -1; k <= 1; k += 2) puff("\uD83D\uDCA8", o.x + k * s * 0.35, o.y0 + s * 0.35, k * S * 0.2, 0, 0.45, 0.04);  // 💨
+            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA8", o.x + k * s * 0.35, o.y0 + s * 0.35, k * S * 0.2, 0, 0.45, 0.04);  // 💨
           }
         }
         o.x = o.x0;
