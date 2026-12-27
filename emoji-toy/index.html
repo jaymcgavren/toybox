@@ -3013,6 +3013,57 @@
     }
   });
 
+  // ---- Dinosaur: hatches from a big egg, then munches treetops or stomps about ----
+  addVoice("rumble", 0.8, function (v, f, t) { var b = near(f, 110); cry(through(v, "lowpass", 500), "sawtooth", t, 0.6, 0.6, [b, b * 1.3, b * 1.1]); tone(v, "sine", b * 2, t, 0.05, 0.3, 0.15); });
+  act("dinosaur", "🦕 🦖", {
+    voice: "rumble",
+    start: function (o) {
+      o.self = o.i; o.long = ALL[o.i].e === "🦕";
+      var egg = placeOf["🥚"];
+      if (egg !== undefined && drawable(egg)) o.i = egg;
+    },
+    step: function (o, u, dt, t) {
+      var tr = o.tree, k;
+      switch (o.mode) {
+        case "hello":  // the egg wobbles, then crack!
+          o.rot = 0.18 * Math.sin(u * 22) * Math.min(1, u);
+          if (u > 0.6 && counts(o, Math.floor((u - 0.6) / 0.4))) say(o, "crunch", 0.5);
+          if (u > 1.6 || o.i === o.self) {
+            o.i = o.self; poke(o); sparkle(o.x, o.y, "#fff4d0", 14); say(o, "rumble", 0.7);
+            if (o.long) { k = spot(o, 0.25, 0.4); o.tree = bring(o, "🌴", k.x, Math.min(k.y, H * 0.4), S * 0.2); }
+            does(o, o.long ? "walk" : "stomp");
+          }
+          break;
+        case "walk":  // a long neck up to the treetops
+          trot(o, u, 5, 0.03);
+          if (!there(tr) || go(o, tr.x + (o.x < tr.x ? -1 : 1) * o.size * 0.3, tr.y + o.size * 0.5, 0.15, dt)) { if (there(tr)) o.face = o.x < tr.x ? 1 : -1; does(o, "reach"); }
+          break;
+        case "reach":
+          k = Math.min(1, u / 0.6, Math.max(0, (2.8 - u) / 0.6));
+          o.sy = 1 + 0.2 * k; o.rot = -o.face * 0.15 * k;
+          if (u > 0.6 && u < 2.2 && counts(o, Math.floor((u - 0.6) / 0.5))) { say(o, "crunch", 0.35); if (there(tr)) poke(tr); }
+          if (u > 2.8) does(o, "stomp");
+          break;
+        case "stomp":  // heavy, happy steps that make everyone bounce
+          k = u % 0.6;
+          o.lift = Math.sin(k / 0.6 * Math.PI) * o.size * 0.08;
+          o.rot = 0.06 * Math.sin(u / 0.6 * Math.PI);
+          if (u > 0.5 && counts(o, Math.floor(u / 0.6))) {
+            say(o, "stomp", 0.6);
+            others(o).forEach(function (b) { b.joltAt = t + Math.hypot(b.x - o.x, b.y - o.y) / S * 0.12; });
+          }
+          wander(o, dt, 0.13, 0.25, 0.5);
+          if (u > 3.6) { say(o, "rumble", 0.5); does(o, o.long ? "walk" : "hop"); }
+          break;
+        case "hop":  // little happy jumps
+          o.lift = Math.abs(Math.sin(u * 6)) * o.size * 0.15;
+          if (counts(o, Math.floor(u * 6 / Math.PI))) say(o, "hop", 0.4);
+          if (u > 1.5) does(o, "stomp");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
