@@ -4244,6 +4244,22 @@
     if (Math.random() < 0.5) bits.push({ x: o.x + (p.x - o.x) * Math.random(), y: o.y - o.size * 0.2 + (p.y - o.y + o.size * 0.2) * Math.random(), vx: 0, vy: 0, life: 0.15, age: 0, r: S * 0.004, c: "#ffffff" });
     return true;
   }
+
+  // ---- People get hungry too: something to eat, bite by bite, like the animals ----
+  var PEOPLE_FOOD = {
+    kid: ["🍦", "🍪", "🧁", "🍩", "🍭", "🍉"],
+    grownup: ["🍕", "🍔", "🥪", "🌮", "🍝", "🥗"],
+    elder: ["🥧", "🍰", "🍪", "🍲", "🥐", "🍞"]
+  };
+  function snack(o, u, foods, next) {  // a mode: a snack turns up in hand, and it's eaten with munch
+    if (once(o, "snack")) {
+      var f = o.snack = bring(o, pick(foods), o.x, o.y, S * 0.07);
+      if (f) { f.toss = null; f.heldBy = o; }
+    }
+    var soft = there(o.snack) && /🍦|🍭|🍲|🍝/.test(plain(ALL[o.snack.i].e));
+    if (munch(o, o.snack, u, 0.5, soft ? "slurp" : "crunch", { bite: 0.2, loud: 0.35, wait: 0.6 })) { puff(o, "😋", 1); does(o, next); }
+  }
+
   act("kid", "🧒 👦 👧", {
     voice: "giggle",
     front: true,
@@ -4254,7 +4270,10 @@
         case "hello": case "skip":  // skipping along
           o.lift = Math.abs(Math.sin(u * 6)) * o.size * 0.1;
           wander(o, dt, 0.2, 0.2, 0.4);
-          if (u > 1.5) does(o, pick(["bubbles", "ball", "kite"]));
+          if (u > 1.5) does(o, pick(["bubbles", "ball", "kite", "snack"]));
+          break;
+        case "snack":
+          snack(o, u, PEOPLE_FOOD.kid, "skip");
           break;
         case "bubbles":
           o.rot = 0.06 * Math.sin(u * 3);
@@ -4283,7 +4302,7 @@
     }
   });
 
-  // ---- Grown-up: waves hello to someone, plays catch with another person, and dances ----
+  // ---- Grown-up: waves hello to someone, plays catch with another person, dances, and has a bite ----
   act("grownup", "🧑 👱 👨 🧔 🧔~♂! 🧔~♀! 👨~🦰 👨~🦱 👨~🦳 👨~🦲 👩 👩~🦰 🧑~🦰 👩~🦱 🧑~🦱 👩~🦳 🧑~🦳 👩~🦲 🧑~🦲 👱~♀! 👱~♂! 👳 👳~♂! 👳~♀! 👲 🧕", {
     voice: "kalimba",
     front: true,
@@ -4314,13 +4333,16 @@
           o.lift = Math.abs(Math.sin(u * 8)) * o.size * 0.06;
           o.sx = Math.sin(u * 2) > 0 ? 1 : -1;
           if (counts(o, Math.floor(u / 0.4))) sound("kalimba", [4, 6, 5, 7, 4, 2][o.count % 6], 0.35 * o.loud, panAt(o.x), 0, true);
-          if (u > 2.5) does(o, "wave");
+          if (u > 2.5) does(o, Math.random() < 0.4 ? "snack" : "wave");
+          break;
+        case "snack":
+          snack(o, u, PEOPLE_FOOD.grownup, "wave");
           break;
       }
     }
   });
 
-  // ---- Grandparent: hands round cookies, and scatters crumbs for the birds ----
+  // ---- Grandparent: hands round cookies, scatters crumbs for the birds, and has a slice of pie ----
   act("elder", "🧓 👴 👵", {
     voice: "bell",
     front: true,
@@ -4330,7 +4352,10 @@
         case "hello": case "amble":  // slow and steady
           o.rot = 0.05 * Math.sin(u * 4);
           wander(o, dt, 0.08, 0.15, 0.3);
-          if (u > 2) does(o, Math.random() < 0.5 ? "cookies" : "birds");
+          if (u > 2) does(o, pick(["cookies", "birds", "snack"]));
+          break;
+        case "snack":
+          snack(o, u, PEOPLE_FOOD.elder, "amble");
           break;
         case "cookies":  // one for everyone
           if (once(o, "list")) o.list = others(o).slice(0, 5);
