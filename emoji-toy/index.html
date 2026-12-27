@@ -1722,6 +1722,52 @@
     }
   });
 
+  // ---- Turtle: very slow, gives a snail or a chick a ride, hides in its shell ----
+  addVoice("hum", 0.9, function (v, f, t) { var b = near(f, 220); cry(v, "sine", t, 0.7, 0.6, [b, b * 1.12, b * 1.05]); tone(v, "sine", b * 2, t, 0.05, 0.1, 0.2); });
+  act("turtle", "🐢", {
+    voice: "hum",
+    start: function (o) {
+      var p = spot(o, 0.25, 0.4), r = o.rider = bring(o, pick(["🐌", "🐥", "🐤"]), p.x, p.y, S * 0.085);
+      if (!r) return;
+      r.also = function (q, t, dt) {  // on the turtle's back once it's climbed on
+        if (!q.riding) { q.rot = 0.1 * Math.sin(t * 6); return; }
+        q.x += (o.x + o.dx - o.face * o.size * 0.06 - q.x) * Math.min(1, dt * 15);
+        q.y += (o.y - o.size * 0.36 * o.sy - o.lift - q.y) * Math.min(1, dt * 15);
+        q.rot = o.rot + 0.08 * Math.sin(t * 3);
+      };
+    },
+    step: function (o, u, dt, t) {
+      var r = o.rider, k;
+      switch (o.mode) {
+        case "hello":
+          o.rot = 0.04 * Math.sin(u * 6);
+          if (u > 0.6) does(o, there(r) ? "fetch" : "plod");
+          break;
+        case "fetch":  // a slow walk to the little one, who hops on
+          trot(o, u, 5, 0.02);
+          if (!there(r)) { does(o, "plod"); break; }
+          if (go(o, r.x + (o.x < r.x ? -1 : 1) * o.size * 0.2, r.y + o.size * 0.15, 0.08, dt)) {
+            toss(r, o.x, o.y - o.size * 0.36, 0.4, 0.1); r.riding = true;
+            say(o, "peep", 0.5); does(o, "plod");
+          }
+          break;
+        case "plod":  // slowly, slowly
+          trot(o, u, 5, 0.02);
+          o.rot = 0.04 * Math.sin(u * 2.5);
+          wander(o, dt, 0.06, 0.15, 0.3);
+          if (counts(o, Math.floor(u / 2))) { say(o, "hum", 0.4); if (there(r) && r.riding) { poke(r); puff(o, "💕", 1); } }
+          if (u > 4.5) does(o, "hide");
+          break;
+        case "hide":  // in it goes, and out again
+          k = Math.sin(clamp(u / 1.8, 0, 1) * Math.PI);
+          o.sx = 1 - 0.12 * k; o.sy = 1 - 0.18 * k;
+          if (counts(o, 0)) say(o, "plop", 0.4);
+          if (u > 1.9) { say(o, "boing", 0.4); does(o, "plod"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
