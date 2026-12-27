@@ -5638,6 +5638,56 @@
     }
   });
 
+  // ---- Balls: bounce over from one emoji to the next; bats and sticks swing at a little ball ----
+  act("ball", "⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥅 ⛳ 🎱", {
+    voice: "boing",
+    front: true,
+    start: function (o) {
+      var e = plain(ALL[o.i].e);
+      o.kind = /🏏|🏑|🏒|🥍|🏓|🏸/.test(e) ? "bat" : /🥅|⛳/.test(e) ? "goal" : e === "🎳" ? "pins" : "ball";
+      o.size *= o.kind === "ball" ? 0.75 : 1;
+    },
+    step: function (o, u, dt, t) {
+      var b, k;
+      switch (o.kind) {
+        case "ball":  // boing over to someone, then to someone else
+          if (o.mode === "hello" || o.mode === "wait") {
+            if (u < 0.4) break;
+            b = pick(others(o).filter(function (x) { return x !== o.last && Math.hypot(x.x - o.x, x.y - o.y) > S * 0.15; }));
+            o.last = b;
+            o.to = b ? { x: insideX(b.x + (o.x < b.x ? -1 : 1) * (b.size + o.size) * 0.4, o.size * 0.5), y: b.y + b.size * 0.3 } : spot(o, 0.25, 0.5);
+            does(o, "bounce");
+          } else {
+            o.rot += dt * 8 * (o.to.x > o.x1 ? 1 : -1);
+            if (leap(o, o.to.x, o.to.y, u, 0.8, 0.3)) { say(o, "boing", 0.4); if (o.last && !o.last.gone) poke(o.last); sparkle(o.x, o.y + o.size * 0.4, "#ffffff", 4); does(o, "wait"); }
+          }
+          break;
+        case "bat":  // a swing, and away goes the little ball
+          k = (u % 1.6) / 1.6;
+          o.rot = -0.9 * Math.sin(Math.min(1, k * 3) * Math.PI);
+          if (counts(o, Math.floor(u / 1.6)) && u > 0.5) {
+            var p = bring(o, pick(["⚾", "🎾", "🥎"]), o.x + o.size * 0.3, o.y, S * 0.045);
+            if (p) { p.x = o.x + o.size * 0.3; p.y = o.y; var s = spot(o, 0.3, 0.6); toss(p, s.x, s.y, 0.9, 0.3, 10); p.also = function (q, t) { if (!q.toss) q.left -= 0.02; }; }
+            say(o, "block", 0.5);
+          }
+          break;
+        case "goal":  // balls fly in, and a cheer
+          o.rot = 0.04 * Math.sin(t * 3);
+          if (counts(o, Math.floor(u / 2))) {
+            var q = bring(o, pick(["⚽", "🏀", "⛳"].slice(0, 2)), o.x + rand(-1, 1) * S * 0.4, o.y - S * 0.4, S * 0.05);
+            if (q) { q.x = clamp(o.x + rand(-1, 1) * S * 0.4, S * 0.05, W - S * 0.05); q.y = Math.max(S * 0.05, o.y - S * 0.4); toss(q, o.x, o.y, 0.9, 0.2, 8); q.also = function (q, t) { if (!q.toss) q.left -= 0.03; }; }
+          }
+          break;
+        case "pins":  // a ball rolls in and they all wobble
+          if (counts(o, Math.floor(u / 2.5))) {
+            var r = bring(o, "🎱", o.x - S * 0.4, o.y + o.size * 0.3, S * 0.05);
+            if (r) { r.x = Math.max(S * 0.05, o.x - S * 0.4); r.y = o.y + o.size * 0.3; toss(r, o.x, r.y, 1, 0, 10); r.also = function (q, t) { if (!q.toss && !q.hit) { q.hit = true; poke(o); sound("block", 3, 0.5, panAt(o.x), 0, true); sparkle(o.x, o.y, "#ffffff", 8); } if (q.hit) q.left -= 0.03; }; }
+          }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
