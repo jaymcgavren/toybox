@@ -3565,6 +3565,49 @@
     }
   });
 
+  // ---- Farmer: plants a row of seeds, waters them, and up they come ----
+  act("farmer", "🧑~🌾 👨~🌾 👩~🌾", {
+    voice: "pluck",
+    front: true,
+    hands: true,
+    start: function (o) { o.row = []; o.dir = o.x < W / 2 ? 1 : -1; },
+    step: function (o, u, dt, t) {
+      var k, p;
+      o.row = o.row.filter(there);
+      switch (o.mode) {
+        case "hello": case "plant":  // a step, a seed, a step, a seed
+          o.face = o.dir;
+          o.lift = Math.abs(Math.sin(u * 8)) * o.size * 0.03;
+          o.x += o.dir * S * 0.1 * dt;
+          if (counts(o, Math.floor(u / 0.7)) && u > 0.3 && o.row.length < 4) {
+            p = bring(o, "🌱", o.x, o.y + o.size * 0.4, S * 0.07);
+            if (p) { p.x = o.x; p.y = o.y + o.size * 0.42; p.toss = null; poke(p); o.row.push(p); say(o, "pluck", 0.4); }
+          }
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dir = -o.dir;
+          if (u > 3.2) { o.dir = -o.dir; does(o, "water"); }
+          break;
+        case "water":  // back along the row with the water
+          o.face = o.dir;
+          o.x += o.dir * S * 0.1 * dt;
+          if (counts(o, Math.floor(u / 0.1))) bits.push({ x: o.x + o.dir * o.size * 0.4, y: o.y + o.size * 0.1, vx: o.dir * S * 0.05, vy: S * 0.3, life: 0.5, age: 0, r: S * 0.007, c: "#8fd8ff" });
+          o.row.forEach(function (p) {  // each one it passes comes up
+            if (!p.grown && Math.abs(p.x - o.x) < S * 0.08) {
+              p.grown = true; turnInto(p, pick(["🌷", "🌻", "🌼", "🥕", "🌽"])); p.size = S * 0.09;
+              sparkle(p.x, p.y, "#9be86b", 8); sound("kalimba", 4 + o.row.indexOf(p), 0.4 * o.loud, panAt(p.x), 0, true);
+            }
+          });
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dir = -o.dir;
+          if (u > 3.4) { o.row = []; does(o, "rest"); }
+          break;
+        case "rest":  // wipes the brow, happy with the work
+          o.rot = 0.1 * Math.sin(u * 4);
+          if (once(o, "sun")) puff(o, "☀️", 1);
+          if (u > 1.5) does(o, "plant");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
