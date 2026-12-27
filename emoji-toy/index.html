@@ -5879,6 +5879,42 @@
     }
   });
 
+  // ---- Lights: candles and lanterns flicker, a flashlight sweeps its beam, fireworks burst ----
+  act("light", "🕯! 💡 🔦 🏮 🪔 🎆 🎇 🧨 ✨", {
+    voice: "glass",
+    front: true,
+    start: function (o) { var e = plain(ALL[o.i].e); o.kind = e === "🔦" ? "torch" : /🎆|🎇|🧨/.test(e) ? "fireworks" : e === "✨" ? "sparkle" : "flicker"; },
+    step: function (o, u, dt, t) {
+      var k, a, n;
+      switch (o.kind) {
+        case "flicker":  // a warm, wavering glow
+          o.sy = 1 + 0.04 * Math.sin(t * 13) * Math.sin(t * 7.3);
+          o.rot = 0.03 * Math.sin(t * 9);
+          if (Math.random() < 0.4) sparkle(o.x + rand(-0.1, 0.1) * o.size, o.y - o.size * 0.45, pick(["#ffe07a", "#ffb347"]), 1);
+          if (counts(o, Math.floor(u / 3))) say(o, "glass", 0.25);
+          break;
+        case "torch":  // the beam sweeps slowly back and forth
+          a = Math.sin(t * 0.8) * 0.9;
+          o.rot = a - Math.PI / 4;  // the emoji points up and to the right
+          for (k = 0; k < 3; k++) { n = rand(0.2, 1); var w = rand(-0.18, 0.18); bits.push({ x: o.x + Math.sin(a + w) * S * 0.6 * n, y: o.y - Math.cos(a + w) * S * 0.6 * n, vx: 0, vy: 0, life: 0.15, age: 0, r: S * 0.02 * n, c: "#fff6b0" }); }
+          break;
+        case "fireworks":  // whoosh up... pop! colors everywhere
+          if (counts(o, Math.floor(u / 1.6))) {
+            var x = rand(0.15, 0.85) * W, y = rand(0.1, 0.4) * H, c = pick(RAINBOW);
+            for (k = 0; k < 24; k++) { a = k / 24 * TAU; bits.push({ x: x, y: y, vx: Math.cos(a) * S * 0.5, vy: Math.sin(a) * S * 0.5, life: 1, age: 0, r: S * 0.01, c: k % 3 ? c : "#ffffff" }); }
+            sound("pop", 0, 0.5, panAt(x), 0, true); sound("twinkle", 8, 0.3, panAt(x), 0.15, true);
+          }
+          o.rot = 0.05 * Math.sin(t * 6);
+          break;
+        default:  // a shimmer that drifts about
+          o.rot = 0.2 * Math.sin(t * 2); o.sx = o.sy = 1 + 0.1 * Math.sin(t * 4);
+          if (Math.random() < 0.3) sparkle(o.x, o.y, "#fff6b0", 1);
+          wander(o, dt, 0.08, 0.1, 0.3);
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
