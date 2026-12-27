@@ -4461,6 +4461,30 @@
     }
   });
 
+  // ---- Angel: floats gently about with a glow, and sprinkles stars on the others ----
+  act("angel", "👼", {
+    voice: "glass",
+    front: true,
+    step: function (o, u, dt, t) {
+      o.lift = Math.sin(t * 1.8 + o.born) * S * 0.03;
+      if (Math.random() < 0.15) sparkle(o.x + rand(-0.3, 0.3) * o.size, o.y - o.size * 0.5, "#fff6b0", 1);
+      switch (o.mode) {
+        case "hello": case "float":
+          wander(o, dt, 0.1, 0.2, 0.4);
+          o.rot = 0.06 * Math.sin(t * 1.3);
+          if (u > 2.5) does(o, "stars");
+          break;
+        case "stars":
+          if (once(o, "list")) o.list = others(o).slice(0, 5);
+          var n = Math.floor(u / 0.35);
+          if (n < o.list.length && counts(o, n)) { giveStar(o, o.list[n], pick(["⭐", "✨", "🌟"])); sound("glass", 6 + n, 0.3 * o.loud, panAt(o.x), 0, true); }
+          if (!o.list.length && once(o, "own")) puff(o, "✨", 2);
+          if (u > 2.4) does(o, "float");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
