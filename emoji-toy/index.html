@@ -2411,6 +2411,49 @@
     }
   });
 
+  // ---- Bear: scratches its back on a tree, finds honey, then has a nap ----
+  addVoice("snore", 1.2, function (v, f, t) {
+    var b = near(f, 140), w = through(v, "lowpass", 600);
+    cry(w, "triangle", t, 0.6, 0.7, [b, b * 1.2]); hiss(v, t, 0.2, 0.15, "lowpass", 500);
+    cry(v, "sine", t + 0.65, 0.4, 0.3, [b * 1.6, b * 1.1]);
+  });
+  act("bear", "🐻", {
+    voice: "snore",
+    front: "🐻",
+    start: function (o) { var p = spot(o, 0.25, 0.4); o.tree = bring(o, pick(["🌲", "🌳"]), p.x, p.y, S * 0.2); },
+    step: function (o, u, dt, t) {
+      var tr = o.tree, hn = o.honey, k;
+      switch (o.mode) {
+        case "hello":
+          o.rot = 0.06 * Math.sin(u * 10);
+          if (u > 0.4) does(o, there(tr) ? "amble" : "honey");
+          break;
+        case "amble":
+          trot(o, u, 7, 0.04);
+          if (!there(tr) || go(o, tr.x + (o.x < tr.x ? -1 : 1) * tr.size * 0.35, tr.y + S * 0.02, 0.2, dt)) does(o, "scratch");
+          break;
+        case "scratch":  // rub, rub, rub against the tree
+          o.dx = Math.sin(u * 14) * o.size * 0.05;
+          o.lift = Math.abs(Math.sin(u * 7)) * o.size * 0.06;
+          o.rot = 0.08 * Math.sin(u * 14);
+          if (there(tr) && counts(o, Math.floor(u / 0.6))) { poke(tr); say(o, "purr", 0.6); }
+          if (u > 2.2) { k = spot(o, 0.2, 0.35); o.honey = bring(o, "🍯", k.x, k.y, S * 0.08); does(o, "honey"); }
+          break;
+        case "honey":  // dip and taste, dip and taste
+          if (!there(hn)) { does(o, "nap"); break; }
+          if (Math.hypot(hn.x - o.x, hn.y - o.y) > o.size * 0.7) { trot(o, u, 7, 0.04); reach(o, hn, 0.25, dt); break; }
+          o.lift = -Math.abs(Math.sin(u * 6)) * o.size * 0.04;
+          if (counts(o, Math.floor(u / 0.6))) { hn.left -= 0.18; say(o, "glass", 0.35); sparkle(hn.x, hn.y - hn.size * 0.4, "#ffc83a", 4); }
+          break;
+        case "nap":
+          o.sy = 0.93 + 0.03 * Math.sin(u * 2.4);
+          if (counts(o, Math.floor(u / 1.6))) { say(o, "snore", 0.5); puff(o, "💤", 1); }
+          if (u > 4) does(o, "amble");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
