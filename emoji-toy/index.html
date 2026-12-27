@@ -1828,6 +1828,60 @@
     }
   });
 
+  // ---- Gorilla: drums on its chest, eats a banana, then gives someone a hug ----
+  addVoice("thump", 0.5, function (v, f, t) {
+    [0, 0.15].forEach(function (d) { tone(v, "sine", 110, t + d, 0.004, 0.9, 0.06, [1.5, 0.8, 0.06]); hiss(v, t + d, 0.01, 0.2, "lowpass", 400); });
+  });
+  // Up to a thing on the ground: beside it, or just above it for a face.
+  function reach(o, p, speed, dt) {
+    var ok = go(o, p.x + (o.head ? 0 : (o.x < p.x ? -1 : 1) * o.size * 0.42), p.y - (o.head ? o.size * 0.32 : 0), speed, dt);
+    if (ok) o.face = o.x < p.x ? 1 : -1;
+    return ok;
+  }
+  // Eats a thing bit by bit, one bite every few moments. True once it's gone.
+  function munch(o, p, u, every, voice) {
+    if (!there(p)) return true;
+    o.lift = -Math.abs(Math.sin(u * 12)) * o.size * 0.03;
+    if (u > 0.2 && counts(o, Math.floor((u - 0.2) / every))) { p.left -= 0.22; say(o, voice || "crunch", 0.4); }
+    return false;
+  }
+  // Leans in beside a friend, with a heart. True when the hug is over.
+  function hug(o, b, u, dt) {
+    if (!b || b.end || b.gone) return true;
+    var side = o.x < b.x ? -1 : 1;
+    go(o, insideX(b.x + side * (b.size + o.size) * 0.38, o.size * 0.5), b.y, 0.5, dt);
+    o.face = -side;
+    o.rot = -side * (0.12 + 0.04 * Math.sin(u * 4));
+    if (counts(o, 0)) { poke(b); puff(o, "💕", 2); }
+    return u > 2.4;
+  }
+  act("ape", "🦍 🦧", {
+    voice: "thump",
+    start: function (o) { o.size *= 1.15; },
+    step: function (o, u, dt, t) {
+      var b = o.banana, k;
+      switch (o.mode) {
+        case "hello": case "drum":  // pat-pat-pat on the chest
+          o.sx = 1 + 0.07 * Math.abs(Math.sin(u * 16));
+          if (counts(o, Math.floor(u / 0.5))) say(o, "thump", 0.6);
+          if (u > 1.4) { k = spot(o, 0.3, 0.5); o.banana = bring(o, "🍌", k.x, k.y); does(o, "fetch"); }
+          break;
+        case "fetch":  // knuckle-walking over to the banana
+          trot(o, u, 8, 0.05);
+          if (!there(b) || reach(o, b, 0.3, dt)) does(o, "eat");
+          break;
+        case "eat":
+          if (!munch(o, b, u, 0.45)) break;
+          o.friend = nearest(o, others(o));
+          does(o, o.friend ? "hug" : "drum");
+          break;
+        case "hug":
+          if (hug(o, o.friend, u, dt)) does(o, "drum");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
