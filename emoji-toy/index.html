@@ -4937,6 +4937,32 @@
     }
   });
 
+  // ---- Snow sports: zigzags down the slope in a spray of snow, or jumps and spins ----
+  act("snow", "⛷! 🏂", {
+    voice: "swish",
+    start: function (o) { o.board = Array.from(ALL[o.i].e)[0] === "🏂"; },
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello": case "ski":  // back and forth, down the hill
+          if (o.y > H - o.size * 0.7) { o.y = o.size * 0.7; o.x = rand(0.2, 0.8) * W; }
+          k = Math.sin(u * 2.2);
+          o.face = Math.cos(u * 2.2) > 0 ? 1 : -1;
+          o.x += Math.cos(u * 2.2) * S * 0.3 * dt;
+          o.y += S * 0.12 * dt;
+          o.rot = -0.25 * k;
+          if (counts(o, Math.floor(u / 0.05))) bits.push({ x: o.x, y: o.y + o.size * 0.4, vx: -o.face * S * 0.1, vy: -S * 0.08, life: 0.5, age: 0, r: S * 0.009, c: "#ffffff" });
+          if (o.board && u > 2.5) { o.to = { x: insideX(o.x + o.face * S * 0.3, o.size * 0.5), y: o.y }; does(o, "jump"); }
+          break;
+        case "jump":  // up, a spin, and land it
+          o.sx = Math.cos(clamp(u / 0.8, 0, 1) * TAU);
+          if (once(o, "go")) say(o, "whee", 0.5);
+          if (leap(o, o.to.x, o.to.y, u, 0.8, 0.3)) { sparkle(o.x, o.y + o.size * 0.4, "#ffffff", 10); say(o, "swish", 0.5); does(o, "ski"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
