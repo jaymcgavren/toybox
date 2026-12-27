@@ -4272,6 +4272,42 @@
     }
   });
 
+  // ---- Grandparent: hands round cookies, and scatters crumbs for the birds ----
+  act("elder", "🧓 👴 👵", {
+    voice: "bell",
+    front: true,
+    step: function (o, u, dt, t) {
+      var n;
+      switch (o.mode) {
+        case "hello": case "amble":  // slow and steady
+          o.rot = 0.05 * Math.sin(u * 4);
+          wander(o, dt, 0.08, 0.15, 0.3);
+          if (u > 2) does(o, Math.random() < 0.5 ? "cookies" : "birds");
+          break;
+        case "cookies":  // one for everyone
+          if (once(o, "list")) o.list = others(o).slice(0, 5);
+          n = Math.floor(u / 0.4);
+          if (n < o.list.length && counts(o, n)) { giveStar(o, o.list[n], "🍪"); sound("bell", 4 + n, 0.3 * o.loud, panAt(o.x), 0, true); }
+          if (!o.list.length && once(o, "own")) puff(o, "🍪", 2);
+          if (u > 2.5) does(o, "amble");
+          break;
+        case "birds":  // crumbs, and the little birds come hopping
+          if (once(o, "birds")) {
+            o.flock = [];
+            for (var k = 0; k < 3; k++) {
+              var p = spot(o, 0.15, 0.3), q = bring(o, pick(["🐦", "🕊️", "🐤"]), o.x + rand(-1, 1) * S * 0.5, o.y - S * 0.4, S * 0.06);
+              if (q) { toss(q, p.x, p.y, 1.2, 0.15); q.also = function (q, t) { if (!q.toss) { q.lift = Math.abs(Math.sin(t * 12 + q.born * 7)) * S * 0.012; q.rot = 0.3 * Math.max(0, Math.sin(t * 5 + q.born * 3)); } }; o.flock.push(q); }
+            }
+          }
+          o.rot = o.face * 0.1 * Math.abs(Math.sin(u * 5));
+          if (counts(o, Math.floor(u / 0.3)) && u < 1.5) bits.push({ x: o.x + o.face * o.size * 0.4, y: o.y + o.size * 0.2, vx: rand(-0.1, 0.1) * S, vy: S * 0.15, life: 0.6, age: 0, r: S * 0.006, c: "#e8c890" });
+          if (u > 1.5 && !(t - o.chirpAt < 0.9)) { o.chirpAt = t; sound("chirp", randInt(5, 9), 0.25 * o.loud, panAt(o.x), 0, true); }
+          if (u > 4) { o.flock.forEach(function (q) { if (there(q)) q.left = 0; }); does(o, "amble"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
