@@ -2380,6 +2380,37 @@
     }
   });
 
+  // ---- Hedgehog: snuffles about for apples, then curls up and rolls along ----
+  act("hedgehog", "🦔", {
+    voice: "squeak",
+    start: function (o) { o.size *= 0.85; },
+    step: function (o, u, dt, t) {
+      var a = o.apple, k;
+      switch (o.mode) {
+        case "hello":
+          if (u > 0.3) { k = spot(o, 0.25, 0.45); o.apple = bring(o, pick(["🍎", "🍄", "🍓"]), k.x, k.y, S * 0.07); does(o, "snuffle"); }
+          break;
+        case "snuffle":  // nose twitching, little steps
+          o.rot = o.face * 0.05 * Math.sin(u * 40);
+          trot(o, u, 20, 0.03);
+          if (!there(a) || reach(o, a, 0.2, dt)) does(o, "eat");
+          break;
+        case "eat":
+          if (munch(o, a, u, 0.35)) { o.to = spot(o, 0.3, 0.5); does(o, "curl"); }
+          break;
+        case "curl":  // a prickly ball that rolls
+          k = Math.min(1, u / 0.3);
+          o.sx = o.sy = 1 - 0.18 * k;
+          if (u > 0.3) {
+            o.rot = (u - 0.3) * 12 * o.face;
+            if (counts(o, Math.floor((u - 0.3) / 0.5))) say(o, "hop", 0.3);
+            if (go(o, o.to.x, o.to.y, 0.4, dt)) { say(o, "squeak", 0.5); poke(o); does(o, "hello"); }
+          }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
