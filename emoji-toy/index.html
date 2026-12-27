@@ -451,6 +451,31 @@
     }
     if (bits.length > 400) bits.splice(0, bits.length - 400);
   }
+  // A sparkle, a puff or a drop is drawn as a small emoji: the colored
+  // circle nearest its color, or ✨ for white and pale colors.
+  var CIRCLES = { red: "\uD83D\uDD34", orange: "\uD83D\uDFE0", yellow: "\uD83D\uDFE1", green: "\uD83D\uDFE2",
+                  blue: "\uD83D\uDD35", purple: "\uD83D\uDFE3", brown: "\uD83D\uDFE4", black: "\u26AB" };  // 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫
+  var bitMemo = {};
+  function bitEmoji(c) {  // [index in ALL, size compared with the dot]; index -1 if none can be drawn
+    if (bitMemo[c]) return bitMemo[c];
+    var m = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(c || ""), e = "\u2728", h;
+    if (m) {
+      h = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1];
+      var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+      var lo = Math.min(r, g, b), hi = Math.max(r, g, b), span = hi - lo;
+      if (span < 40 || lo >= 160) e = hi < 110 ? CIRCLES.black : "\u2728";  // grey, white or pale
+      else {
+        var hue = (hi === r ? (g - b) / span : hi === g ? 2 + (b - r) / span : 4 + (r - g) / span) * 60;
+        if (hue < 0) hue += 360;
+        e = hue < 15 || hue >= 330 ? CIRCLES.red : hue < 42 ? (hi < 215 ? CIRCLES.brown : CIRCLES.orange)
+          : hue < 70 ? (hi < 170 ? CIRCLES.brown : CIRCLES.yellow) : hue < 165 ? CIRCLES.green
+          : hue < 250 ? CIRCLES.blue : CIRCLES.purple;
+      }
+    }
+    var i = emojiIndex(e);
+    if (i < 0 && e !== "\u2728") { e = "\u2728"; i = emojiIndex(e); }
+    return (bitMemo[c] = [i, e === "\u2728" ? 2.8 : 2.2]);
+  }
 
   // Only the newest groups stay, so the screen is easy to follow.
   function clearOld() {
@@ -6247,7 +6272,7 @@
       puff(e, x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.5, 0.8), size);
     }
   }
-  function twinkleOut(o) { burst("\u2728", o.x, o.y, 5, 0.45, 0.045); }  // ✨ in place of the dots
+  function twinkleOut(o) { burst("\u2728", o.x, o.y, 5, 0.45, 0.045); }  // a few ✨ as it pops
   function ticks(o, n) { if (n === o.tick) return false; o.tick = n; return true; }  // true once each time n changes
   function ease(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
   function floorY(o) { return H - o.size * 0.45; }
@@ -6812,9 +6837,8 @@
       ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill();
     });
     bits.forEach(function (b) {
-      ctx.globalAlpha = 1 - b.age / b.life;
-      ctx.fillStyle = b.c;
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
+      var k = bitEmoji(b.c);
+      if (k[0] >= 0) drawEmoji(k[0], b.x, b.y, b.r * k[1], 1, 0, 1 - b.age / b.life);
     });
     smalls.forEach(function (o) { if (!o.heldBy) drawSmall(o, t); });
     bigs.forEach(function (o) { if (o.under) drawBig(o, t); });  // hiding behind the others
