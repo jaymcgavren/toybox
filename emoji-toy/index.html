@@ -4163,6 +4163,29 @@
     }
   });
 
+  // ---- Baby: crawls about, claps, and giggles at a teddy ----
+  addVoice("giggle", 0.7, function (v, f, t) { var b = near(f, 900); for (var k = 0; k < 5; k++) cry(v, "sine", t + k * 0.11, 0.08, 0.35, [b * (1.2 - k * 0.05), b * 0.95]); });
+  act("baby", "👶", {
+    voice: "giggle",
+    front: true,
+    start: function (o) { o.size *= 0.85; var p = spot(o, 0.2, 0.3); o.teddy = bring(o, pick(["🧸", "🦆", "🧸"]), p.x, p.y, S * 0.08); },
+    step: function (o, u, dt, t) {
+      var b = o.teddy;
+      switch (o.mode) {
+        case "hello": case "crawl":  // hands and knees
+          o.rot = 0.1 * Math.sin(u * 7); o.lift = Math.abs(Math.sin(u * 7)) * o.size * 0.03;
+          if (!there(b) || reach(o, b, 0.12, dt) || u > 4) does(o, "clap");
+          break;
+        case "clap":  // clap, clap, and a giggle
+          o.sx = 1 + 0.05 * Math.abs(Math.sin(u * 14));
+          if (counts(o, Math.floor(u / 0.3)) && o.count < 5) say(o, "clap", 0.35);
+          if (u > 1.5 && once(o, "giggle")) { say(o, "giggle", 0.6); if (there(b)) poke(b); puff(o, "💕", 1); }
+          if (u > 2.6) { if (there(b)) { var p = spot(b, 0.2, 0.3); toss(b, p.x, p.y, 0.8, 0.2, 6); } does(o, "crawl"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
