@@ -3894,6 +3894,41 @@
     }
   });
 
+  // ---- Astronaut: floats slowly about as if in space, and sends up a rocket ----
+  function stepRocket(p, t, dt) {
+    var u = t - p.born;
+    p.y -= S * (0.1 + u * 0.6) * dt;
+    p.rot = -Math.PI / 4;  // the emoji points up and to the right
+    if (Math.random() < 0.7) bits.push({ x: p.x - p.size * 0.1, y: p.y + p.size * 0.45, vx: rand(-0.05, 0.05) * S, vy: S * 0.2, life: 0.6, age: 0, r: S * rand(0.008, 0.016), c: pick(["#ffe07a", "#ff9a3a", "#ffffff"]) });
+    return p.y > -p.size;
+  }
+  act("astronaut", "🧑~🚀 👨~🚀 👩~🚀", {
+    voice: "glass",
+    front: true,
+    start: function (o) { o.spin = rand(-0.4, 0.4); },
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "float":  // drifting, turning slowly, no up or down
+          o.x += Math.sin(t * 0.4 + o.born) * S * 0.04 * dt;
+          o.y += Math.cos(t * 0.3 + o.born) * S * 0.04 * dt;
+          o.rot = Math.sin(t * 0.5) * 0.6 + o.spin * u * 0.1;
+          if (counts(o, Math.floor(u / 0.8))) sparkle(o.x + rand(-0.5, 0.5) * S * 0.4, o.y + rand(-0.5, 0.5) * S * 0.4, "#ffffff", 1);
+          if (u > 3.5) does(o, "launch");
+          break;
+        case "launch":
+          if (once(o, "rocket")) {
+            var i = placeOf["🚀"];
+            if (i !== undefined && drawable(i)) { var p = popSmall(o.x + o.size * 0.5, o.y + o.size * 0.2, i, 0, 0, 6, S * 0.09); p.step = stepRocket; }
+            sound("toot", 2, 0.5 * o.loud, panAt(o.x), 0, true); sound("glass", 8, 0.4 * o.loud, panAt(o.x), 0.6, true);
+          }
+          o.rot = 0.2 * Math.sin(u * 2);
+          if (u > 1.2 && once(o, "planet")) puff(o, pick(["🪐", "⭐", "🌙", "🌍"]), 1);
+          if (u > 2.4) does(o, "float");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
