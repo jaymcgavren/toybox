@@ -2454,6 +2454,50 @@
     }
   });
 
+  // ---- Polar bear: catches falling snowflakes, then slides along on its belly ----
+  function stepFlake(p, t, dt) {  // drifts down, side to side
+    p.y += S * 0.12 * dt;
+    p.x += Math.sin(t * 2 + p.born * 5) * S * 0.05 * dt;
+    p.rot += dt;
+    if (p.owner.end || p.owner.gone) p.life = Math.min(p.life, t - p.born + 0.4);
+    return t - p.born < p.life && p.y < H + p.size && !p.caught;
+  }
+  act("polarbear", "🐻~❄!", {
+    voice: "snore",
+    front: true,
+    start: function (o) { o.flakes = []; },
+    step: function (o, u, dt, t) {
+      var f, k;
+      switch (o.mode) {
+        case "hello":
+          o.rot = 0.06 * Math.sin(u * 10);
+          if (u > 0.4) does(o, "snow");
+          break;
+        case "snow":  // flakes fall, and the bear runs to catch them
+          if (counts(o, Math.floor(u / 0.5)) && u < 3) {
+            var i = placeOf["❄"], p;
+            if (i !== undefined && drawable(i)) { p = popSmall(insideX(o.x + rand(-0.4, 0.4) * S, S * 0.1), o.size * 0.3, i, 0, 0, 8, S * 0.06); p.step = stepFlake; p.owner = o; o.flakes.push(p); }
+          }
+          o.flakes = o.flakes.filter(function (p) { return !p.gone && !p.caught; });
+          f = nearest(o, o.flakes);
+          if (f) {
+            trot(o, u, 10, 0.05);
+            go(o, f.x, f.y + o.size * 0.5, 0.45, dt);
+            if (Math.hypot(f.x - o.x, f.y - (o.y - o.size * 0.3)) < o.size * 0.4) { f.caught = true; sparkle(f.x, f.y, "#ffffff", 8); say(o, "glass", 0.4); poke(o); }
+          }
+          if (u > 5) { o.dir = o.x < W / 2 ? 1 : -1; does(o, "slide"); }
+          break;
+        case "slide":  // flat on its tummy across the ice
+          k = Math.min(1, u / 0.3, Math.max(0, (2 - u) / 0.3));
+          o.rot = o.dir * k * Math.PI / 2;
+          o.x += o.dir * S * 0.5 * dt * k;
+          if (counts(o, Math.floor(u / 0.08))) bits.push({ x: o.x - o.dir * o.size * 0.4, y: o.y + o.size * 0.3, vx: -o.dir * S * 0.1, vy: rand(-0.05, 0.05) * S, life: 0.6, age: 0, r: S * 0.009, c: "#ffffff" });
+          if (u > 2) { say(o, "boing", 0.5); does(o, "snow"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
