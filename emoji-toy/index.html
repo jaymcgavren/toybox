@@ -3818,6 +3818,42 @@
     }
   });
 
+  // ---- Artist: paints a rainbow across the air with a brush ----
+  addVoice("swish", 0.5, function (v, f, t) { hiss(v, t, 0.12, 0.3, "bandpass", 2500); });
+  act("artist", "🧑~🎨 👨~🎨 👩~🎨", {
+    voice: "swish",
+    front: true,
+    hands: true,
+    start: function (o) { o.brush = bring(o, pick(["🖌️", "🖍️"]), o.x, o.y, S * 0.07); if (o.brush) { o.brush.heldBy = o; o.brush.toss = null; } },
+    step: function (o, u, dt, t) {
+      var k, a, cx, cy, r;
+      switch (o.mode) {
+        case "hello": case "walk":
+          stroll(o, u, dt, 0.12);
+          if (u > 1.2) does(o, "paint");
+          break;
+        case "paint":  // an arc of every color, one stroke after another
+          k = clamp(u / 2.4, 0, 1);
+          cx = o.x; cy = o.y + o.size * 0.2; r = S * 0.3;
+          a = Math.PI + k * Math.PI;
+          o.face = Math.cos(a) > 0 ? 1 : -1;
+          o.rot = 0.15 * Math.sin(u * 6);
+          if (k < 1 && counts(o, Math.floor(u / 0.05))) RAINBOW.forEach(function (c, n) {
+            var rr = r - n * S * 0.022;
+            bits.push({ x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr, vx: 0, vy: 0, life: 2.4, age: 0, r: S * 0.012, c: c });
+          });
+          if (k < 1 && !(t - o.swishAt < 0.6)) { o.swishAt = t; say(o, "swish", 0.4); }
+          if (u > 3) { sound("glass", 8, 0.45 * o.loud, panAt(o.x), 0, true); does(o, "proud"); }
+          break;
+        case "proud":
+          o.lift = Math.abs(Math.sin(u * 7)) * o.size * 0.05;
+          if (once(o, "art")) puff(o, pick(["🖼️", "🌈"]), 1);
+          if (u > 1.4) does(o, "walk");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
