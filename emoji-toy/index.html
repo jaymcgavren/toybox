@@ -2596,6 +2596,46 @@
     }
   });
 
+  // ---- Otter: floats about juggling a shell, and holds hands with another otter ----
+  act("otter", "🦦", {
+    voice: "chitter",
+    start: function (o) { o.shell = bring(o, pick(["🐚", "🪨"]), o.x, o.y - S * 0.1, S * 0.06); },
+    step: function (o, u, dt, t) {
+      var s = o.shell, b;
+      o.lift = Math.sin(t * 2 + o.born) * o.size * 0.04;  // bobbing on the water
+      if (o.mode !== "hold" && o.mode !== "hello") {
+        b = nearest(o, others(o, "otter").filter(function (x) { return !x.pal && x.mode !== "hello"; }));
+        if (b && !o.pal) { o.pal = b; b.pal = o; does(o, "hold"); does(b, "hold"); say(o, "chitter", 0.6); }
+      }
+      switch (o.mode) {
+        case "hello":
+          if (u > 0.5) does(o, "juggle");
+          break;
+        case "juggle":  // up, and catch it, and up again
+          wander(o, dt, 0.06, 0.15, 0.3);
+          if (there(s) && !s.toss) {
+            toss(s, o.x + o.face * o.size * 0.15, o.y - o.size * 0.35, 0.8, 0.22, 6);
+            if (u > 0.2) { say(o, "pop", 0.35); poke(o); }
+          }
+          if (u > 5) does(o, "drift");
+          break;
+        case "drift":  // floating on its back, paws on its tummy
+          o.rot = 0.1 * Math.sin(u * 1.5);
+          wander(o, dt, 0.05, 0.15, 0.3);
+          if (u > 2.5) does(o, "juggle");
+          break;
+        case "hold":  // side by side, holding paws, drifting together
+          b = o.pal;
+          if (!b || b.end || b.gone || u > 6) { if (b) b.pal = null; o.pal = null; does(o, "drift"); break; }
+          var side = o.x < b.x ? -1 : 1;
+          go(o, insideX(b.x + side * (b.size + o.size) * 0.36, o.size * 0.5), b.y, 0.3, dt);
+          o.face = -side; o.rot = -side * 0.1;
+          if (counts(o, Math.floor(u / 1.6)) && side < 0) puff(o, "💕", 1);
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
