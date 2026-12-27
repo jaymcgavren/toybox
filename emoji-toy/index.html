@@ -2498,6 +2498,40 @@
     }
   });
 
+  // ---- Koala: climbs a tree and hugs it, munches leaves, and nods off ----
+  act("koala", "🐨", {
+    voice: "snore",
+    front: "🐨",
+    start: function (o) { var p = spot(o, 0.25, 0.4); o.tree = bring(o, "🌳", p.x, p.y, S * 0.22); },
+    step: function (o, u, dt, t) {
+      var tr = o.tree, side;
+      if (!there(tr)) { wander(o, dt, 0.08); return; }
+      side = o.x < tr.x ? -1 : 1;
+      switch (o.mode) {
+        case "hello": case "climb":
+          trot(o, u, 6, 0.04);
+          if (go(o, tr.x + side * tr.size * 0.22, tr.y - tr.size * 0.05, 0.2, dt)) does(o, "hug");
+          break;
+        case "hug":  // holding on tight, swaying with the tree
+          o.x += (tr.x + side * tr.size * 0.22 - o.x) * Math.min(1, dt * 5);
+          o.rot = -side * 0.2 + 0.05 * Math.sin(t * 1.5);
+          if (counts(o, Math.floor(u / 0.7))) {
+            say(o, "crunch", 0.3); poke(tr);
+            if (o.count % 2) { var q = popSmall(tr.x, tr.y - tr.size * 0.3, placeOf["🍃"], rand(-0.05, 0.05) * S, S * 0.1, 1.6, S * 0.045); q.spin = rand(-2, 2); }
+          }
+          if (u > 3) does(o, "doze");
+          break;
+        case "doze":
+          o.x += (tr.x + side * tr.size * 0.22 - o.x) * Math.min(1, dt * 5);
+          o.rot = -side * 0.28;
+          o.sy = 0.96 + 0.03 * Math.sin(u * 2);
+          if (counts(o, Math.floor(u / 1.5))) puff(o, "💤", 1);
+          if (u > 3.5) does(o, "hug");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
