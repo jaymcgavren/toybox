@@ -6050,6 +6050,52 @@
     }
   });
 
+  // ---- Clocks: tick round the hours and chime; an alarm rings; an hourglass flips ----
+  var HOURS = ["🕛", "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚"];
+  addVoice("tick", 0.15, function (v, f, t) { tone(v, "square", 2000, t, 0.001, 0.1, 0.006); });
+  act("clock", "⌚ ⏰ ⏱! ⏲! 🕰! 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦 ⌛ ⏳", {
+    voice: "tick",
+    front: true,
+    start: function (o) {
+      var e = plain(ALL[o.i].e);
+      o.kind = /⌛|⏳/.test(e) ? "sand" : e === "⏰" ? "alarm" : /🕛|🕧|🕐|🕜|🕑|🕝|🕒|🕞|🕓|🕟|🕔|🕠|🕕|🕡|🕖|🕢|🕗|🕣|🕘|🕤|🕙|🕥|🕚|🕦/.test(e) ? "face" : "tick";
+      o.hour = Math.floor("🕛🕧🕐🕜🕑🕝🕒🕞🕓🕟🕔🕠🕕🕡🕖🕢🕗🕣🕘🕤🕙🕥🕚🕦".indexOf(e) / 4) % 12;
+      o.flips = 0;
+    },
+    step: function (o, u, dt, t) {
+      var k, i;
+      switch (o.kind) {
+        case "face":  // tick, tock, and round go the hours
+          if (counts(o, Math.floor(u / 0.6))) {
+            say(o, "tick", 0.4);
+            if (o.count % 2 === 0) {
+              o.hour = (o.hour + 1) % 12;
+              i = placeOf[HOURS[o.hour]];
+              if (i !== undefined && drawable(i)) { o.i = i; poke(o); }
+              if (o.hour === 0) for (var n = 0; n < 4; n++) sound("bell", [7, 5, 6, 2][n], 0.4, panAt(o.x), n * 0.45, true);  // the big chime at twelve
+            }
+          }
+          break;
+        case "tick":
+          o.rot = 0.04 * (Math.floor(u / 0.5) % 2 ? 1 : -1);
+          if (counts(o, Math.floor(u / 0.5))) say(o, "tick", 0.4);
+          break;
+        case "alarm":  // brrring! a good shake
+          k = u % 4;
+          o.rot = k < 1 ? 0.25 * Math.sin(u * 50) : 0;
+          o.dx = k < 1 ? Math.sin(u * 60) * o.size * 0.03 : 0;
+          if (counts(o, Math.floor(u / 0.12)) && k < 1) sound("ding", 5, 0.2, panAt(o.x), 0, true);
+          break;
+        case "sand":  // the sand runs through, then over it goes
+          k = u % 3;
+          if (k < 2.2) { if (Math.random() < 0.4) bits.push({ x: o.x, y: o.y, vx: 0, vy: S * 0.15, life: 0.4, age: 0, r: S * 0.006, c: "#f0d890" }); o.rot = o.flips * Math.PI; }
+          else { o.rot = (o.flips + clamp((k - 2.2) / 0.6, 0, 1)) * Math.PI; }
+          if (k > 2.8 && once(o, "flip" + Math.floor(u / 3))) { o.flips++; o.rot = 0; o.flips = 0; i = placeOf[plain(ALL[o.i].e) === "⌛" ? "⏳" : "⌛"]; if (i !== undefined && drawable(i)) o.i = i; say(o, "block", 0.4); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
