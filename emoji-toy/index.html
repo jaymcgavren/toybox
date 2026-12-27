@@ -3391,6 +3391,31 @@
     }
   });
 
+  // ---- Cricket: chirps, and the other crickets answer, then springs away ----
+  addVoice("cricket", 0.5, function (v, f, t) { for (var k = 0; k < 6; k++) tone(v, "square", near(f, 3200), t + k * 0.045, 0.002, 0.08, 0.012); });
+  act("cricket", "🦗", {
+    voice: "cricket",
+    start: function (o) { o.size *= 0.65; },
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "chirp":
+          o.sx = 1 + 0.05 * Math.sin(u * 50) * (u < 0.4 ? 1 : 0);
+          if (counts(o, 0)) {
+            say(o, "cricket", 0.6);
+            others(o, "cricket").forEach(function (b, n) { say(b, "cricket", 0.45, 0.5 * (n + 1)); b.pokeAt = t + 0.5 * (n + 1); });
+          }
+          if (u > 1.4) { o.to = spot(o, 0.15, 0.35); does(o, "spring"); }
+          break;
+        case "spring":
+          o.sy = 1.1;
+          if (!leap(o, o.to.x, o.to.y, u, 0.45, 0.2)) break;
+          say(o, "hop", 0.3);
+          does(o, "chirp");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
