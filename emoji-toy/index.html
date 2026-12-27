@@ -5571,6 +5571,42 @@
     }
   });
 
+  // ---- Hearts: float up, pull the other hearts in to make one big heart, then burst ----
+  act("heart", "💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣! 💔 ❤!~🔥 ❤!~🩹 ❤! 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍", {
+    voice: "glass",
+    front: true,
+    start: function (o) { o.grow = 1; o.broken = plain(ALL[o.i].e) === "💔"; },
+    step: function (o, u, dt, t) {
+      var k;
+      o.sx = o.sy = o.grow * (1 + 0.08 * Math.max(0, Math.sin(t * 7)));  // beating
+      switch (o.mode) {
+        case "hello": case "float":
+          o.y -= S * 0.06 * dt; o.dx = Math.sin(t * 1.5 + o.born) * S * 0.03;
+          if (o.broken && u > 1 && once(o, "mend")) {  // a broken heart gets mended, then whole again
+            var i = placeOf[plain("❤️‍🩹")];
+            if (i !== undefined && drawable(i)) { o.i = i; poke(o); sound("glass", 6, 0.4 * o.loud, panAt(o.x), 0, true); }
+          }
+          if (o.broken && u > 2.2 && once(o, "whole")) { var j = placeOf[plain("❤️")]; if (j !== undefined && drawable(j)) { o.i = j; poke(o); sparkle(o.x, o.y, "#ff8ab0", 10); } o.broken = false; }
+          others(o, "heart").forEach(function (b) {  // the other hearts drift over and join it
+            if (b.born < o.born || b.joined) return;
+            b.x += (o.x - b.x) * Math.min(1, dt * 1.2); b.y += (o.y - b.y) * Math.min(1, dt * 1.2);
+            if (Math.hypot(b.x - o.x, b.y - o.y) < o.size * 0.3) { b.joined = true; b.life = Math.min(b.life, t - b.born); o.grow = Math.min(1.8, o.grow + 0.25); poke(o); sound("glass", 5 + Math.round(o.grow * 2), 0.4 * o.loud, panAt(o.x), 0, true); }
+          });
+          if (u > 4 || o.y < o.size * 0.7) does(o, "burst");
+          break;
+        case "burst":  // pop, into lots of little hearts
+          if (once(o, "pop")) {
+            say(o, "pop", 0.6);
+            var h = placeOf["💕"], n = 8 + Math.round(o.grow * 4);
+            for (k = 0; k < n && h !== undefined && drawable(h); k++) { var a = k / n * TAU, sp = S * rand(0.4, 0.7); var p = popSmall(o.x, o.y, h, Math.cos(a) * sp, Math.sin(a) * sp, 1.6, S * 0.05); p.spin = 0; }
+          }
+          o.grow = Math.max(0.05, o.grow - dt * 4);
+          if (u > 0.4) o.life = Math.min(o.life, t - o.born);
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
