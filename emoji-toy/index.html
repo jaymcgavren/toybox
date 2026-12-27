@@ -3144,6 +3144,40 @@
     }
   });
 
+  // ---- Octopus and squid: wiggle like jelly, and juggle three balls ----
+  act("octopus", "🐙 🦑", {
+    voice: "blub",
+    front: "🐙",
+    start: function (o) {
+      o.balls = [];
+      for (var k = 0; k < 3; k++) { var b = bring(o, pick(["🎾", "⚽", "🏐", "🏀"]), o.x, o.y, S * 0.065); if (b) o.balls.push(b); }
+      o.throwN = 0;
+    },
+    step: function (o, u, dt, t) {
+      o.sx = 1 + 0.06 * Math.sin(t * 4); o.sy = 1 - 0.06 * Math.sin(t * 4);  // like jelly
+      switch (o.mode) {
+        case "hello":
+          if (u > 0.5) does(o, "juggle");
+          break;
+        case "juggle":  // over and across, one after another
+          o.lift = Math.sin(t * 2) * S * 0.02;
+          if (counts(o, Math.floor(u / 0.35))) {
+            var b = o.balls[o.throwN % o.balls.length], side = o.throwN % 2 ? 1 : -1;
+            o.throwN++;
+            if (there(b)) { toss(b, o.x + side * o.size * 0.45, o.y + o.size * 0.15, 1.05, 0.4, 6); say(o, "pop", 0.3); }
+          }
+          if (u > 5) does(o, "swim");
+          break;
+        case "swim":  // squeeze and push, squeeze and push
+          o.sy = 1 + 0.15 * Math.sin(u * 6); o.sx = 1 - 0.1 * Math.sin(u * 6);
+          wander(o, dt, 0.15, 0.2, 0.35);
+          if (counts(o, Math.floor(u / 1)) && o.count % 2) bubbles(o, 2);
+          if (u > 2.5) does(o, "juggle");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
