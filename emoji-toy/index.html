@@ -3502,6 +3502,44 @@
     }
   });
 
+  // ---- Teacher: hands a gold star to everyone close by ----
+  function stepStar(p, t, dt) {  // flies to its new owner and sits above them for a moment
+    var b = p.to, k = clamp((t - p.born) / 0.7, 0, 1);
+    if (b.gone) return false;
+    p.x += (b.x - p.x) * Math.min(1, dt * 6 * k + dt);
+    p.y += (b.y - (b.size || S * 0.1) * 0.6 - (b.lift || 0) - p.y) * Math.min(1, dt * 6 * k + dt);
+    p.rot = 0.2 * Math.sin(t * 6);
+    return t - p.born < p.life;
+  }
+  function giveStar(o, b, e) {
+    var i = placeOf[plain(e || "⭐")];
+    if (i === undefined || !drawable(i)) return;
+    var p = popSmall(o.x, o.y - o.size * 0.3, i, 0, 0, 2.2, S * 0.07);
+    p.to = b; p.step = stepStar;
+    poke(b);
+  }
+  act("teacher", "🧑~🏫 👨~🏫 👩~🏫", {
+    voice: "bell",
+    front: true,
+    hands: true,
+    start: function (o) { o.apple = bring(o, "🍎", o.x + o.size * 0.4, o.y + o.size * 0.4, S * 0.07); },
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "walk":
+          stroll(o, u, dt, 0.12);
+          if (u > 1.8) does(o, "stars");
+          break;
+        case "stars":  // one for you, and one for you
+          o.rot = 0.08 * Math.sin(u * 6);
+          if (once(o, "list")) { o.list = others(o).slice(0, 5); if (!o.list.length && there(o.apple)) o.list = [o.apple]; }
+          var n = Math.floor(u / 0.35);
+          if (n < o.list.length && counts(o, n)) { giveStar(o, o.list[n]); sound("bell", 5 + n, 0.35 * o.loud, panAt(o.list[n].x), 0, true); }
+          if (u > 2.6) does(o, "walk");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
