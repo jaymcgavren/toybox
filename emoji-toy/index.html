@@ -58,9 +58,11 @@
   // carries only their code points. Any the device can't draw are skipped.
 
   // ---- Tunables ----
-  var BIG          = 0.25;   // size of a tapped emoji (x the short side of the screen)
-  var SMALL        = 0.1;    // size of its neighbors
-  var FRIENDS      = [4, 7]; // neighbors that burst out with each tap
+  var BIG          = 0.36;   // size of a tapped emoji (x the short side of the screen)
+  var MAX_PX       = 512;    // but no more screen pixels than this: the font's pictures are small (160 on Apple's) and would blur
+  var SMALL        = 0.16;   // size of its neighbors
+  var PROPS        = 1.3;    // the little things they bring are drawn this much larger
+  var FRIENDS      = [2, 4]; // neighbors that burst out with each tap
   var LIFE         = [5, 7]; // seconds a tapped emoji stays
   var ACT_LIFE     = [10, 12]; // the same, for animals that act like themselves
   var ACT_SHARE    = 0.3;    // how much of the time a tap brings one of those
@@ -235,7 +237,7 @@
   // ---- Pictures of the emoji, drawn once and kept ----
   var sprites = new Map();
   function sprite(i, px) {
-    px = Math.max(16, Math.min(360, Math.round(px / 8) * 8));
+    px = Math.max(16, Math.min(MAX_PX, Math.round(px / 8) * 8));
     var key = i + "|" + px, s = sprites.get(key);
     if (s) { sprites.delete(key); sprites.set(key, s); return s; }  // most recent last
     s = document.createElement("canvas");
@@ -247,7 +249,7 @@
     c.fillStyle = "#000000";
     c.fillText(ALL[i].e, s.width / 2, s.height / 2 + px * 0.04);
     sprites.set(key, s);
-    if (sprites.size > 260) sprites.delete(sprites.keys().next().value);  // forget the oldest
+    if (sprites.size > 120) sprites.delete(sprites.keys().next().value);  // forget the oldest
     return s;
   }
 
@@ -405,7 +407,7 @@
 
   function popBig(x, y, i, idle) {
     var g = groupOf(i), now = performance.now() / 1000;
-    var o = { i: i, x: x, y: y, x0: x, y0: y, vx: 0, vy: 0, size: S * BIG * rand(0.9, 1.1),
+    var o = { i: i, x: x, y: y, x0: x, y0: y, vx: 0, vy: 0, size: Math.min(S * BIG, MAX_PX / DPR) * rand(0.9, 1),
               born: now, life: rand(LIFE[0], LIFE[1]), rot: 0, move: g.move, g: g,
               phase: rand(0, TAU), dir: Math.random() < 0.5 ? -1 : 1, ground: 0, end: 0, group: newest };
     if (o.move === "hop") { o.dir = x < W / 2 ? 1 : -1; o.ground = y; o.vy = -S * 1.4; o.vx = o.dir * S * 0.28; }
@@ -490,26 +492,26 @@
   }
   var SHOWS = [
     function parade() {  // a line of one family marching across
-      var list = familyRun(randInt(8, 12)), dir = Math.random() < 0.5 ? 1 : -1;
-      var y = rand(0.3, 0.7) * H, gap = S * 0.13, sp = S * 0.32;
+      var list = familyRun(randInt(5, 7)), dir = Math.random() < 0.5 ? 1 : -1;
+      var y = rand(0.3, 0.7) * H, gap = S * 0.2, sp = S * 0.32;
       list.forEach(function (j, k) {
-        var o = popSmall(dir > 0 ? -gap * (k + 1) : W + gap * (k + 1), y, j, dir * sp, 0, 60, S * 0.12);
+        var o = popSmall(dir > 0 ? -gap * (k + 1) : W + gap * (k + 1), y, j, dir * sp, 0, 60, S * 0.19);
         o.drag = 0; o.spin = 0; o.rot = 0; o.show = { kind: "parade", k: k, y: y };
       });
       for (var k = 0; k < 6; k++) sound(groupOf(list[0]).voice, [0, 2, 4, 5, 7, 9][k], 0.5, -dir * 0.5, k * 0.16, true);
     },
     function shower() {  // a family rains down from the top
-      var list = familyRun(randInt(14, 20));
+      var list = familyRun(randInt(8, 11));
       list.forEach(function (j, k) {
-        var o = popSmall(rand(0.05, 0.95) * W, -S * 0.1 - k * S * 0.06, j, 0, S * rand(0.25, 0.45), 9, S * rand(0.08, 0.12));
+        var o = popSmall(rand(0.05, 0.95) * W, -S * 0.15 - k * S * 0.11, j, 0, S * rand(0.25, 0.45), 9, S * rand(0.13, 0.18));
         o.drag = 0; o.show = { kind: "shower" };
       });
       for (var k = 0; k < 8; k++) sound("twinkle", 9 - k, 0.5, rand(-0.6, 0.6), k * 0.09, true);
     },
     function ring(x, y) {  // a family whirls out in a ring from the tap
-      var list = familyRun(12), cx = clamp(x, S * 0.3, W - S * 0.3), cy = clamp(y, S * 0.3, H - S * 0.3);
+      var list = familyRun(8), cx = clamp(x, S * 0.3, W - S * 0.3), cy = clamp(y, S * 0.3, H - S * 0.3);
       list.forEach(function (j, k) {
-        var o = popSmall(cx, cy, j, 0, 0, 4.5, S * 0.1);
+        var o = popSmall(cx, cy, j, 0, 0, 4.5, S * 0.16);
         o.drag = 0; o.show = { kind: "ring", a: k / list.length * TAU, cx: cx, cy: cy };
       });
       for (var k = 0; k < 5; k++) sound(groupOf(list[0]).voice, [9, 7, 4, 2, 0][k], 0.45, 0, k * 0.12, true);
@@ -609,7 +611,9 @@
   function bring(o, e, x, y, size) {
     var i = placeOf[plain(e)];
     if (i === undefined || !drawable(i)) return null;
-    var p = popSmall(o.x, o.y, i, 0, 0, 60, size || S * 0.1);
+    size = size || S * 0.1;
+    size = Math.max(size, Math.min(size * PROPS, S * 0.16));  // big ones, like trees, are big enough
+    var p = popSmall(o.x, o.y, i, 0, 0, 60, size);
     p.rot = 0; p.lift = 0; p.left = 1; p.owner = o; p.step = stepThing;
     toss(p, x, y, 0.5, 0.15);
     return p;
