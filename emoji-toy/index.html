@@ -5403,6 +5403,50 @@
     }
   });
 
+  // ---- Plants: grow up from the ground, sway, and drop their leaves or petals ----
+  function stepPetal(p, t, dt) {  // flutters down, side to side
+    p.y += S * 0.1 * dt; p.x += Math.sin(t * 3 + p.born * 7) * S * 0.08 * dt; p.rot += dt * 1.5;
+    return t - p.born < p.life && p.y < H + p.size;
+  }
+  act("plant", "🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘! 🍀 🍁 🍂 🍃 🪹 🪺 🍄 🪾 💐 🌸 💮 🪷 🏵! 🌹 🥀 🌺 🌻 🌼 🌷 🪻", {
+    voice: "kalimba",
+    front: true,
+    start: function (o) {
+      var e = plain(ALL[o.i].e);
+      o.drop = /🌳|🪾|🍁|🍂/.test(e) ? "🍂" : /🌲|🌴|🌿|🍃|☘|🍀|🌱|🪴|🌾|🌵/.test(e) ? "🍃" : /🍄/.test(e) ? null : "🌸";
+      if (/🌹|🥀/.test(e)) o.drop = "🌹";
+      o.wilted = e === "🥀"; o.nest = e === "🪹";
+      o.y = Math.max(o.y, H * 0.45);
+    },
+    step: function (o, u, dt, t) {
+      var k = clamp(u / 1.5, 0, 1);
+      switch (o.mode) {
+        case "hello":  // up out of the ground
+          o.sy = 0.2 + 0.8 * k; o.sx = 0.6 + 0.4 * k;
+          if (counts(o, Math.floor(u / 0.3)) && u < 1.5) sound("kalimba", 2 + o.count, 0.3 * o.loud, panAt(o.x), 0, true);
+          if (u > 1.5) { sparkle(o.x, o.y - o.size * 0.4, "#9be86b", 10); does(o, "sway"); }
+          break;
+        case "sway":  // in the breeze, letting go of a leaf now and then
+          o.rot = 0.08 * Math.sin(t * 1.6 + o.born);
+          if (u > 1 && o.wilted && once(o, "revive")) {  // a wilted rose perks right up
+            var i = placeOf["🌹"];
+            if (i !== undefined && drawable(i)) { o.i = i; o.wilted = false; poke(o); sparkle(o.x, o.y, "#ff8ab0", 12); sound("glass", 8, 0.4 * o.loud, panAt(o.x), 0, true); }
+          }
+          if (u > 1.5 && o.nest && once(o, "eggs")) {  // eggs appear in the empty nest, and a chick hops out
+            var j = placeOf["🪺"];
+            if (j !== undefined && drawable(j)) { o.i = j; poke(o); }
+          }
+          if (u > 3 && placeOf["🪺"] === o.i && once(o, "chick")) { var c = bring(o, "🐣", o.x, o.y - o.size * 0.2, S * 0.07); if (c) { var s = spot(o, 0.15, 0.25); toss(c, s.x, s.y, 0.6, 0.15); } say(o, "peep", 0.5); }
+          if (o.drop && counts(o, Math.floor(u / 1.2))) {
+            var q = placeOf[plain(o.drop === "🌹" ? "🌸" : o.drop)];
+            if (q !== undefined && drawable(q)) { var p = popSmall(o.x + rand(-0.3, 0.3) * o.size, o.y - o.size * 0.2, q, 0, 0, 5, S * 0.04); p.step = stepPetal; p.rot = rand(0, TAU); }
+          }
+          if (!o.drop && counts(o, Math.floor(u / 1.5))) { o.lift = 0; poke(o); say(o, "boing", 0.3); }  // a mushroom gives a little bounce
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
