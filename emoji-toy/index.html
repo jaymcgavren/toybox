@@ -4963,6 +4963,36 @@
     }
   });
 
+  // ---- Golf: a swing, and the ball rolls right into the hole by the flag ----
+  act("golf", "🏌! 🏌!~♂! 🏌!~♀!", {
+    voice: "block",
+    step: function (o, u, dt, t) {
+      var b = o.ball, h = o.hole;
+      switch (o.mode) {
+        case "hello": case "line":  // ball down, flag over there
+          if (once(o, "set")) {
+            o.dir = o.x < W / 2 ? 1 : -1; o.face = o.dir;
+            h = o.hole = bring(o, "⛳", insideX(o.x + o.dir * S * 0.5, S * 0.1), o.y + o.size * 0.3, S * 0.1);
+            b = o.ball = bring(o, "⚪", o.x + o.dir * o.size * 0.3, o.y + o.size * 0.42, S * 0.035);
+            if (b) { b.toss = null; b.x = o.x + o.dir * o.size * 0.3; b.y = o.y + o.size * 0.42; }
+          }
+          o.face = o.dir;
+          o.rot = o.dir * -0.3 * Math.sin(clamp(u / 1, 0, 1) * Math.PI / 2);  // back swing
+          if (u > 1) does(o, "swing");
+          break;
+        case "swing":  // and through
+          o.rot = o.dir * 0.35 * Math.sin(clamp(u / 0.3, 0, 1) * Math.PI / 2);
+          if (once(o, "hit") && there(b)) { say(o, "block", 0.6); toss(b, there(h) ? h.x - o.dir * h.size * 0.15 : b.x + o.dir * S * 0.4, there(h) ? h.y + h.size * 0.35 : b.y, 1.4, 0.06, 10); }
+          if (u > 1.5) { if (there(b)) { b.left = 0; sound("glass", 9, 0.4 * o.loud, panAt(b.x), 0, true); } sparkle(there(h) ? h.x : o.x, there(h) ? h.y : o.y, "#ffe07a", 10); does(o, "cheer"); }
+          break;
+        case "cheer":
+          o.lift = Math.abs(Math.sin(u * 8)) * o.size * 0.08;
+          if (u > 1.5) { if (there(h)) h.left = 0; does(o, "line"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
