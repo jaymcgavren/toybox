@@ -3470,6 +3470,38 @@
     }
   });
 
+  // ---- Student: tosses a cap up and catches it, then reads a book ----
+  // True the first time it's asked in each mode.
+  function once(o, name) { o.done = o.done || {}; if (o.done[name] === o.modeAt) return false; o.done[name] = o.modeAt; return true; }
+  addVoice("page", 0.3, function (v, f, t) { hiss(v, t, 0.06, 0.25, "highpass", 3000); });
+  function hissPage(o) { say(o, "page", 0.5); if (there(o.book)) poke(o.book); }
+  act("student", "🧑~🎓 👨~🎓 👩~🎓", {
+    voice: "fanfare",
+    front: true,
+    hands: true,
+    start: function (o) { o.cap = bring(o, "🎓", o.x, o.y - o.size * 0.6, S * 0.08); o.tosses = 0; },
+    step: function (o, u, dt, t) {
+      var c = o.cap, b = o.book;
+      switch (o.mode) {
+        case "hello": case "toss":  // up it goes!
+          if (!there(c)) { does(o, "read"); break; }
+          if (!c.toss) {
+            if (o.tosses >= 3) { o.tosses = 0; does(o, "read"); break; }
+            toss(c, o.x + rand(-0.05, 0.05) * S, o.y - o.size * 0.55, 1.1, 0.4, 8);
+            if (o.tosses++) { say(o, "boing", 0.5); sparkle(o.x, o.y - o.size * 0.5, "#ffe07a", 6); }
+          }
+          o.lift = Math.abs(Math.sin(u * 6)) * o.size * 0.05;
+          break;
+        case "read":  // nose in a book, turning the pages
+          if (once(o, "book") && !there(b)) { b = o.book = bring(o, pick(["📖", "📚", "📕"]), o.x, o.y, S * 0.08); if (b) { b.heldBy = o; b.toss = null; } }
+          o.rot = 0.05 * Math.sin(u * 2);
+          if (counts(o, Math.floor(u / 1))) hissPage(o);
+          if (u > 3.5) { if (there(b)) b.left = 0; o.book = null; does(o, "toss"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
