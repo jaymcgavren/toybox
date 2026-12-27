@@ -1578,6 +1578,51 @@
     }
   });
 
+  // ---- Penguin: waddles, then slides on its belly and bumps the others along ----
+  addVoice("squawk", 0.4, function (v, f, t) {
+    var b = near(f, 480), w = through(v, "bandpass", 1200);
+    cry(w, "sawtooth", t, 0.14, 1.1, [b * 0.9, b * 1.25, b * 1]);
+  });
+  addVoice("whee", 0.8, function (v, f, t) { var b = near(f, 600); cry(v, "sine", t, 0.6, 0.4, [b * 0.8, b * 1.6, b * 1.4]); });
+  act("penguin", "🐧", {
+    voice: "squawk",
+    front: "🐧",
+    start: function (o) { o.dir = 1; },
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello": case "waddle":
+          o.rot = 0.2 * Math.sin(u * 11);
+          o.lift = Math.abs(Math.sin(u * 11)) * o.size * 0.03;
+          if (o.mode === "hello") { if (u > 0.3) does(o, "waddle"); break; }
+          wander(o, dt, 0.12, 0.15, 0.3);
+          if (u > 2.4) { o.dir = o.x < W / 2 ? 1 : -1; say(o, "whee", 0.6); does(o, "slide"); }
+          break;
+        case "slide":  // flat on its belly, head first
+          k = Math.min(1, u / 0.25);
+          o.rot = o.dir * k * Math.PI / 2;
+          o.lift = -o.size * 0.15 * k;
+          o.face = o.dir;
+          o.x += o.dir * S * 0.75 * dt * k;
+          if (counts(o, Math.floor(u / 0.08))) bits.push({ x: o.x - o.dir * o.size * 0.4, y: o.y + o.size * 0.3, vx: -o.dir * S * 0.1, vy: rand(-0.05, 0.05) * S, life: 0.6, age: 0, r: S * 0.008, c: "#e4f7ff" });
+          others(o).forEach(function (b) {  // anyone in the way gets carried along
+            if (Math.abs(b.x - o.x) < (b.size + o.size) * 0.4 && Math.abs(b.y - o.y) < (b.size + o.size) * 0.35) {
+              b.x += o.dir * S * 0.75 * dt;
+              if (!(t - b.bumpedAt < 1)) { b.bumpedAt = t; poke(b); say(o, "boing", 0.45); }
+            }
+          });
+          if (o.x < o.size * 0.5 || o.x > W - o.size * 0.5 || u > 2.5) does(o, "stand");
+          break;
+        case "stand":  // back up, and a flap
+          o.rot = o.dir * Math.PI / 2 * Math.max(0, 1 - u / 0.3);
+          o.sx = 1 + 0.12 * Math.abs(Math.sin(u * 20)) * Math.min(1, u);
+          if (counts(o, 0)) say(o, "squawk", 0.6);
+          if (u > 1) does(o, "waddle");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
