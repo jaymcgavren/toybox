@@ -5122,6 +5122,30 @@
     }
   });
 
+  // ---- Together: friends and couples skip hand in hand; families jump for joy ----
+  act("together", "🧑~🤝~🧑 👭 👫 👬 💏 💑 🧑~❤!~💋~🧑 👩~❤!~💋~👨 👨~❤!~💋~👨 👩~❤!~💋~👩 🧑~❤!~🧑 👩~❤!~👨 👨~❤!~👨 👩~❤!~👩 👪 🧑~🧑~🧒 🧑~🧑~🧒~🧒 🧑~🧒 🧑~🧒~🧒 👨~👩~👦 👨~👩~👧 👨~👩~👧~👦 👨~👩~👦~👦 👨~👩~👧~👧 👨~👨~👦 👨~👨~👧 👨~👨~👧~👦 👨~👨~👦~👦 👨~👨~👧~👧 👩~👩~👦 👩~👩~👧 👩~👩~👧~👦 👩~👩~👦~👦 👩~👩~👧~👧 👨~👦 👨~👦~👦 👨~👧 👨~👧~👦 👨~👧~👧 👩~👦 👩~👦~👦 👩~👧 👩~👧~👦 👩~👧~👧", {
+    voice: "kalimba",
+    front: true,
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "skip":  // skip, skip, swinging hands
+          o.lift = Math.abs(Math.sin(u * 6)) * o.size * 0.08;
+          o.rot = 0.1 * Math.sin(u * 3);
+          wander(o, dt, 0.15, 0.2, 0.4);
+          if (counts(o, Math.floor(u * 6 / Math.PI))) sound("kalimba", [4, 5, 7, 5][o.count % 4], 0.25 * o.loud, panAt(o.x), 0, true);
+          if (u > 3) does(o, "joy");
+          break;
+        case "joy":  // a big jump together, and hearts
+          o.lift = Math.sin(clamp(u / 0.7, 0, 1) * Math.PI) * o.size * 0.3;
+          o.sy = 1 + 0.06 * Math.sin(clamp(u / 0.7, 0, 1) * Math.PI);
+          if (once(o, "boing")) say(o, "boing", 0.5);
+          if (u > 0.4 && once(o, "hearts")) { puff(o, "💕", 2); sparkle(o.x, o.y - o.size * 0.4, "#ffb0d0", 10); }
+          if (u > 1.6) does(o, "skip");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
