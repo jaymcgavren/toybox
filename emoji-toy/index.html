@@ -4510,6 +4510,36 @@
     }
   });
 
+  // ---- Superhero: flies across in swoops, then lands in a strong, proud pose ----
+  act("superhero", "🦸 🦸~♂! 🦸~♀!", {
+    voice: "whoosh",
+    front: true,
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello": case "pose":  // hands on hips, chin up
+          o.sy = 1.05; o.sx = 1.05;
+          if (once(o, "pose")) { sparkle(o.x, o.y, "#ffe07a", 10); sound("fanfare", 6, 0.4 * o.loud, panAt(o.x), 0, true); }
+          if (u > 1.5) { o.dir = o.x < W / 2 ? 1 : -1; does(o, "fly"); }
+          break;
+        case "fly":  // up, up and away
+          k = Math.min(1, u / 0.3);
+          o.rot = o.dir * k * Math.PI / 2;
+          o.x += o.dir * S * 0.6 * dt * k;
+          o.lift = Math.sin(u * 3) * S * 0.08;
+          if (once(o, "off")) say(o, "whoosh", 0.6);
+          if (Math.random() < 0.5) bits.push({ x: o.x - o.dir * o.size * 0.5, y: o.y - o.lift, vx: -o.dir * S * 0.1, vy: 0, life: 0.5, age: 0, r: S * 0.01, c: pick(RAINBOW) });
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6 || u > 2.5) { poke(o); does(o, "land"); }
+          break;
+        case "land":
+          o.rot = o.dir * Math.PI / 2 * Math.max(0, 1 - u / 0.3);
+          if (u > 0.3 && once(o, "thud")) { say(o, "stomp", 0.6); others(o).forEach(function (b) { if (Math.hypot(b.x - o.x, b.y - o.y) < S * 0.4) b.joltAt = t; }); puff(o, "👍", 1); }
+          if (u > 1) does(o, "pose");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
