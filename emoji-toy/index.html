@@ -1623,6 +1623,61 @@
     }
   });
 
+  // ---- Fish: swims with a little school, and any other fish join it ----
+  addVoice("blub", 0.4, function (v, f, t) {
+    [0, 0.12].forEach(function (d, n) { tone(v, "sine", near(f, 500) * (1 + n * 0.3), t + d, 0.004, 0.5, 0.04, [0.6, 1.4, 0.07]); });
+  });
+  function bubbles(o, n) {
+    var i = placeOf["🫧"];
+    if (i === undefined || !drawable(i)) return;
+    for (var k = 0; k < n; k++) {
+      var p = popSmall(o.x + o.face * o.size * 0.35, o.y - o.size * 0.1, i, rand(-0.03, 0.03) * S, -S * rand(0.15, 0.3), rand(1.2, 1.8), S * rand(0.03, 0.05));
+      p.spin = 0;
+    }
+  }
+  act("fish", "🐟 🐠 🐡", {
+    voice: "blub",
+    start: function (o) {
+      o.blow = ALL[o.i].e === "🐡";
+      o.school = [];
+      for (var k = 0; k < 5; k++) {
+        var q = bring(o, pick(["🐟", "🐠"]), o.x + rand(-0.15, 0.15) * S, o.y + rand(-0.15, 0.15) * S, S * rand(0.055, 0.075));
+        if (!q) break;
+        q.slot = { a: k / 5 * TAU, r: rand(0.12, 0.2) };
+        q.also = function (q, t, dt) {  // keeps its place around the leader
+          if (q.toss) return;
+          var a = q.slot.a + t * 0.6, x = o.x - o.face * S * 0.05 + Math.cos(a) * q.slot.r * S, y = o.y + Math.sin(a) * q.slot.r * S * 0.6;
+          var vx = (x - q.x) * Math.min(1, dt * 3);
+          q.x += vx; q.y += (y - q.y) * Math.min(1, dt * 3);
+          if (Math.abs(vx) > S * 0.0005) q.sx = vx > 0 ? -1 : 1;  // they face left, so flip to go right
+          q.rot = 0.1 * Math.sin(t * 5 + q.slot.a);
+        };
+        o.school.push(q);
+      }
+    },
+    step: function (o, u, dt, t) {
+      var lead = others(o, "fish").sort(function (a, b) { return a.born - b.born; })[0], k;
+      o.lift = Math.sin(t * 2.5 + o.born) * S * 0.02;
+      o.rot = 0.06 * Math.sin(t * 5);
+      switch (o.mode) {
+        case "hello": case "swim":
+          if (counts(o, Math.floor(u / 1.6))) { say(o, "blub", 0.5); bubbles(o, 3); }
+          if (lead && lead.born < o.born) {  // swim along with the first fish
+            k = (lead.school.length + 2) * 0.03 + 0.12;
+            go(o, lead.x - lead.face * S * k, lead.y + (o.born % 2 > 1 ? 1 : -1) * S * 0.12, 0.4, dt);
+          } else wander(o, dt, 0.18, 0.3, 0.6);
+          if (o.blow && u > 3) does(o, "puff");
+          break;
+        case "puff":  // a blowfish blows itself up, then lets it out
+          k = Math.sin(clamp(u / 1.6, 0, 1) * Math.PI);
+          o.sx = o.sy = 1 + 0.35 * k;
+          if (counts(o, 0)) say(o, "boing", 0.5);
+          if (u > 1.6) { say(o, "blub", 0.6); bubbles(o, 5); does(o, "swim"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
