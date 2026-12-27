@@ -3752,6 +3752,38 @@
     }
   });
 
+  // ---- Scientist: shakes a test tube until it bubbles over in rainbow colors ----
+  addVoice("fizz", 0.9, function (v, f, t) { for (var k = 0; k < 10; k++) tone(v, "sine", near(f, 900) * rand(1, 2.5), t + k * 0.07, 0.002, 0.2, 0.03, [0.8, 1.5, 0.05]); });
+  act("scientist", "🧑~🔬 👨~🔬 👩~🔬", {
+    voice: "fizz",
+    front: true,
+    hands: true,
+    start: function (o) { o.tube = bring(o, pick(["🧪", "⚗️"]), o.x, o.y, S * 0.08); if (o.tube) { o.tube.heldBy = o; o.tube.toss = null; } },
+    step: function (o, u, dt, t) {
+      var p = o.tube, k;
+      switch (o.mode) {
+        case "hello": case "think":
+          stroll(o, u, dt, 0.1);
+          if (u > 1.6) does(o, "shake");
+          break;
+        case "shake":  // shake, shake, shake
+          o.rot = 0.12 * Math.sin(u * 25);
+          if (there(p)) p.rot = 0.6 * Math.sin(u * 25);
+          if (u > 1.2) does(o, "fizz");
+          break;
+        case "fizz":  // bubbles and colors pour out
+          if (once(o, "fizz")) { say(o, "fizz", 0.6); poke(o); }
+          if (there(p) && u < 1.6 && counts(o, Math.floor(u / 0.07))) {
+            k = RAINBOW[o.count % RAINBOW.length];
+            bits.push({ x: p.x, y: p.y - p.size * 0.4, vx: rand(-0.15, 0.15) * S, vy: -S * rand(0.2, 0.45), life: 1, age: 0, r: S * rand(0.01, 0.02), c: k });
+          }
+          if (u > 0.5 && once(o, "rainbow")) puff(o, pick(["🌈", "🫧", "✨"]), 1);
+          if (u > 2.2) does(o, "think");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
