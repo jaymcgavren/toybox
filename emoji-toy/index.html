@@ -2055,6 +2055,38 @@
     }
   });
 
+  // ---- Deer and moose: bound about on springy legs, then nibble leaves ----
+  act("deer", "🦌 🫎", {
+    voice: "hop",
+    start: function (o) { o.bounds = 0; },
+    step: function (o, u, dt, t) {
+      var c, k;
+      switch (o.mode) {
+        case "hello":
+          o.sx = 1 + 0.04 * Math.sin(u * 40);  // an ear flick
+          if (u > 0.5) { o.to = spot(o, 0.2, 0.35); does(o, "bound"); }
+          break;
+        case "bound":  // all four feet at once
+          o.sy = 1.05;
+          if (!leap(o, o.to.x, o.to.y, u, 0.5, 0.2)) break;
+          say(o, "hop", 0.45);
+          o.bounds++;
+          if (o.bounds % 4) { o.to = spot(o, 0.2, 0.35); does(o, "bound"); break; }
+          k = []; for (var n = 0; n < 3; n++) { c = spot(o, 0.2, 0.35); c = bring(o, pick(["🍃", "🌿", "🍀"]), c.x, c.y, S * 0.08); if (c) k.push(c); }
+          o.leaves = k;
+          does(o, "browse");
+          break;
+        case "browse":
+          c = nearest(o, (o.leaves || []).filter(there));
+          if (!c) { o.to = spot(o, 0.2, 0.35); does(o, "bound"); break; }
+          if (Math.hypot(c.x - o.x, c.y - o.y) > o.size * 0.6) { trot(o, u, 8, 0.04); reach(o, c, 0.25, dt); break; }
+          o.lift = -Math.abs(Math.sin(u * 12)) * o.size * 0.03;
+          if (counts(o, Math.floor(u / 0.4))) { c.left -= 0.25; say(o, "crunch", 0.35); if (o.count % 4 === 0) o.sx = 1.06; }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
