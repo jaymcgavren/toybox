@@ -4077,6 +4077,30 @@
     }
   });
 
+  // ---- Guard: marches stiffly back and forth to a drumbeat, and turns smartly ----
+  addVoice("drum", 0.4, function (v, f, t) { tone(v, "triangle", 180, t, 0.002, 0.7, 0.05, [1.3, 0.9, 0.04]); hiss(v, t, 0.03, 0.4, "bandpass", 1800); });
+  act("guard", "💂 💂~♂! 💂~♀!", {
+    voice: "drum",
+    front: true,
+    start: function (o) { o.dir = o.x < W / 2 ? 1 : -1; },
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "march":  // left, right, left, right, no wobble
+          o.face = o.dir;
+          o.lift = Math.abs(Math.sin(u * Math.PI * 2)) * o.size * 0.04;
+          o.x += o.dir * S * 0.12 * dt;
+          if (counts(o, Math.floor(u * 2))) say(o, "drum", 0.45);
+          if (u > 3 || o.x < o.size * 0.6 || o.x > W - o.size * 0.6) does(o, "turn");
+          break;
+        case "turn":  // stop, a smart turn, and off the other way
+          o.sx = Math.cos(clamp(u / 0.4, 0, 1) * Math.PI);
+          if (once(o, "stamp")) say(o, "stomp", 0.5);
+          if (u > 0.6) { o.dir = -o.dir; does(o, "march"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
