@@ -1768,6 +1768,66 @@
     }
   });
 
+  // ---- Butterfly: flutters from flower to flower, and lands on a resting hand ----
+  addVoice("flutter", 0.6, function (v, f, t) {
+    var b = near(f, 1300), o = cry(v, "sine", t, 0.5, 0.25, [b, b * 1.2, b * 1.1]);
+    var lfo = audioCtx.createOscillator(), depth = audioCtx.createGain();
+    lfo.frequency.value = 18; depth.gain.value = b * 0.04;
+    lfo.connect(depth); depth.connect(o.frequency);
+    lfo.start(t); lfo.stop(t + 0.52);
+  });
+  function bringBlooms(o, n) {
+    o.flowers = shuffle(FLOWERS).slice(0, n).map(function (e) {
+      var p = spot(o, 0.3, 0.55), q = bring(o, e, p.x, p.y, S * 0.13);
+      if (q) q.also = function (q, t) { if (!q.toss) q.rot = 0.08 * Math.sin(t * 2 + q.born * 5); };
+      return q;
+    });
+  }
+  act("butterfly", "🦋", {
+    voice: "flutter",
+    start: function (o) { o.size *= 0.65; bringBlooms(o, 3); },
+    step: function (o, u, dt, t) {
+      var f, k, h;
+      o.sx = 1 - 0.4 * Math.abs(Math.sin(t * 11));  // wings beating
+      switch (o.mode) {
+        case "hello":
+          if (u > 0.4) does(o, "choose");
+          break;
+        case "choose":  // a resting hand first, if there is one
+          o.hand = hands.length && Math.random() < 0.7 ? nearest(o, hands) : null;
+          o.onHand = !!o.hand;
+          f = (o.flowers || []).filter(there).concat(others(o).filter(isFlower)).filter(function (x) { return x !== o.flower; });
+          o.flower = f.length ? pick(f) : null;
+          o.to = spot(o, 0.3, 0.6);
+          does(o, "fly");
+          break;
+        case "fly":  // a gentle zigzag
+          f = o.flower; h = o.hand;
+          if (h) o.to = { x: h.x + h.r * 0.3, y: h.y - h.r * 0.5 };
+          else if (f && !f.gone && !f.end) o.to = { x: f.x, y: f.y - f.size * 0.5 - o.size * 0.15 };
+          k = Math.min(1, u / 0.4, Math.hypot(o.to.x - o.x, o.to.y - o.y) / (S * 0.12));
+          o.dx = Math.sin(u * 5) * S * 0.05 * k;
+          o.lift = Math.sin(u * 9) * S * 0.03 * k;
+          if (counts(o, Math.floor(u / 0.8))) say(o, "flutter", 0.4);
+          if (go(o, o.to.x, o.to.y, 0.3, dt)) does(o, h ? "rest" : f ? "sip" : "choose");
+          break;
+        case "rest":  // sitting on the hand, wings slowly opening and closing
+          o.onHand = true;
+          o.sx = 0.7 + 0.3 * Math.abs(Math.sin(t * 2));
+          if (counts(o, 0)) { say(o, "glass", 0.4); sparkle(o.x, o.y, "#ffd0f0", 8); }
+          if (!hands.length || u > 4) { o.onHand = false; o.hand = null; does(o, "choose"); }
+          else o.hand = nearest(o, hands);
+          if (o.hand) { o.x += (o.hand.x + o.hand.r * 0.3 - o.x) * Math.min(1, dt * 5); o.y += (o.hand.y - o.hand.r * 0.5 - o.y) * Math.min(1, dt * 5); }
+          break;
+        case "sip":
+          if (counts(o, 0) && o.flower) { poke(o.flower); say(o, "glass", 0.4); sparkle(o.flower.x, o.flower.y, "#ffd0f0", 8); }
+          o.sx = 0.7 + 0.3 * Math.abs(Math.sin(t * 3));
+          if (u > 1.4) does(o, "choose");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
@@ -1820,7 +1880,7 @@
         break;
     }
     // A resting hand nudges it aside.
-    hands.forEach(function (h) {
+    if (!o.onHand) hands.forEach(function (h) {  // a butterfly may sit on it
       var dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1, want = h.r + s * 0.45;
       if (d < want) { o.x += dx / d * (want - d) * Math.min(1, dt * 6); o.y += dy / d * (want - d) * Math.min(1, dt * 6); o.x0 = o.x; }
     });
