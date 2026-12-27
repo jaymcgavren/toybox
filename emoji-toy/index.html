@@ -4132,6 +4132,37 @@
     }
   });
 
+  // ---- Builder: stacks bricks one on another, and the pile becomes a little house ----
+  act("builder", "👷 👷~♂! 👷~♀!", {
+    voice: "block",
+    front: true,
+    step: function (o, u, dt, t) {
+      var n, p;
+      switch (o.mode) {
+        case "hello":
+          if (u > 0.4) { o.site = { x: insideX(o.x + o.face * o.size * 0.7, S * 0.1), y: o.y + o.size * 0.35 }; o.bricks = []; does(o, "stack"); }
+          break;
+        case "stack":  // one, two, three, four
+          n = Math.floor(u / 0.6);
+          o.rot = -o.face * 0.15 * Math.abs(Math.sin(u * Math.PI / 0.6));
+          if (n < 4 && counts(o, n)) {
+            p = bring(o, "🧱", o.x, o.y, S * 0.07);
+            if (p) { toss(p, o.site.x, o.site.y - n * S * 0.055, 0.4, 0.1); o.bricks.push(p); say(o, "block", 0.5); }
+          }
+          if (u > 2.8) does(o, "house");
+          break;
+        case "house":  // ta-da
+          if (once(o, "house")) {
+            o.bricks.forEach(function (p, k) { if (!there(p)) return; if (k) p.left = 0; else { turnInto(p, pick(["🏠", "🏡"])); p.size = S * 0.13; toss(p, o.site.x, o.site.y - S * 0.06, 0.3, 0.05); } });
+            sound("fanfare", 4, 0.45 * o.loud, panAt(o.x), 0, true); sparkle(o.site.x, o.site.y - S * 0.08, "#ffe07a", 12);
+          }
+          o.lift = Math.abs(Math.sin(u * 7)) * o.size * 0.05 * Math.max(0, 1.4 - u);
+          if (u > 2.4) { o.bricks.forEach(function (p) { if (there(p)) p.left = 0; }); stroll(o, u, dt); if (u > 3.4) does(o, "hello"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
