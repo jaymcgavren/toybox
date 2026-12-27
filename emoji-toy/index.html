@@ -3686,6 +3686,36 @@
     }
   });
 
+  // ---- Factory worker: toys come along one by one, get boxed, and come out as gifts ----
+  act("factory", "🧑~🏭 👨~🏭 👩~🏭", {
+    voice: "block",
+    front: true,
+    step: function (o, u, dt, t) {
+      var p = o.item, k;
+      switch (o.mode) {
+        case "hello": case "next":  // a toy slides in
+          if (once(o, "toy")) {
+            k = o.x + o.face * o.size * 0.55;
+            p = o.item = bring(o, pick(["🧸", "🪀", "🚂", "🪁", "🎈", "🧩"]), k - o.face * S * 0.3, o.y + o.size * 0.3, S * 0.08);
+            if (p) { p.x = k - o.face * S * 0.3; p.y = o.y + o.size * 0.3; toss(p, k, o.y + o.size * 0.3, 0.6, 0); }
+          }
+          o.rot = 0.05 * Math.sin(u * 6);
+          if (u > 0.8) does(o, "pack");
+          break;
+        case "pack":  // into a box, then a bow on top
+          o.rot = o.face * 0.12 * Math.abs(Math.sin(u * 9));
+          if (there(p) && u > 0.5 && once(o, "box")) { turnInto(p, "📦"); say(o, "block", 0.5); }
+          if (there(p) && u > 1.1 && once(o, "gift")) { turnInto(p, "🎁"); sparkle(p.x, p.y, "#ff7ad9", 8); sound("bell", 6, 0.4 * o.loud, panAt(p.x), 0, true); }
+          if (u > 1.6) { if (there(p)) toss(p, p.x + o.face * S * 0.35, p.y, 0.8, 0.05); does(o, "done"); }
+          break;
+        case "done":
+          o.lift = Math.abs(Math.sin(u * 7)) * o.size * 0.04;
+          if (u > 0.9) { if (there(p)) p.left = 0; does(o, "next"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
