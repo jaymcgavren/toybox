@@ -1972,6 +1972,45 @@
     }
   });
 
+  // ---- Tiger and leopard: a stretch, a game with a ball, a dash and a nap ----
+  addVoice("chuff", 0.5, function (v, f, t) { [0, 0.14, 0.28].forEach(function (d) { hiss(v, t + d, 0.04, 0.5, "lowpass", near(f, 600)); }); });
+  act("bigcat", "🐯 🐅 🐆", {
+    voice: "chuff",
+    front: "🐯",
+    start: function (o) { var p = spot(o, 0.3, 0.45); o.ball = bring(o, pick(["🏐", "⚽", "🧶"]), p.x, p.y, S * 0.09); o.bats = 0; },
+    step: function (o, u, dt, t) {
+      var b = o.ball, k;
+      if (o.leader && behind(o, t, dt)) return;  // in a lion's line
+      switch (o.mode) {
+        case "hello":  // a long stretch
+          k = Math.sin(clamp(u / 0.8, 0, 1) * Math.PI);
+          o.sx = 1 + 0.15 * k; o.sy = 1 - 0.1 * k;
+          if (u > 0.8) does(o, "play");
+          break;
+        case "play":  // after the ball, and a swat sends it rolling
+          if (!there(b) || o.bats >= 3) { o.bats = 0; o.dir = o.x < W / 2 ? 1 : -1; say(o, "chuff", 0.6); does(o, "dash"); break; }
+          trot(o, u, 12, 0.08);
+          if (reach(o, b, 0.45, dt)) {
+            o.bats++; say(o, "hop", 0.5); poke(b);
+            k = spot(b, 0.25, 0.45); toss(b, k.x, k.y, 1, 0.03, 12);
+            does(o, "play");
+          }
+          break;
+        case "dash":  // as fast as it can go
+          trot(o, u, 22, 0.1);
+          o.rot = o.face * 0.08;
+          if (counts(o, Math.floor(u / 0.05))) bits.push({ x: o.x - o.face * o.size * 0.4, y: o.y + o.size * 0.35, vx: -o.face * S * 0.15, vy: -S * 0.05, life: 0.5, age: 0, r: S * 0.01, c: "#e8d2a6" });
+          if (go(o, o.dir > 0 ? W - o.size * 0.6 : o.size * 0.6, o.y, 1.1, dt)) does(o, "nap");
+          break;
+        case "nap":
+          o.sx = 1.05 + 0.03 * Math.sin(u * 3); o.sy = 0.9 + 0.03 * Math.sin(u * 3);
+          if (counts(o, Math.floor(u / 1.4))) { say(o, "purr", 0.8); puff(o, "💤", 1); }
+          if (u > 3) does(o, "hello");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
