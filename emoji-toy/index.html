@@ -3854,6 +3854,46 @@
     }
   });
 
+  // ---- Pilot: a plane takes off, loops the loop with a trail of clouds, and lands ----
+  function stepPlane(p, t, dt) {
+    var o = p.owner, u = t - p.born, k, a;
+    if (o.end || o.gone) p.life = Math.min(p.life, u + 0.5);
+    if (u < 1) { p.x += p.dir * S * 0.4 * dt; p.y -= S * 0.25 * dt * u; p.rot = p.dir * (Math.PI / 4 - 0.3 * u); }  // the emoji points up and to the right
+    else if (u < 4) {  // the loop
+      a = (u - 1) / 3 * TAU;
+      if (!p.c) p.c = { x: p.x, y: p.y - S * 0.15 };
+      p.x = p.c.x + Math.sin(a) * S * 0.15 * p.dir; p.y = p.c.y + Math.cos(a) * S * 0.15;
+      p.rot = p.dir * (Math.PI / 4 - a);
+    } else { p.x += p.dir * S * 0.4 * dt; p.rot = p.dir * (Math.PI / 4 - 0.1); }
+    if (Math.random() < 0.4) bits.push({ x: p.x - p.dir * p.size * 0.4, y: p.y, vx: 0, vy: 0, life: 1, age: 0, r: S * 0.012, c: "#ffffff" });
+    p.sx = p.dir > 0 ? 1 : -1;
+    return u < p.life && p.x > -p.size && p.x < W + p.size;
+  }
+  act("pilot", "🧑~✈! 👨~✈! 👩~✈!", {
+    voice: "toot",
+    front: true,
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "walk":
+          stroll(o, u, dt, 0.12);
+          if (u > 1.2) does(o, "fly");
+          break;
+        case "fly":  // off it goes; the pilot waves it round
+          if (once(o, "plane")) {
+            var i = placeOf[plain("✈️")];
+            if (i !== undefined && drawable(i)) {
+              var p = popSmall(o.x, o.y, i, 0, 0, 6, S * 0.09);
+              p.owner = o; p.dir = o.x < W / 2 ? 1 : -1; p.step = stepPlane; p.rot = 0;
+              sound("toot", 6, 0.5 * o.loud, panAt(o.x), 0, true);
+            }
+          }
+          o.rot = 0.2 * Math.sin(u * 8);
+          if (u > 5) does(o, "walk");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
