@@ -2728,6 +2728,44 @@
     }
   });
 
+  // ---- Chick: hatches out, peeps, and follows any hen, duck or goose about ----
+  act("chick", "🐣 🐤 🐥", {
+    voice: "peep",
+    front: "🐥 🐣",
+    start: function (o) { o.size *= 0.7; },
+    step: function (o, u, dt, t) {
+      var m, gap, d, k;
+      switch (o.mode) {
+        case "hello":  // a chick still in its shell wobbles, and out it comes
+          if (ALL[o.i].e !== "🐣") { does(o, "look"); break; }
+          o.rot = 0.2 * Math.sin(u * 25);
+          if (u > 1.2) { turnInto(o, "🐥"); o.head = true; say(o, "crunch", 0.5); say(o, "peep", 0.6, 0.15); sparkle(o.x, o.y, "#fff4d0", 10); does(o, "look"); }
+          break;
+        case "look":  // a mother to follow?
+          o.sx = 1 + 0.08 * Math.abs(Math.sin(u * 20));  // little wings
+          if (counts(o, 0)) say(o, "peep", 0.5);
+          m = nearest(o, others(o).filter(function (b) { return b.act && (b.act.name === "chicken" || b.act.name === "duck" || b.act.name === "goose"); }));
+          if (m) { o.mum = m; does(o, "follow"); break; }
+          if (u > 0.8) { k = spot(o, 0.15, 0.3); o.corn = bring(o, "🌽", k.x, k.y, S * 0.06); does(o, "peck"); }
+          break;
+        case "follow":
+          m = o.mum;
+          if (!m || m.end || m.gone || u > 8) { does(o, "look"); break; }
+          gap = (m.size + o.size) * 0.5; d = Math.hypot(m.x - o.x, m.y - o.y);
+          if (d > gap) { go(o, m.x - m.face * gap * 0.8, m.y + m.size * 0.2, 0.5, dt); o.lift = Math.abs(Math.sin(u * 16)) * o.size * 0.1; }
+          if (counts(o, Math.floor(u / 1.3))) say(o, "peep", 0.4);
+          break;
+        case "peck":
+          k = o.corn;
+          if (!there(k)) { does(o, "look"); break; }
+          if (Math.hypot(k.x - o.x, k.y - o.y) > o.size * 0.6) { o.lift = Math.abs(Math.sin(u * 16)) * o.size * 0.1; reach(o, k, 0.4, dt); break; }
+          o.rot = (o.head ? 0.15 : o.face * 0.4) * Math.abs(Math.sin(u * 10));
+          if (counts(o, Math.floor(u / 0.3))) { k.left -= 0.12; if (o.count % 2) say(o, "peep", 0.35); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
