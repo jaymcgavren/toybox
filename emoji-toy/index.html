@@ -4101,6 +4101,37 @@
     }
   });
 
+  // ---- Ninja: tiptoes, does a flip, and vanishes in a puff to pop up somewhere else ----
+  addVoice("whoosh", 0.4, function (v, f, t) { hiss(v, t, 0.08, 0.4, "bandpass", 1200); });
+  act("ninja", "🥷", {
+    voice: "whoosh",
+    front: true,
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello": case "tiptoe":  // shh
+          o.lift = Math.abs(Math.sin(u * 14)) * o.size * 0.02;
+          o.sy = 0.95;
+          wander(o, dt, 0.18, 0.15, 0.3);
+          if (u > 2) { o.to = spot(o, 0.2, 0.35); does(o, "flip"); }
+          break;
+        case "flip":
+          k = clamp(u / 0.6, 0, 1);
+          o.rot = (o.to.x > o.x1 ? 1 : -1) * k * TAU;
+          if (once(o, "go")) say(o, "whoosh", 0.6);
+          if (!leap(o, o.to.x, o.to.y, u, 0.6, 0.3)) break;
+          does(o, "vanish");
+          break;
+        case "vanish":  // poof, and over there now
+          if (u < 0.4) { o.sx = o.sy = Math.max(0.05, 1 - u / 0.4); break; }
+          if (once(o, "poof")) { sparkle(o.x, o.y, "#d0d0e0", 16); say(o, "pop", 0.5); var p = spot(o, 0.3, 0.6); o.x = p.x; o.y = p.y; sparkle(o.x, o.y, "#d0d0e0", 16); }
+          o.sx = o.sy = Math.min(1, (u - 0.4) / 0.3);
+          if (u > 1) does(o, "tiptoe");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
