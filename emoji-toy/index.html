@@ -4405,6 +4405,41 @@
     }
   });
 
+  // ---- Wedding: a dance, a bow, and the bouquet thrown for someone to catch ----
+  act("wedding", "🤵 🤵~♂! 🤵~♀! 👰 👰~♂! 👰~♀!", {
+    voice: "bell",
+    front: true,
+    start: function (o) { o.veil = Array.from(ALL[o.i].e)[0] === "👰"; },
+    step: function (o, u, dt, t) {
+      var b;
+      switch (o.mode) {
+        case "hello": case "dance":  // a slow waltz, one two three
+          o.rot = 0.12 * Math.sin(u * Math.PI * 1.4);
+          o.lift = Math.abs(Math.sin(u * Math.PI * 1.4)) * o.size * 0.04;
+          if (counts(o, Math.floor(u / 0.72))) sound("bell", [4, 6, 7][o.count % 3], 0.3 * o.loud, panAt(o.x), 0, true);
+          wander(o, dt, 0.08, 0.15, 0.3);
+          if (u > 3) does(o, o.veil ? "bouquet" : "bow");
+          break;
+        case "bouquet":  // up and over, to whoever is closest
+          if (once(o, "throw")) {
+            b = nearest(o, others(o));
+            var q = bring(o, "💐", o.x, o.y - o.size * 0.3, S * 0.09);
+            if (q) { var to = b ? { x: b.x, y: b.y - b.size * 0.3 } : spot(o, 0.3, 0.5); toss(q, to.x, to.y, 1.1, 0.4, 8); } o.catcher = b;
+            say(o, "boing", 0.5);
+          }
+          o.rot = -o.face * 0.25 * Math.sin(clamp(u / 0.5, 0, 1) * Math.PI);
+          if (u > 1.2 && once(o, "caught")) { if (o.catcher && !o.catcher.gone) { poke(o.catcher); puff(o.catcher, "💕", 2); sound("glass", 8, 0.45 * o.loud, panAt(o.catcher.x), 0, true); } }
+          if (u > 2.5) does(o, "dance");
+          break;
+        case "bow":
+          o.rot = 0.3 * Math.sin(clamp(u / 1, 0, 1) * Math.PI);
+          if (once(o, "heart")) puff(o, "💕", 1);
+          if (u > 1.3) does(o, "dance");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
