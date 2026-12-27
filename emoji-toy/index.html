@@ -3929,6 +3929,48 @@
     }
   });
 
+  // ---- Firefighter: sprays water so everyone gets splashed, and rescues a kitten ----
+  act("firefighter", "🧑~🚒 👨~🚒 👩~🚒", {
+    voice: "splash",
+    front: true,
+    step: function (o, u, dt, t) {
+      var tr = o.tree, cat = o.kitten, k;
+      switch (o.mode) {
+        case "hello": case "spray":  // a big arc of water
+          o.face = o.x < W / 2 ? 1 : -1;
+          o.rot = o.face * 0.08;
+          if (u > 0.3 && u < 1.8 && counts(o, Math.floor(u / 0.05))) {
+            if (o.count === 1) say(o, "splash", 0.6);
+            var i = placeOf["💧"], d;
+            if (drawable(i)) { d = popSmall(o.x + o.face * o.size * 0.4, o.y, i, o.face * S * rand(0.6, 1.1), -S * rand(0.5, 0.8), 3, S * rand(0.035, 0.05)); d.owner = o; d.step = stepDrop; d.rot = 0; }
+          }
+          if (u > 2.4) {
+            k = spot(o, 0.3, 0.45);
+            tr = o.tree = bring(o, "🌳", k.x, Math.min(k.y, H * 0.45), S * 0.22);
+            cat = o.kitten = tr ? bring(o, pick(["🐱", "🐈"]), tr.x, tr.y - tr.size * 0.3, S * 0.07) : null;
+            if (cat) cat.also = function (c, t) { if (!c.toss && !c.safe) c.rot = 0.1 * Math.sin(t * 9); };
+            does(o, there(cat) ? "climb" : "spray");
+          }
+          break;
+        case "climb":  // up the ladder to the kitten
+          if (!there(tr) || !there(cat)) { does(o, "spray"); break; }
+          if (once(o, "ladder")) { var l = bring(o, "🪜", tr.x - S * 0.1, tr.y, S * 0.14); if (l) { l.x = tr.x - S * 0.1; l.y = tr.y + tr.size * 0.15; l.toss = null; } }
+          o.lift = Math.abs(Math.sin(u * 10)) * o.size * 0.03;
+          if (go(o, tr.x - S * 0.12, tr.y - tr.size * 0.05, 0.3, dt)) {
+            toss(cat, o.x + o.size * 0.3, o.y + o.size * 0.1, 0.4, 0.05); cat.safe = true;
+            say(o, "meow", 0.5); does(o, "down");
+          }
+          break;
+        case "down":  // back down, the kitten safe, and a cuddle
+          if (there(cat) && !cat.toss) { cat.x = o.x + o.face * o.size * 0.3; cat.y = o.y + o.size * 0.15; cat.rot = 0; }
+          if (u < 1) o.y += S * 0.15 * dt;
+          if (u > 1 && once(o, "safe")) { puff(o, "💕", 2); say(o, "purr", 0.7); sparkle(o.x, o.y, "#ffe07a", 10); }
+          if (u > 2.6) does(o, "spray");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
