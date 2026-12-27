@@ -3282,6 +3282,44 @@
     }
   });
 
+  // ---- Caterpillar: inches along eating leaves, then turns into a butterfly ----
+  act("caterpillar", "🐛", {
+    voice: "crunch",
+    start: function (o) { o.size *= 0.8; o.ate = 0; },
+    step: function (o, u, dt, t) {
+      var l = o.leaf, k;
+      switch (o.mode) {
+        case "hello": case "inch":  // stretch, scrunch, stretch, scrunch
+          if (!there(l)) { k = spot(o, 0.2, 0.3); l = o.leaf = bring(o, pick(["🍃", "🌿"]), k.x, k.y, S * 0.08); }
+          k = (u % 0.8) / 0.8;
+          o.sx = 1 + 0.2 * Math.sin(k * Math.PI);
+          o.sy = 1 - 0.08 * Math.sin(k * Math.PI);
+          if (k < 0.5 && there(l)) { if (reach(o, l, 0.12, dt)) does(o, "eat"); }
+          else if (!there(l)) wander(o, dt, 0.06);
+          break;
+        case "eat":
+          if (!munch(o, l, u, 0.35)) break;
+          o.ate++;
+          does(o, o.ate >= 2 ? "wrap" : "inch");
+          break;
+        case "wrap":  // curls up, wiggles, and out comes a butterfly
+          k = clamp(u / 1.8, 0, 1);
+          o.sx = o.sy = 1 - 0.3 * Math.sin(k * Math.PI);
+          o.rot = 0.25 * Math.sin(u * 20) * k;
+          if (counts(o, Math.floor(u / 0.3))) sparkle(o.x, o.y, pick(["#ffd0f0", "#fff6b0", "#c8f0ff"]), 3);
+          if (u > 1.8) {
+            k = placeOf["🦋"];
+            if (k !== undefined && drawable(k) && ACTS.butterfly) {
+              o.i = k; o.act = ACTS.butterfly; o.head = false; o.size /= 0.8;
+              sound("glass", 8, 0.5 * o.loud, panAt(o.x), 0, true); sparkle(o.x, o.y, "#ffd0f0", 16);
+              does(o, "hello"); o.act.start(o);
+            } else { o.ate = 0; does(o, "inch"); }
+          }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
