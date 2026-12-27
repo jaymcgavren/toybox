@@ -2565,6 +2565,37 @@
     }
   });
 
+  // ---- Sloth: hangs from the top edge and moves very, very slowly ----
+  act("sloth", "🦥", {
+    voice: "yawn",
+    start: function (o) { o.dir = o.x < W / 2 ? 1 : -1; },
+    step: function (o, u, dt, t) {
+      var k;
+      switch (o.mode) {
+        case "hello": case "climb":  // slowly up to the top
+          o.rot = 0.05 * Math.sin(u * 2);
+          if (go(o, o.x, o.size * 0.55, 0.25, dt)) does(o, "hang");
+          break;
+        case "hang":  // one paw, then the other
+          o.face = o.dir;
+          o.x += o.dir * S * 0.035 * dt;
+          o.rot = 0.12 * Math.sin(u * 1.2);
+          o.lift = -Math.abs(Math.sin(u * 1.2)) * S * 0.015;
+          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dir = -o.dir;
+          if (u > 4) does(o, "yawn");
+          break;
+        case "yawn":  // a slow blink, a slow yawn, a slow wave
+          k = Math.sin(clamp(u / 2.4, 0, 1) * Math.PI);
+          o.sy = 1 + 0.1 * k;
+          o.rot = 0.3 * Math.sin(u * 1.5) * k;
+          if (counts(o, 0)) say(o, "yawn", 0.6);
+          if (u > 1.2 && counts(o, 1)) puff(o, "💤", 1);
+          if (u > 2.6) does(o, "hang");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
