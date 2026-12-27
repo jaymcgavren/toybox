@@ -4485,6 +4485,31 @@
     }
   });
 
+  // ---- Santa: jingle bells, a jolly bounce, and a present for everyone ----
+  addVoice("jingle", 0.7, function (v, f, t) { for (var k = 0; k < 8; k++) tone(v, "sine", 2600 + (k % 3) * 400, t + k * 0.05 + Math.random() * 0.02, 0.002, 0.15, 0.05); });
+  act("santa", "🎅 🤶 🧑~🎄", {
+    voice: "jingle",
+    front: true,
+    step: function (o, u, dt, t) {
+      switch (o.mode) {
+        case "hello": case "jolly":  // ho ho ho!
+          o.lift = Math.abs(Math.sin(u * 7)) * o.size * 0.06;
+          if (counts(o, Math.floor(u / 0.7))) say(o, "jingle", 0.5);
+          if (Math.random() < 0.1) sparkle(o.x + rand(-1, 1) * S * 0.3, o.y - S * 0.3, "#ffffff", 1);
+          wander(o, dt, 0.12, 0.2, 0.4);
+          if (u > 2.2) does(o, "gifts");
+          break;
+        case "gifts":  // one for you, and you, and you
+          if (once(o, "list")) o.list = others(o).slice(0, 6);
+          var n = Math.floor(u / 0.35);
+          if (n < o.list.length && counts(o, n)) { giveStar(o, o.list[n], "🎁"); sound("bell", 4 + n, 0.35 * o.loud, panAt(o.x), 0, true); }
+          if (!o.list.length && once(o, "own")) { var p = spot(o, 0.15, 0.3); bring(o, "🎁", p.x, p.y, S * 0.08); }
+          if (u > 2.6) does(o, "jolly");
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
