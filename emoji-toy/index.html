@@ -4040,6 +4040,43 @@
     }
   });
 
+  // ---- Detective: follows a trail of paw prints with a magnifying glass, and finds a puppy ----
+  act("detective", "🕵! 🕵!~♂! 🕵!~♀!", {
+    voice: "glass",
+    front: true,
+    hands: true,
+    start: function (o) { o.lens = bring(o, "🔍", o.x, o.y, S * 0.07); if (o.lens) { o.lens.heldBy = o; o.lens.toss = null; } },
+    step: function (o, u, dt, t) {
+      var k, p;
+      switch (o.mode) {
+        case "hello": case "search":  // a trail of prints to follow
+          if (once(o, "trail")) {
+            o.end0 = spot(o, 0.35, 0.55); o.prints = [];
+            for (k = 1; k <= 5; k++) {
+              p = bring(o, "🐾", o.x, o.y, S * 0.05);
+              if (!p) break;
+              p.toss = null; p.x = o.x + (o.end0.x - o.x) * k / 6; p.y = o.y + o.size * 0.35 + (o.end0.y - o.y) * k / 6; p.left = 0.9;
+              o.prints.push(p);
+            }
+          }
+          o.rot = o.face * 0.15;
+          o.lift = Math.abs(Math.sin(u * 6)) * o.size * 0.03;
+          if (o.prints) o.prints.forEach(function (p) { if (there(p) && Math.hypot(p.x - o.x, p.y - o.y - o.size * 0.35) < S * 0.08 && !p.seen) { p.seen = true; poke(p); say(o, "twinkle", 0.4); } });
+          if (go(o, o.end0.x, o.end0.y, 0.13, dt)) does(o, "found");
+          break;
+        case "found":  // and look who it is!
+          if (once(o, "pup")) {
+            p = bring(o, pick(["🐶", "🐱", "🐰"]), o.x + o.face * o.size * 0.5, o.y + o.size * 0.2, S * 0.09);
+            if (p) { p.x = o.x + o.face * o.size * 0.3; p.y = o.y; poke(p); }
+            sound("fanfare", 5, 0.5 * o.loud, panAt(o.x), 0, true); sparkle(o.x, o.y, "#ffe07a", 12); puff(o, "💕", 1);
+          }
+          o.lift = Math.abs(Math.sin(u * 7)) * o.size * 0.06 * Math.max(0, 1.5 - u);
+          if (u > 2.5) { (o.prints || []).forEach(function (p) { if (there(p)) p.left = 0; }); does(o, "search"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
