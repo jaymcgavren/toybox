@@ -1344,6 +1344,71 @@
     }
   });
 
+  // ---- Pig: rolls in a mud puddle, piglets copy it, then snuffles for apples ----
+  addVoice("oink", 0.5, function (v, f, t) {
+    var b = near(f, 260), w = through(v, "bandpass", 700);
+    [0, 0.17].forEach(function (d) { cry(w, "sawtooth", t + d, 0.1, 1.4, [b * 1.15, b * 0.8]); });
+  });
+  addVoice("squelch", 0.4, function (v, f, t) { hiss(v, t, 0.05, 0.5, "lowpass", 500); tone(v, "sine", near(f, 200), t, 0.006, 0.5, 0.05, [1.4, 0.7, 0.1]); });
+  act("pig", "🐷 🐖", {
+    voice: "oink",
+    front: "🐷",
+    start: function (o) {
+      var p = spot(o, 0.3, 0.5);
+      o.mud = bring(o, "🟤", p.x, p.y, S * 0.16);
+      if (o.mud) { o.mud.sx = 1.9; o.mud.sy = 0.45; }
+      o.brood = [];
+      for (var k = 0; k < 2; k++) {
+        var q = bring(o, "🐷", o.x - (k + 1) * S * 0.08, o.y + o.size * 0.3, S * 0.08);
+        if (!q) break;
+        q.also = function (q, t, dt) {
+          var n = o.brood.indexOf(q);
+          if (o.mode === "roll" && there(o.mud)) {  // in they go too
+            q.x += (o.mud.x + (n ? 1 : -1) * o.mud.size * 0.6 - q.x) * Math.min(1, dt * 3);
+            q.y += (o.mud.y - q.y) * Math.min(1, dt * 3);
+            q.rot += dt * 7 * (n ? 1 : -1);
+          } else { q.rot *= 0.9; follow(q, n > 0 && there(o.brood[n - 1]) ? o.brood[n - 1] : o, t, dt); }
+        };
+        o.brood.push(q);
+      }
+    },
+    step: function (o, u, dt, t) {
+      var m = o.mud, k;
+      switch (o.mode) {
+        case "hello":
+          o.rot = 0.1 * Math.sin(u * 14);
+          if (u > 0.5) { say(o, "oink", 0.6); does(o, there(m) ? "trot" : "snuffle"); }
+          break;
+        case "trot":
+          trot(o, u, 12, 0.06);
+          if (!there(m)) { does(o, "snuffle"); break; }
+          if (go(o, m.x, m.y - o.size * 0.25, 0.35, dt)) does(o, "roll");
+          break;
+        case "roll":  // over and over in the mud
+          k = clamp(u / 1.6, 0, 1);
+          o.rot = o.face * k * TAU * 2;
+          o.lift = Math.abs(Math.sin(k * Math.PI * 4)) * o.size * 0.05;
+          if (counts(o, Math.floor(u / 0.4))) { say(o, "squelch", 0.6); sparkle(o.x, o.y + o.size * 0.35, "#8a5a2b", 6); }
+          if (u > 1.7) { say(o, "oink", 0.7); puff(o, "💕", 1); does(o, "snuffle"); }
+          break;
+        case "snuffle":  // nose to the ground, looking for an apple
+          if (!there(o.apple)) { k = spot(o, 0.3, 0.5); o.apple = bring(o, pick(["🍎", "🍏", "🍄"]), k.x, k.y, S * 0.08); }
+          k = o.apple;
+          o.rot = o.face * (0.12 + 0.05 * Math.sin(u * 20));
+          if (!k) { if (u > 2) does(o, there(m) ? "trot" : "hello"); break; }
+          if (go(o, k.x + (o.head ? 0 : (o.x < k.x ? -1 : 1) * o.size * 0.4), k.y - (o.head ? o.size * 0.3 : 0), 0.25, dt)) { o.meal = k; does(o, "eat"); }
+          break;
+        case "eat":
+          k = o.meal;
+          if (there(k) && Math.hypot(k.x - o.x, k.y - o.y) > o.size) { does(o, "snuffle"); break; }
+          o.lift = -Math.abs(Math.sin(u * 12)) * o.size * 0.03;
+          if (there(k) && u > 0.2 && counts(o, Math.floor((u - 0.2) / 0.3))) { k.left -= 0.25; say(o, "crunch", 0.45); }
+          if (!there(k)) { say(o, "oink", 0.6); does(o, there(m) ? "trot" : "snuffle"); }
+          break;
+      }
+    }
+  });
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var age = t - o.born, s = o.size;
@@ -1484,7 +1549,7 @@
   function drawSmall(o, t) {
     var age = t - o.born, sc = spring(age * 1.4) * wobble(o, t) * (o.left === undefined ? 1 : o.left), alpha = 1;
     if (!o.show || o.show.kind === "ring") alpha = clamp((o.life - age) / 0.6, 0, 1);
-    drawEmoji(o.i, o.x, o.y - (o.lift || 0), o.size, sc, o.rot, alpha);
+    drawEmoji(o.i, o.x, o.y - (o.lift || 0), o.size, sc, o.rot, alpha, o.sx, o.sy);
   }
 
   // ==================================================================
