@@ -52,7 +52,7 @@
   // off like a rocket, swirls down a drain or moves one of 17 other ways
   // instead (see MOVES). Every few taps a parade, a shower or a ring
   // goes by. A few are sparkling, sleepy, hungry or one of 17 other
-  // things, if it suits them (see ADJ). The emoji come from a deck, so
+  // things, if it suits them (see ADJECTIVES). The emoji come from a deck, so
   // every one of the thousands of designs turns up before any comes
   // round again.
   // Some animals act like themselves instead: they bring their favorite
@@ -78,14 +78,14 @@
   var VOLUME       = 0.75;   // overall loudness, 0 to 1
   var FRIEND_LEVEL = 0.35;   // the twinkle of the neighbors, compared with a tap
   var OLD_MOVE     = 0.4;    // how often a tapped emoji moves its group's own way, not one of its others
-  var ADJECTIVE_SHARE    = 0.04;   // how often a tapped emoji is sparkling, sleepy, hungry... (see ADJ)
+  var ADJECTIVE_SHARE    = 0.04;   // how often a tapped emoji is sparkling, sleepy, hungry... (see ADJECTIVES)
   var IDLE_LEVEL   = 0.6;    // emoji that pop by themselves are a little quieter
   var MAX_VOICES   = 8;      // sounds at once
   var IDLE_MS      = 4000;   // after this long without a tap, emoji pop by themselves
   var IDLE_GAP     = [2.2, 4.0];  // seconds between pops when nobody taps
   var LAND_MS      = 400;    // a hand may take this long to settle on the screen
   var REST_MS      = 700;    // a touch held this long is a resting hand
-  var HAND_RADIUS       = 0.08;   // emoji drift out of the way of a resting hand this big (x S)
+  var HAND_RADIUS       = 0.08;   // emoji drift out of the way of a resting hand this big (x shortSide)
   var BLOW_MS      = 500;    // a finger held still this long on an emoji starts blowing it up
   var BLOW_MAX     = 2.2;    // it pops at this many times its size
   var FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif';
@@ -131,7 +131,7 @@
     if (rest[0] === "\uFE0F") rest = rest.slice(1);
     return TONES.map(function (t) { return first + t + rest.join(""); });
   }
-  var ALL = [], FAMILIES = [];  // ALL[i] = { e, fam }; FAMILIES[f] = { group, items: [i...] }
+  var ALL = [], FAMILIES = [];  // ALL[i] = { glyph, family }; FAMILIES[family] = { group, items: [i...] }
   function load(text) {
     text.split(";").forEach(function (part) {
       var at = part.indexOf(":"), group = part.slice(0, at);
@@ -228,7 +228,7 @@
     for (family = 0; family < unseen.length; family++) if (unseen[family].length) return family;
     return 0;
   }
-  // The next emoji of family f that this device can draw, or -1.
+  // The next emoji of the family that this device can draw, or -1.
   function draw(family, fresh) {
     while (unseen[family].length) {
       var i = unseen[family].pop();
@@ -568,8 +568,8 @@
   // ==================================================================
   //  ANIMALS THAT ACT LIKE THEMSELVES
   //  An animal has its emoji, a voice, a start (bring its favorite
-  //  things) and a step, run every frame. does(o, mode) changes what it's
-  //  doing; the step gets u, the seconds since then. front lists the
+  //  things) and a step, run every frame. does(emoji, mode) changes what it's
+  //  doing; the step gets modeTime, the seconds since then. front lists the
   //  ones that are just a face, seen from the front, so they aren't
   //  flipped to go right. Animals not listed here hop about like before.
   // ==================================================================
@@ -605,7 +605,7 @@
   function clock() { return performance.now() / 1000; }
   var modes = 0;  // counts them, so each has a number of its own
   function does(emoji, mode) { emoji.mode = mode; emoji.modeNumber = ++modes; emoji.modeAt = clock(); emoji.count = 0; emoji.x1 = emoji.x; emoji.y1 = emoji.y; }
-  // True each time n goes up, for things that happen once per step or hop.
+  // True each time step goes up, for things that happen once per step or hop.
   function counts(emoji, step) { if (step < emoji.count) return false; emoji.count = step + 1; return true; }
   function say(emoji, name, loud, delay) {
     sound(name, stepAt(emoji.y) + (emoji.pitch || 0), loud * emoji.loud, panAt(emoji.x), delay || 0, true);
@@ -616,7 +616,7 @@
   function atEdge(emoji, direction) { return direction < 0 ? emoji.x < emoji.size * 0.6 : emoji.x > W - emoji.size * 0.6; }
   function insideX(x, margin) { return clamp(x, margin, W - margin); }
   function insideY(y, margin) { return clamp(y, margin, H - margin); }
-  // A place on the screen between near and far (x S) from o.
+  // A place on the screen between near and far (x shortSide) from emoji.
   function spot(emoji, near, far) {
     for (var tries = 0; tries < 12; tries++) {
       var angle = rand(0, TAU), distance = rand(near, far) * shortSide, x = emoji.x + Math.cos(angle) * distance, y = emoji.y + Math.sin(angle) * distance, margin = shortSide * 0.13;
@@ -624,7 +624,7 @@
     }
     return { x: rand(0.2, 0.8) * W, y: rand(0.2, 0.8) * H };
   }
-  // Head for a place at speed (x S a second). True once there, or when
+  // Head for a place at speed (x shortSide a second). True once there, or when
   // it's taking too long, such as when a hand is in the way.
   function go(emoji, x, y, speed, dt) {
     var dx = x - emoji.x, dy = y - emoji.y, distance = Math.hypot(dx, dy), far = speed * shortSide * dt;
@@ -634,7 +634,7 @@
     emoji.y += dy / distance * far;
     return clock() - emoji.modeAt > 4;
   }
-  // Jump from where the mode began to a place, in dur seconds. True on landing.
+  // Jump from where the mode began to a place, in duration seconds. True on landing.
   function leap(emoji, x, y, modeTime, duration, height) {
     var progress = clamp(modeTime / duration, 0, 1);
     if (Math.abs(x - emoji.x1) > shortSide * 0.02) emoji.face = x > emoji.x1 ? 1 : -1;
@@ -700,7 +700,7 @@
     return emoji.aim;
   }
   function there(thing) { return thing && !thing.gone; }
-  function puff(emoji, glyph, count) {  // little emoji that float up from o
+  function puff(emoji, glyph, count) {  // little emoji that float up from emoji
     var i = placeOf[plain(glyph)];
     if (i === undefined || !drawable(i)) return;
     for (var k = 0; k < count; k++) {
@@ -710,7 +710,7 @@
   }
 
   // Extra ways of making sounds, for the animals' voices.
-  // A cry slides through a list of pitches, evenly over len seconds.
+  // A cry slides through a list of pitches, evenly over length seconds.
   function cry(output, type, t, length, peak, pitches) {
     var oscillator = audioContext.createOscillator(), gain = audioContext.createGain();
     oscillator.type = type;
@@ -6203,7 +6203,7 @@
   var WORDS = "CAT🐱 DOG🐶 SUN☀️ BUS🚌 PIG🐷 COW🐮 HAT🎩 CAR🚗 BEE🐝 FOX🦊 OWL🦉 EGG🥚 ANT🐜 BED🛏️ KEY🔑 PIE🥧 BOX📦 MAP🗺️ FISH🐟 STAR⭐ MOON🌙 CAKE🎂 BALL⚽ DUCK🦆 FROG🐸 BEAR🐻 TREE🌳 BOAT⛵ BOOK📖 SOCK🧦 KITE🪁 TRAIN🚂 APPLE🍎 HEART❤️ HORSE🐴 MOUSE🐭 SHEEP🐑 SNAIL🐌 TRUCK🚚 CLOCK⏰ DRUM🥁 MILK🥛 BIRD🐦 LION🦁 CRAB🦀 CORN🌽 SHOE👟 RAIN🌧️".split(" ");
   var NUMBERS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"];
   var SHAPES = [["🔴", "🟠", "🟡", "🟢", "🔵", "🟣"], ["🟥", "🟧", "🟨", "🟩", "🟦", "🟪"], ["🔸", "🔶", "🟠", "🟧"], ["🔹", "🔷", "🔵", "🟦"]];
-  function tile(emoji, i, x, y, size) {  // a letter, number or shape that stays as long as o does
+  function tile(emoji, i, x, y, size) {  // a letter, number or shape that stays as long as emoji does
     if (i === undefined || !drawable(i)) return null;
     var small = popSmall(x, y, i, 0, 0, 60, size);
     small.rotation = 0; small.lift = 0; small.left = 1; small.owner = emoji; small.step = stepThing;
@@ -6322,7 +6322,7 @@
     }
   }
   function twinkleOut(emoji) { burst("\u2728", emoji.x, emoji.y, 5, 0.45, 0.045); }  // a few ✨ as it pops
-  function ticks(emoji, step) { if (step === emoji.tick) return false; emoji.tick = step; return true; }  // true once each time n changes
+  function ticks(emoji, step) { if (step === emoji.tick) return false; emoji.tick = step; return true; }  // true once each time step changes
   function ease(progress) { progress = clamp(progress, 0, 1); return progress * progress * (3 - 2 * progress); }
   function floorY(emoji) { return H - emoji.size * 0.45; }
   function kinOf(emoji) {  // the nearest other emoji from the same group
@@ -6671,7 +6671,7 @@
 
   // ==================================================================
   //  ADJECTIVES
-  //  Now and then (ADJ_SHARE) a tapped emoji is sparkling, sleepy,
+  //  Now and then (ADJECTIVE_SHARE) a tapped emoji is sparkling, sleepy,
   //  hungry or one of 17 other things, on top of however it moves or
   //  acts. Each adjective lists the emoji it suits, so a car is never
   //  hungry and a crown is never stinky. All it shows is emoji.
@@ -6721,7 +6721,7 @@
   }
   function all() { var out = []; for (var k = 0; k < arguments.length; k++) out = out.concat(arguments[k]); return out; }
   function sizeOf(emoji) { return emoji.size / (shortSide * BIG); }  // effects grow and shrink with it
-  function beats(emoji, step) { if (step === emoji.adjectiveTick) return false; emoji.adjectiveTick = step; return true; }  // true once each time n changes
+  function beats(emoji, step) { if (step === emoji.adjectiveTick) return false; emoji.adjectiveTick = step; return true; }  // true once each time step changes
   function every(emoji, gap, t, first) {  // true once every gap seconds
     if (emoji.adjectiveNext === undefined) emoji.adjectiveNext = t + (first || 0);
     if (t < emoji.adjectiveNext) return false;
@@ -6729,7 +6729,7 @@
     return true;
   }
   function within(emoji, other, far) { return other !== emoji && !other.end && Math.hypot(other.x - emoji.x, other.y - emoji.y) < far; }
-  // A small emoji that goes along with o, put in place each frame, until o goes.
+  // A small emoji that goes along with emoji, put in place each frame, until emoji goes.
   function tag(emoji, glyph, size, place) {
     var i = emojiIndex(glyph);
     if (i < 0) return null;
@@ -7134,7 +7134,7 @@
   //  A tap on an emoji already on the screen plays with it, instead of
   //  popping a new one. A tap on empty space still pops a new one.
   // ==================================================================
-  function seenAt(emoji) {  // where o is drawn, which can be off its x and y while it hops or leans
+  function seenAt(emoji) {  // where emoji is drawn, which can be off its x and y while it hops or leans
     var x = emoji.x, y = emoji.y;
     if (emoji.act) { x += emoji.dx || 0; y += (1 - (emoji.scaleY || 1)) * emoji.size * 0.45 - (emoji.lift || 0); }
     if (emoji.adjective) { x += emoji.adjectiveX; y += emoji.adjectiveY; }
@@ -7187,7 +7187,7 @@
   }
 
   // ---- Bumping into each other ----
-  // Moving o also moves the points its move or act goes by, so it carries
+  // Moving emoji also moves the points its move or act goes by, so it carries
   // on from its new place instead of springing back.
   var ANCHORS = [["x0", "y0"], ["x1", "y1"], ["cx", "cy"], ["peekX", "peekY"], ["hideX", "hideY"]];
   function shove(emoji, dx, dy) {
@@ -7216,7 +7216,7 @@
     glide.vx *= decay; glide.vy *= decay; glide.spin *= decay;
     if (Math.hypot(glide.vx, glide.vy) < shortSide * 0.04) emoji.glide = null;
   }
-  function bump(emoji, other, normalX, normalY, closing, t) {  // o and p meet, going n from o to p
+  function bump(emoji, other, normalX, normalY, closing, t) {  // emoji and other meet, going (normalX, normalY) from emoji to other
     var massOfFirst = emoji.size * emoji.size, massOfSecond = other.size * other.size, j = Math.min(closing, shortSide * 2) * 1.5;
     [[emoji, -massOfSecond / (massOfFirst + massOfSecond)], [other, massOfFirst / (massOfFirst + massOfSecond)]].forEach(function (pair) {
       var body = pair[0], glide = body.glide || { vx: 0, vy: 0, spin: 0 }, distance;
@@ -7327,7 +7327,7 @@
     for (var n = 0; n < 4; n++) sound("twinkle", 4 + n * 2, FRIEND_LEVEL, pan, 0.08 + n * 0.07, true);
   }
 
-  function meant(emoji, other) {  // o is going to p on purpose: to perch on it, play with it, hug it...
+  function meant(emoji, other) {  // emoji is going to other on purpose: to perch on it, play with it, hug it...
     for (var key in emoji) if (emoji[key] === other) return true;
     return false;
   }
