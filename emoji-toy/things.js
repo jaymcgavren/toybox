@@ -2376,7 +2376,9 @@ function tile(emoji, i, x, y, size) {
   return ownedThing(emoji, i, x, y, size);
 }
 // Kinds: word, count, default.
-// Its own fields: tiles, word, letters, spellable.
+// A number counts up to itself: 4️⃣ counts 1 2 3 4, 🔟 counts to ten, 🔢 to four (it shows 1234), 0️⃣ has nothing
+// to count, and #️⃣ and *️⃣ count to any number.
+// Its own fields: tiles, word, letters, spellable, upTo.
 act(
   "signs",
   "🔠 🔡 🔤 🅰! 🆎 🅱! 🆑 🆒 🆓 ℹ! 🆔 Ⓜ! 🆕 🆖 🅾! 🆗 🅿! 🆙 🆚 #!⃣ *!⃣ 0!⃣ 1!⃣ " +
@@ -2391,6 +2393,15 @@ act(
         emoji.kind = "word";
       } else if (/\u20E3|🔟|🔢/.test(glyph)) {
         emoji.kind = "count";
+        if (/[0-9]/.test(glyph[0])) {
+          emoji.upTo = Number(glyph[0]);
+        } else if (glyph === "🔟") {
+          emoji.upTo = 10;
+        } else if (glyph === "🔢") {
+          emoji.upTo = 4;
+        } else {
+          emoji.upTo = randInt(1, 10);
+        }
       } else {
         emoji.kind = "shapes";
       }
@@ -2458,29 +2469,29 @@ act(
             emoji.count = 0;
           }
           break;
-        case "count": // one, two, three, four, five
+        case "count": // one, two, three... up to the number itself
           step = Math.floor((modeTime - 0.5) / 0.5);
-          gap = shortSide * 0.11;
-          x0 = clamp(emoji.x - 2 * gap, gap, W - gap * 5);
-          if (modeTime > 0.5 && step < 5 && counts(emoji, step)) {
+          gap = Math.min(shortSide * 0.11, (W * 0.92) / Math.max(1, emoji.upTo)); // ten still fit across
+          x0 = clamp(emoji.x - ((emoji.upTo - 1) * gap) / 2, gap / 2, W - gap * (emoji.upTo - 0.5));
+          if (modeTime > 0.5 && step < emoji.upTo && counts(emoji, step)) {
             const numberTile = tile(
               emoji,
               emojiIndex(NUMBERS[step]),
               x0 + step * gap,
               emoji.y + emoji.size * 0.7,
-              shortSide * 0.09
+              Math.min(shortSide * 0.09, gap * 0.95)
             );
             if (numberTile) {
               numberTile.lift = shortSide * 0.05;
               poke(numberTile);
               emoji.tiles.push(numberTile);
             }
-            sound("kalimba", step * 2, 0.5 * emoji.loud, panAt(x0 + step * gap), 0, true);
+            sound("kalimba", step, 0.5 * emoji.loud, panAt(x0 + step * gap), 0, true);
           }
           emoji.tiles.forEach((letterTile, k) => {
             letterTile.lift = Math.abs(Math.sin(t * 6 + k * 0.7)) * shortSide * 0.03;
           });
-          if (modeTime > 5) {
+          if (modeTime > Math.max(5, emoji.upTo * 0.5 + 2.5)) {
             emoji.tiles.forEach((letterTile) => {
               letterTile.left = 0;
             });
