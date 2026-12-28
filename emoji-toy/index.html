@@ -1430,7 +1430,44 @@
     emoji.x1 = emoji.x;
     emoji.y1 = emoji.y;
   }
-  // True each time step goes up, for things that happen once per step or hop.
+  // ---- Doing something once per step, mode or while ----
+  // counts(emoji, step): true each time step goes up past the last one done, for "once per hop".
+  // newStep(emoji, field, step): true each time step differs from the one kept in field.
+  // ticks(emoji, step) and beats(emoji, step): newStep on the move's tick and on the adjective's tick.
+  // every(emoji, gap, t, first): true once every gap seconds, for adjectives.
+  // once(emoji, name): true the first time it's asked in each mode. It goes by the mode's number, as modeAt
+  // moves every frame for one that's energetic or sleepy.
+  function newStep(emoji, field, step) {
+    if (step === emoji[field]) {
+      return false;
+    }
+    emoji[field] = step;
+    return true;
+  }
+  function ticks(emoji, step) {
+    return newStep(emoji, "tick", step);
+  }
+  function beats(emoji, step) {
+    return newStep(emoji, "adjectiveTick", step);
+  }
+  function every(emoji, gap, t, first) {
+    if (emoji.adjectiveNext === undefined) {
+      emoji.adjectiveNext = t + (first || 0);
+    }
+    if (t < emoji.adjectiveNext) {
+      return false;
+    }
+    emoji.adjectiveNext = t + gap;
+    return true;
+  }
+  function once(emoji, name) {
+    emoji.done = emoji.done || {};
+    if (emoji.done[name] === emoji.modeNumber) {
+      return false;
+    }
+    emoji.done[name] = emoji.modeNumber;
+    return true;
+  }
   function counts(emoji, step) {
     if (step < emoji.count) {
       return false;
@@ -6912,16 +6949,6 @@
   });
 
   // ---- Student: tosses a cap up and catches it, then reads a book ----
-  // True the first time it's asked in each mode. It goes by the mode's number,
-  // as modeAt moves every frame for one that's energetic or sleepy.
-  function once(emoji, name) {
-    emoji.done = emoji.done || {};
-    if (emoji.done[name] === emoji.modeNumber) {
-      return false;
-    }
-    emoji.done[name] = emoji.modeNumber;
-    return true;
-  }
   addVoice("page", 0.3, (output, frequency, t) => {
     hiss(output, t, 0.06, 0.25, "highpass", 3000);
   });
@@ -13017,14 +13044,6 @@
   function twinkleOut(emoji) {
     burst("\u2728", emoji.x, emoji.y, 5, 0.45, 0.045);
   }
-  // true once each time step changes
-  function ticks(emoji, step) {
-    if (step === emoji.tick) {
-      return false;
-    }
-    emoji.tick = step;
-    return true;
-  }
   function ease(progress) {
     progress = clamp(progress, 0, 1);
     return progress * progress * (3 - 2 * progress);
@@ -13728,25 +13747,6 @@
   // effects grow and shrink with it
   function sizeOf(emoji) {
     return emoji.size / (shortSide * BIG);
-  }
-  // true once each time step changes
-  function beats(emoji, step) {
-    if (step === emoji.adjectiveTick) {
-      return false;
-    }
-    emoji.adjectiveTick = step;
-    return true;
-  }
-  function every(emoji, gap, t, first) {
-    // true once every gap seconds
-    if (emoji.adjectiveNext === undefined) {
-      emoji.adjectiveNext = t + (first || 0);
-    }
-    if (t < emoji.adjectiveNext) {
-      return false;
-    }
-    emoji.adjectiveNext = t + gap;
-    return true;
   }
   function within(emoji, other, far) {
     return other !== emoji && !other.end && Math.hypot(other.x - emoji.x, other.y - emoji.y) < far;
