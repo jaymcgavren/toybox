@@ -660,9 +660,9 @@ act("plant", "🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘! 🍀 🍁 🍂 🍃 �
         }
         if (modeTime > 1.5 && emoji.nest && once(emoji, "eggs")) {
           // eggs appear in the empty nest, and a chick hops out
-          const j = placeOf["🪺"];
-          if (j !== undefined && drawable(j)) {
-            emoji.index = j;
+          const eggsIndex = placeOf["🪺"];
+          if (eggsIndex !== undefined && drawable(eggsIndex)) {
+            emoji.index = eggsIndex;
             poke(emoji);
           }
         }
@@ -1007,9 +1007,9 @@ act("heart", "💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣! 💔 ❤!~🔥 �
           }
         }
         if (emoji.broken && modeTime > 2.2 && once(emoji, "whole")) {
-          const j = emojiIndex("❤️");
-          if (j >= 0) {
-            emoji.index = j;
+          const heartIndex = emojiIndex("❤️");
+          if (heartIndex >= 0) {
+            emoji.index = heartIndex;
             poke(emoji);
             sparkle(emoji.x, emoji.y, "#ff8ab0", 10);
           }

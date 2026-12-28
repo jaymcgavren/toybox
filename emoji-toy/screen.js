@@ -468,13 +468,13 @@ function tapAt(x, y, idle) {
   const count = randInt(FRIENDS[0], FRIENDS[1]);
   const startAngle = rand(0, TAU);
   for (let k = 0; k < count; k++) {
-    const j = draw(family, false);
-    if (j < 0) {
+    const index = draw(family, false);
+    if (index < 0) {
       break;
     }
     const angle = startAngle + (k / count) * TAU + rand(-0.3, 0.3);
     const speed = shortSide * rand(0.7, 1.1);
-    popSmall(x, y, j, Math.cos(angle) * speed, Math.sin(angle) * speed, rand(2.2, 3));
+    popSmall(x, y, index, Math.cos(angle) * speed, Math.sin(angle) * speed, rand(2.2, 3));
   }
   sparkle(x, y, group.dot, 12);
   const loud = idle ? IDLE_LEVEL : 1;
@@ -508,8 +508,8 @@ function familyRun(count) {
   }
   const out = [];
   for (let k = 0; k < count; k++) {
-    const j = draw(family, false);
-    out.push(j >= 0 ? j : next());
+    const index = draw(family, false);
+    out.push(index >= 0 ? index : next());
   }
   return out;
 }

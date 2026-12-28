@@ -191,7 +191,7 @@ function bump(emoji, other, normalX, normalY, closing, t) {
   // emoji and other meet, going (normalX, normalY) from emoji to other
   const massOfFirst = emoji.size * emoji.size;
   const massOfSecond = other.size * other.size;
-  const j = Math.min(closing, shortSide * 2) * 1.5;
+  const impulse = Math.min(closing, shortSide * 2) * 1.5;
   [
     [emoji, -massOfSecond / (massOfFirst + massOfSecond)],
     [other, massOfFirst / (massOfFirst + massOfSecond)],
@@ -204,8 +204,8 @@ function bump(emoji, other, normalX, normalY, closing, t) {
     if (body.grab) {
       return;
     }
-    motion.vx += normalX * j * pair[1];
-    motion.vy += normalY * j * pair[1];
+    motion.vx += normalX * impulse * pair[1];
+    motion.vy += normalY * impulse * pair[1];
     motion.spin += pair[1] * rand(2, 5) * (Math.random() < 0.5 ? -1 : 1);
     const distance = Math.hypot(motion.vx, motion.vy);
     if (distance > shortSide * 2) {
@@ -293,13 +293,13 @@ function blowUp(emoji, t) {
   const pan = panAt(seen.x);
   const count = 10;
   for (let k = 0; k < count; k++) {
-    const j = draw(family, false);
-    if (j < 0) {
+    const index = draw(family, false);
+    if (index < 0) {
       break;
     }
     const angle = (k / count) * TAU + rand(-0.2, 0.2);
     const speed = shortSide * rand(1.1, 1.6);
-    popSmall(seen.x, seen.y, j, Math.cos(angle) * speed, Math.sin(angle) * speed, rand(2, 2.8));
+    popSmall(seen.x, seen.y, index, Math.cos(angle) * speed, Math.sin(angle) * speed, rand(2, 2.8));
   }
   sparkle(seen.x, seen.y, emoji.group.dot, 24);
   drift("\uD83D\uDCA5", seen.x, seen.y, 0, 0, 0.5, 0.2, 0, 0.5); // 💥
@@ -820,10 +820,10 @@ function drawBig(emoji, t) {
   if (hopTime > 0 && hopTime < 0.4) {
     y -= Math.sin((hopTime / 0.4) * Math.PI) * emoji.size * 0.18;
   }
-  const j = t - emoji.joltAt;
+  const joltTime = t - emoji.joltAt;
   const wetTime = t - emoji.wetAt;
-  if (j > 0 && j < 0.3) {
-    y -= Math.sin((j / 0.3) * Math.PI) * shortSide * 0.03;
+  if (joltTime > 0 && joltTime < 0.3) {
+    y -= Math.sin((joltTime / 0.3) * Math.PI) * shortSide * 0.03;
   }
   if (wetTime > 0.2 && wetTime < 1) {
     rotation += 0.3 * Math.sin(wetTime * 45) * (1 - wetTime);

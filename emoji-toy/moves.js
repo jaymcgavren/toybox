@@ -730,12 +730,8 @@ function kinds() {
   KINDS.hot = some("☕ 🫖 🍵 🍲 🍜 🫕 🥘 🍳 🍛 🌶️ 🍕 🍝 🥟 🍠 🌭 🍔 🍟 ☀️ 🌞 🔥 🥵 ♨️ 🏜️");
   return KINDS;
 }
-function all() {
-  let out = [];
-  for (let k = 0; k < arguments.length; k++) {
-    out = out.concat(arguments[k]);
-  }
-  return out;
+function all(...lists) {
+  return [].concat(...lists);
 }
 // effects grow and shrink with it
 function sizeOf(emoji) {

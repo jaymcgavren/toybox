@@ -69,6 +69,7 @@ export default [
       "eqeqeq": "error",
       "prefer-arrow-callback": "error",
       "prefer-template": "error",
+      "prefer-rest-params": "error",
       "object-shorthand": "error",
       "strict": ["error", "global"],
       "toy/line-length": ["error", 120],
