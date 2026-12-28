@@ -2415,7 +2415,7 @@
   function wander(emoji, dt, speed, near, far) {
     const t = clock();
     if (!emoji.to || t - emoji.toAt > 4) {
-      emoji.to = spot(emoji, near || 0.2, far || 0.45);
+      emoji.to = spot(emoji, near ?? 0.2, far ?? 0.45);
       emoji.toAt = t;
     }
     const dx = emoji.to.x - emoji.x;
@@ -3741,11 +3741,11 @@
     how = how || {};
     const wait = how.wait === undefined ? 0.2 : how.wait;
     emoji.lift =
-      -Math.abs(Math.sin(modeTime * (how.bob || 12))) * emoji.size * (how.dip === undefined ? 0.03 : how.dip);
+      -Math.abs(Math.sin(modeTime * (how.bob ?? 12))) * emoji.size * (how.dip === undefined ? 0.03 : how.dip);
     if (modeTime >= wait && counts(emoji, Math.floor((modeTime - wait) / every))) {
-      food.left -= how.bite || 0.22;
+      food.left -= how.bite ?? 0.22;
       if (voice !== false) {
-        say(emoji, voice || "crunch", how.loud || 0.4);
+        say(emoji, voice || "crunch", how.loud ?? 0.4);
       }
       if (how.each) {
         how.each(food);
@@ -6658,7 +6658,7 @@
   function stroll(emoji, modeTime, dt, speed) {
     emoji.lift = Math.abs(Math.sin(modeTime * 8)) * emoji.size * 0.04;
     emoji.rotation = 0.05 * Math.sin(modeTime * 8);
-    return wander(emoji, dt, speed || 0.15, 0.2, 0.4);
+    return wander(emoji, dt, speed ?? 0.15, 0.2, 0.4);
   }
   act("doctor", "🧑~⚕! 👨~⚕! 👩~⚕!", {
     voice: "heartbeat",
@@ -11145,7 +11145,7 @@
       },
       step(emoji, modeTime, dt, t) {
         const newest = bigs[bigs.length - 1];
-        const hit = Math.max(emoji.pokeAt || -9, emoji.joltAt || -9, emoji.wetAt || -9);
+        const hit = Math.max(emoji.pokeAt ?? -9, emoji.joltAt ?? -9, emoji.wetAt ?? -9);
         const quiet = performance.now() > idleAt;
         function become(glyph) {
           const i = placeOf[plain(glyph)];
@@ -13764,7 +13764,7 @@
     if (emoji.thawAt && !held.thaw) {
       held.thaw = Math.min(2.6, t - held.at + 0.6);
     }
-    const length = held.thaw || 2.6;
+    const length = held.thaw ?? 2.6;
     if (modeTime < length - 0.6) {
       if (every(emoji, 0.22, t)) {
         const angle = rand(0, TAU);
@@ -14475,7 +14475,7 @@
     let y = emoji.y;
     if (emoji.act) {
       x += emoji.dx || 0;
-      y += (1 - (emoji.scaleY || 1)) * emoji.size * 0.45 - (emoji.lift || 0);
+      y += (1 - (emoji.scaleY ?? 1)) * emoji.size * 0.45 - (emoji.lift || 0);
     }
     if (emoji.adjective) {
       x += emoji.adjectiveX;
@@ -14825,7 +14825,7 @@
   // Carried or thrown into another of its family, an emoji takes it in
   // and grows, with a sparkle.
   function byKid(emoji, t) {
-    return !!emoji.grab || (!!emoji.glide && t - (emoji.thrown || -9) < 3);
+    return !!emoji.grab || (!!emoji.glide && t - (emoji.thrown ?? -9) < 3);
   }
   function merge(keeper, joiner, t) {
     const keeperSeen = seenAt(joiner);
@@ -14905,8 +14905,8 @@
         }
         if (
           closing < shortSide * 0.3 ||
-          t - (first.bumpAt || -9) < 0.5 ||
-          t - (second.bumpAt || -9) < 0.5 ||
+          t - (first.bumpAt ?? -9) < 0.5 ||
+          t - (second.bumpAt ?? -9) < 0.5 ||
           meant(first, second) ||
           meant(second, first)
         ) {
@@ -15173,8 +15173,8 @@
     ctx.globalAlpha = clamp(alpha, 0, 1);
     const cosine = Math.cos(rotation);
     const sine = Math.sin(rotation);
-    scaleX = scaleX || 1;
-    scaleY = scaleY || 1;
+    scaleX = scaleX ?? 1;
+    scaleY = scaleY ?? 1;
     ctx.setTransform(
       DPR * cosine * scaleX,
       DPR * sine * scaleX,
