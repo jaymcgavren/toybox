@@ -292,7 +292,7 @@ function snack(emoji, modeTime, foods, next) {
     does(emoji, next);
   }
 }
-function eat(emoji, modeTime, dt, t) {
+function eat(emoji, modeTime, dt) {
   // to the food, then bite by bite
   const held = emoji.held;
   const food = held.food;

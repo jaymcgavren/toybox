@@ -48,7 +48,7 @@ act("doctor", "🧑~⚕! 👨~⚕! 👩~⚕!", {
       emoji.tool.toss = null;
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const patient = emoji.patient;
     switch (emoji.mode) {
       case "hello":
@@ -119,7 +119,7 @@ act("student", "🧑~🎓 👨~🎓 👩~🎓", {
     emoji.cap = bring(emoji, "🎓", emoji.x, emoji.y - emoji.size * 0.6, shortSide * 0.08);
     emoji.tosses = 0;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime) {
     const cap = emoji.cap;
     let book = emoji.book;
     switch (emoji.mode) {
@@ -201,7 +201,7 @@ act("teacher", "🧑~🏫 👨~🏫 👩~🏫", {
   start(emoji) {
     emoji.apple = bring(emoji, "🍎", emoji.x + emoji.size * 0.4, emoji.y + emoji.size * 0.4, shortSide * 0.07);
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     switch (emoji.mode) {
       case "hello":
       case "walk":
@@ -240,7 +240,7 @@ act("teacher", "🧑~🏫 👨~🏫 👩~🏫", {
 act("judge", "🧑~⚖! 👨~⚖! 👩~⚖!", {
   voice: "fanfare",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let watched = emoji.watch;
     switch (emoji.mode) {
       case "hello":
@@ -291,8 +291,7 @@ act("farmer", "🧑~🌾 👨~🌾 👩~🌾", {
     emoji.row = [];
     emoji.direction = emoji.x < W / 2 ? 1 : -1;
   },
-  step(emoji, modeTime, dt, t) {
-    let k;
+  step(emoji, modeTime, dt) {
     let thing;
     emoji.row = emoji.row.filter(there);
     switch (emoji.mode) {
@@ -462,7 +461,7 @@ act("mechanic", "🧑~🔧 👨~🔧 👩~🔧", {
       emoji.wrench.toss = null;
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let car = emoji.car;
     switch (emoji.mode) {
       case "hello":
@@ -530,7 +529,7 @@ act("mechanic", "🧑~🔧 👨~🔧 👩~🔧", {
 act("factory", "🧑~🏭 👨~🏭 👩~🏭", {
   voice: "block",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime) {
     let item = emoji.item;
     let toyX;
     switch (emoji.mode) {
@@ -609,7 +608,7 @@ act("office", "🧑~💼 👨~💼 👩~💼 🧑~💻 👨~💻 👩~💻", {
       shortSide * 0.09
     );
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime) {
     let other;
     switch (emoji.mode) {
       case "hello":
@@ -685,7 +684,7 @@ act("scientist", "🧑~🔬 👨~🔬 👩~🔬", {
       emoji.tube.toss = null;
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const tube = emoji.tube;
     let color;
     switch (emoji.mode) {
@@ -881,7 +880,6 @@ act("artist", "🧑~🎨 👨~🎨 👩~🎨", {
 function stepPlane(plane, t, dt) {
   const owner = plane.owner;
   const age = t - plane.born;
-  let k;
   let angle;
   if (owner.end || owner.gone) {
     plane.life = Math.min(plane.life, age + 0.5);
@@ -915,7 +913,7 @@ function stepPlane(plane, t, dt) {
 act("pilot", "🧑~✈! 👨~✈! 👩~✈!", {
   voice: "toot",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     switch (emoji.mode) {
       case "hello":
       case "walk":
@@ -1027,7 +1025,7 @@ act("astronaut", "🧑~🚀 👨~🚀 👩~🚀", {
 act("firefighter", "🧑~🚒 👨~🚒 👩~🚒", {
   voice: "splash",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let tree = emoji.tree;
     let cat = emoji.kitten;
     let place;
@@ -1123,7 +1121,7 @@ const LULLABY = [4, 2, 0, 2, 4, 4, 4, 2, 2, 2, 4, 7, 7];
 act("feeding", "🧑~🍼 👨~🍼 👩~🍼", {
   voice: "kalimba",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime) {
     let step;
     switch (emoji.mode) {
       case "hello":
@@ -1171,7 +1169,7 @@ addVoice("whistle", 0.6, (output, frequency, t) => {
 act("police", "👮 👮~♂! 👮~♀!", {
   voice: "whistle",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let car = emoji.car;
     switch (emoji.mode) {
       case "hello":
@@ -1260,7 +1258,7 @@ act("detective", "🕵! 🕵!~♂! 🕵!~♀!", {
       emoji.lens.toss = null;
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let k;
     let thing;
     switch (emoji.mode) {
@@ -1345,7 +1343,7 @@ act("guard", "💂 💂~♂! 💂~♀!", {
   start(emoji) {
     emoji.direction = emoji.x < W / 2 ? 1 : -1;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     switch (emoji.mode) {
       case "hello":
       case "march": // left, right, left, right, no wobble
@@ -1382,7 +1380,7 @@ addVoice("whoosh", 0.4, (output, frequency, t) => {
 act("ninja", "🥷", {
   voice: "whoosh",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let progress;
     switch (emoji.mode) {
       case "hello":
@@ -1435,7 +1433,7 @@ act("ninja", "🥷", {
 act("builder", "👷 👷~♂! 👷~♀!", {
   voice: "block",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let step;
     let thing;
     switch (emoji.mode) {
@@ -1516,7 +1514,7 @@ act("baby", "👶", {
     const place = spot(emoji, 0.2, 0.3);
     emoji.teddy = bring(emoji, pick(["🧸", "🦆", "🧸"]), place.x, place.y, shortSide * 0.08);
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const teddy = emoji.teddy;
     switch (emoji.mode) {
       case "hello":
@@ -1590,7 +1588,7 @@ act("kid", "🧒 👦 👧", {
   voice: "giggle",
   front: true,
   hands: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let ball = emoji.ball;
     let small;
     switch (emoji.mode) {
@@ -1669,7 +1667,7 @@ act(
   {
     voice: "kalimba",
     front: true,
-    step(emoji, modeTime, dt, t) {
+    step(emoji, modeTime, dt) {
       let pal = emoji.pal;
       const ball = emoji.ball;
       let distance;
@@ -2013,7 +2011,7 @@ act(
 act("royal", "🫅 🤴 👸", {
   voice: "fanfare",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     switch (emoji.mode) {
       case "hello":
       case "wave": // a slow, gracious wave
@@ -2051,7 +2049,7 @@ act("wedding", "🤵 🤵~♂! 🤵~♀! 👰 👰~♂! 👰~♀!", {
   start(emoji) {
     emoji.veil = Array.from(ALL[emoji.index].glyph)[0] === "👰";
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let other;
     switch (emoji.mode) {
       case "hello":
@@ -2194,7 +2192,7 @@ addVoice("jingle", 0.7, (output, frequency, t) => {
 act("santa", "🎅 🤶 🧑~🎄", {
   voice: "jingle",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     switch (emoji.mode) {
       case "hello":
       case "jolly": // ho ho ho!
@@ -2313,7 +2311,7 @@ act("wizard", "🧙 🧙~♂! 🧙~♀!", {
       emoji.wand.toss = null;
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     switch (emoji.mode) {
       case "hello":
       case "walk":
@@ -2499,7 +2497,7 @@ act("mermaid", "🧜 🧜~♂! 🧜~♀!", {
 act("elf", "🧝 🧝~♂! 🧝~♀!", {
   voice: "block",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime) {
     let thing;
     switch (emoji.mode) {
       case "hello":
@@ -2559,7 +2557,7 @@ act("genie", "🧞 🧞~♂! 🧞~♀!", {
       emoji.lamp.toss = null;
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime) {
     let grow;
     let shrink;
     switch (emoji.mode) {
@@ -2710,7 +2708,7 @@ act("walker", "🚶 🚶~♂! 🚶~♀! 🚶~➡! 🚶~♀!~➡! 🚶~♂!~➡! 
       emoji.head = true;
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let flower = emoji.flower;
     switch (emoji.mode) {
       case "hello":
@@ -2768,7 +2766,7 @@ act("walker", "🚶 🚶~♂! 🚶~♀! 🚶~➡! 🚶~♀!~➡! 🚶~♂!~➡! 
 // Moves on: hello/run → jump; jump → run (on getting there).
 act("runner", "🏃 🏃~♂! 🏃~♀! 🏃~➡! 🏃~♀!~➡! 🏃~♂!~➡!", {
   voice: "hop",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let obstacle;
     switch (emoji.mode) {
       case "hello":
@@ -2826,7 +2824,7 @@ act("runner", "🏃 🏃~♂! 🏃~♀! 🏃~➡! 🏃~♀!~➡! 🏃~♂!~➡!"
 // Moves on: plant → scoot (after 3 s); pet → scoot (after 3.6 s).
 act("kneel", "🧎 🧎~♂! 🧎~♀! 🧎~➡! 🧎~♀!~➡! 🧎~♂!~➡!", {
   voice: "kalimba",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let thing = emoji.thing;
     switch (emoji.mode) {
       case "hello":
@@ -2904,7 +2902,7 @@ addVoice("tap", 0.2, (output, frequency, t) => {
 // Moves on: hello/walk → pause; pause → walk (after 1.2 s).
 act("cane", "🧑~🦯 🧑~🦯~➡! 👨~🦯 👨~🦯~➡! 👩~🦯 👩~🦯~➡!", {
   voice: "tap",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     switch (emoji.mode) {
       case "hello":
       case "walk": // tap, step, tap, step
@@ -2939,7 +2937,7 @@ act("cane", "🧑~🦯 🧑~🦯~➡! 👨~🦯 👨~🦯~➡! 👩~🦯 👩~�
 // Moves on: hello/roll → spin; spin → roll (after 1.8 s).
 act("wheelchair", "🧑~🦼 🧑~🦼~➡! 👨~🦼 👨~🦼~➡! 👩~🦼 👩~🦼~➡! 🧑~🦽 🧑~🦽~➡! 👨~🦽 👨~🦽~➡! 👩~🦽 👩~🦽~➡!", {
   voice: "toot",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     switch (emoji.mode) {
       case "hello":
       case "roll": // smooth and quick
@@ -2998,7 +2996,7 @@ act("dancer", "💃 🕺 🧑~🩰 👯 👯~♂! 👯~♀! 🕴!", {
       emoji.kind = "disco";
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const step = Math.floor(modeTime / 0.3);
     switch (emoji.mode) {
       case "hello":
@@ -3070,7 +3068,7 @@ act("dancer", "💃 🕺 🧑~🩰 👯 👯~♂! 👯~♀! 🕴!", {
 act("climber", "🧗 🧗~♂! 🧗~♀!", {
   voice: "hop",
   front: true,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     switch (emoji.mode) {
       case "hello":
       case "climb": // hand over hand
@@ -3137,7 +3135,7 @@ act("rider", "🏇 🚴 🚴~♂! 🚴~♀! 🚵 🚵~♂! 🚵~♀!", {
   start(emoji) {
     emoji.horse = Array.from(ALL[emoji.index].glyph)[0] === "🏇";
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     switch (emoji.mode) {
       case "hello":
       case "ride":
@@ -3185,7 +3183,7 @@ act("snow", "⛷! 🏂", {
   start(emoji) {
     emoji.board = Array.from(ALL[emoji.index].glyph)[0] === "🏂";
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let wave;
     switch (emoji.mode) {
       case "hello":
@@ -3236,7 +3234,7 @@ act("snow", "⛷! 🏂", {
 // Its own fields: hole.
 act("golf", "🏌! 🏌!~♂! 🏌!~♀!", {
   voice: "block",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime) {
     let ball = emoji.ball;
     let hole = emoji.hole;
     switch (emoji.mode) {
@@ -3314,7 +3312,7 @@ act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! �
   start(emoji) {
     emoji.kind = { "🏄": "surf", "🚣": "row", "🏊": "swim", "🤽": "polo" }[Array.from(ALL[emoji.index].glyph)[0]];
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let cycle;
     switch (emoji.mode) {
       case "hello":
@@ -3419,7 +3417,7 @@ act("ballplay", "⛹! ⛹!~♂! ⛹!~♀! 🤾 🤾~♂! 🤾~♀! 🤹 🤹~♂
     }
     emoji.juggleTurn = 0;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const ball = emoji.balls[0];
     let nextBall;
     let low;
@@ -3489,7 +3487,7 @@ act("gym", "🏋! 🏋!~♂! 🏋!~♀! 🤸 🤸~♂! 🤸~♀!", {
   start(emoji) {
     emoji.lifts = Array.from(ALL[emoji.index].glyph)[0] === "🏋";
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let cycle;
     switch (emoji.mode) {
       case "hello":
@@ -3605,7 +3603,7 @@ act(
   {
     voice: "kalimba",
     front: true,
-    step(emoji, modeTime, dt, t) {
+    step(emoji, modeTime, dt) {
       switch (emoji.mode) {
         case "hello":
         case "skip": // skip, skip, swinging hands
@@ -3655,7 +3653,7 @@ act("hug", "🫂 🗣!", {
   start(emoji) {
     emoji.talk = Array.from(ALL[emoji.index].glyph)[0] === "🗣";
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime) {
     if (emoji.talk) {
       // blah blah blah, with little sound waves
       emoji.rotation = 0.05 * Math.sin(modeTime * 12);

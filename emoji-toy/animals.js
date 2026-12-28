@@ -34,7 +34,7 @@ act("dog", "🐶 🐕 🦮 🐕~🦺 🐩", {
       throwBall(emoji);
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const ball = emoji.ball;
     let side;
     switch (emoji.mode) {
@@ -275,7 +275,7 @@ function bringCarrots(emoji) {
 act("rabbit", "🐰 🐇", {
   voice: "hop",
   start: bringCarrots,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let cycleTime;
     let progress;
     let step;
@@ -522,7 +522,7 @@ act("duck", "🦆", {
       emoji.brood.push(thing);
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     function across() {
       emoji.to = {
         x: emoji.x < W / 2 ? W - emoji.size * 0.6 : emoji.size * 0.6,
@@ -1078,7 +1078,7 @@ act("monkey", "🐵 🐒", {
   start(emoji) {
     emoji.direction = emoji.x < W / 2 ? 1 : -1;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const banana = emoji.banana;
     let wave;
     let place;
@@ -1398,7 +1398,7 @@ act("pig", "🐷 🐖", {
       emoji.brood.push(thing);
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const mud = emoji.mud;
     let progress;
     let place;
@@ -1522,7 +1522,7 @@ act("sheep", "🐑 🐏", {
       emoji.lambs.push(thing);
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const fence = emoji.fence;
     let step;
     if (!there(fence)) {
@@ -1607,7 +1607,7 @@ act("lion", "🦁", {
   start(emoji) {
     emoji.line = [];
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let swell;
     switch (emoji.mode) {
       case "hello":
@@ -1689,7 +1689,7 @@ act("bird", "🐦 🐦~⬛ 🕊!", {
     emoji.size *= 0.7;
     emoji.swoops = 0;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let perch;
     let seat;
     switch (emoji.mode) {
@@ -1968,7 +1968,7 @@ act("dolphin", "🐬", {
     emoji.ball = bring(emoji, pick(["🏐", "⚽", "🏀", "🎾"]), emoji.x, emoji.y - shortSide * 0.1);
     emoji.leaps = 0;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let ball = emoji.ball;
     let progress;
     const sea = H - emoji.size * 0.45;
@@ -2056,7 +2056,7 @@ act("turtle", "🐢", {
       thing.rotation = emoji.rotation + 0.08 * Math.sin(t * 3);
     };
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const rider = emoji.rider;
     let swell;
     switch (emoji.mode) {
@@ -2272,7 +2272,7 @@ act("ape", "🦍 🦧", {
   start(emoji) {
     emoji.size *= 1.15;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const banana = emoji.banana;
     let place;
     switch (emoji.mode) {
@@ -2346,7 +2346,7 @@ act("fox", "🦊", {
   voice: "yip",
   front: "🦊",
   start: leafPile,
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const pileAt = emoji.pileAt;
     let progress;
     switch (emoji.mode) {
@@ -2424,7 +2424,7 @@ act("raccoon", "🦝", {
     emoji.apple = bring(emoji, pick(["🍎", "🍏", "🍇"]), firstPlace.x, firstPlace.y, shortSide * 0.08);
     emoji.pool = bring(emoji, "💧", secondPlace.x, secondPlace.y, shortSide * 0.13);
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const apple = emoji.apple;
     const pool = emoji.pool;
     switch (emoji.mode) {
@@ -2604,7 +2604,7 @@ act("donkey", "🫏", {
       };
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let apple = emoji.apple;
     let swell;
     let place;
@@ -2660,7 +2660,7 @@ act("deer", "🦌 🫎", {
   start(emoji) {
     emoji.bounds = 0;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let leaf;
     let leaves;
     switch (emoji.mode) {
@@ -2742,7 +2742,7 @@ act("camel", "🐪 🐫", {
   start(emoji) {
     emoji.size *= 1.15;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let fade;
     switch (emoji.mode) {
       case "hello":
@@ -2832,7 +2832,7 @@ act("giraffe", "🦒", {
     const place = spot(emoji, 0.25, 0.4);
     emoji.tree = bring(emoji, pick(["🌳", "🌴"]), place.x, Math.min(place.y, H * 0.35), shortSide * 0.2);
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const tree = emoji.tree;
     let fade;
     switch (emoji.mode) {
@@ -2924,7 +2924,7 @@ act("rhino", "🦏", {
       };
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const bird = emoji.bird;
     switch (emoji.mode) {
       case "hello":
@@ -2987,7 +2987,7 @@ act("hippo", "🦛", {
       emoji.pond.scaleY = 0.5;
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const pond = emoji.pond;
     let swell;
     switch (emoji.mode) {
@@ -3067,7 +3067,7 @@ act("hamster", "🐹", {
     emoji.cheeks = 0;
     emoji.nuts = [];
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let nut;
     let k;
     emoji.scaleX = 1 + emoji.cheeks;
@@ -3124,7 +3124,7 @@ act("hamster", "🐹", {
 // Its own fields: acorn.
 act("squirrel", "🐿!", {
   voice: "chitter",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const acorn = emoji.acorn;
     let place;
     let cycleTime;
@@ -3293,7 +3293,7 @@ act("hedgehog", "🦔", {
   start(emoji) {
     emoji.size *= 0.85;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const apple = emoji.apple;
     let place;
     let progress;
@@ -3356,7 +3356,7 @@ act("bear", "🐻", {
     const place = spot(emoji, 0.25, 0.4);
     emoji.tree = bring(emoji, pick(["🌲", "🌳"]), place.x, place.y, shortSide * 0.2);
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const tree = emoji.tree;
     const honey = emoji.honey;
     let place;
@@ -3449,7 +3449,7 @@ act("polarbear", "🐻~❄!", {
   start(emoji) {
     emoji.flakes = [];
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let flake;
     let fade;
     switch (emoji.mode) {
@@ -3596,7 +3596,7 @@ act("panda", "🐼", {
     const place = spot(emoji, 0.2, 0.35);
     emoji.bamboo = bring(emoji, "🎋", place.x, place.y, shortSide * 0.1);
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let bamboo = emoji.bamboo;
     let place;
     let progress;
@@ -3659,7 +3659,7 @@ act("sloth", "🦥", {
   start(emoji) {
     emoji.direction = emoji.x < W / 2 ? 1 : -1;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let swell;
     switch (emoji.mode) {
       case "hello":
@@ -3787,7 +3787,7 @@ act("skunk", "🦨", {
   start(emoji) {
     bringFlowers(emoji, 3);
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let flower;
     emoji.flowers = emoji.flowers.filter(there);
     switch (emoji.mode) {
@@ -3842,7 +3842,7 @@ act("kangaroo", "🦘", {
   start(emoji) {
     emoji.hops = 0;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime) {
     let other;
     let dx;
     let dy;
@@ -3914,7 +3914,7 @@ addVoice("gobble", 0.6, (output, frequency, t) => {
 // Moves on: hello/strut → fan (after 2.5 s); fan → strut (after 2 s).
 act("turkey", "🦃", {
   voice: "gobble",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let fade;
     switch (emoji.mode) {
       case "hello":
@@ -3964,7 +3964,7 @@ act("chick", "🐣 🐤 🐥", {
   start(emoji) {
     emoji.size *= 0.7;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let mum;
     let gap;
     let distance;
@@ -4063,7 +4063,7 @@ addVoice("kee", 0.7, (output, frequency, t) => {
 // Its own fields: startAngle, rock.
 act("eagle", "🦅", {
   voice: "kee",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let progress;
     let place;
     let rock;
@@ -4203,7 +4203,7 @@ addVoice("hoot", 1, (output, frequency, t) => {
 act("owl", "🦉", {
   voice: "hoot",
   front: "🦉",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const cycleTime = modeTime % 1.5;
     // a blink
     if (cycleTime > 1.35) {
@@ -4248,7 +4248,6 @@ act("owl", "🦉", {
 act("flamingo", "🦩", {
   voice: "squawk",
   step(emoji, modeTime, dt, t) {
-    let lead;
     switch (emoji.mode) {
       case "hello":
       case "balance": // wobbling, just a little
@@ -4301,7 +4300,7 @@ addVoice("shimmer", 1.2, (output, frequency, t) => {
 // Moves on: hello/strut → show (after 2.5 s); show → strut (after 2.6 s).
 act("peacock", "🦚", {
   voice: "shimmer",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let fade;
     let angle;
     switch (emoji.mode) {
@@ -4466,7 +4465,7 @@ act("goose", "🪿", {
 // Moves on: hello/dash → pushups (after 2.1 s); pushups → bask (after 1.4 s); bask → dash (after 3 s).
 act("lizard", "🦎", {
   voice: "chitter",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let cycleTime;
     switch (emoji.mode) {
       case "hello":
@@ -4702,7 +4701,7 @@ act("seal", "🦭", {
       };
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const ball = emoji.ball;
     switch (emoji.mode) {
       case "hello":
@@ -4860,7 +4859,7 @@ act("crab", "🦀", {
       emoji.castle.left = 0.15;
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     const castle = emoji.castle;
     switch (emoji.mode) {
       case "hello":
@@ -4914,7 +4913,7 @@ act("crab", "🦀", {
 // Moves on: hello/rest → flick (after 1 s); flick → wave (after 2.4 s); wave → rest (after 1.4 s).
 act("shrimp", "🦐 🦞", {
   voice: "plop",
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let cycleTime;
     switch (emoji.mode) {
       case "hello":
@@ -5031,7 +5030,7 @@ act("caterpillar", "🐛", {
     emoji.size *= 0.8;
     emoji.ate = 0;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     let leaf = emoji.leaf;
     let place;
     let cycle;
@@ -5126,7 +5125,7 @@ act("ant", "🐜", {
       emoji.troop.push(thing);
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     switch (emoji.mode) {
       case "hello":
       case "march": // left, right, left, right

@@ -227,7 +227,6 @@ function load(text) {
       .slice(at + 1)
       .split("|")
       .forEach((familyText) => {
-        const key = `${group}/${FAMILIES.length}`;
         const family = { group, items: [] };
         familyText.split(" ").forEach((item) => {
           const tones = item.charAt(item.length - 1) === "%";

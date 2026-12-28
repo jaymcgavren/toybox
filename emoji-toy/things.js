@@ -171,7 +171,7 @@ act("rail", "🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚊 🚝 🚞 🚋", {
       emoji.cars.push(thing);
     }
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime, dt) {
     emoji.face = emoji.direction;
     emoji.lift = Math.abs(Math.sin(modeTime * 14)) * emoji.size * 0.01;
     emoji.x += emoji.direction * shortSide * 0.22 * dt;
@@ -1222,7 +1222,7 @@ act("ball", "⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍
             smallBall.y = emoji.y;
             const place = spot(emoji, 0.3, 0.6);
             toss(smallBall, place.x, place.y, 0.9, 0.3, 10);
-            smallBall.also = function (thing, t) {
+            smallBall.also = function (thing) {
               if (!thing.toss) {
                 thing.left -= 0.02;
               }
@@ -1245,7 +1245,7 @@ act("ball", "⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍
             bigBall.x = clamp(emoji.x + rand(-1, 1) * shortSide * 0.4, shortSide * 0.05, W - shortSide * 0.05);
             bigBall.y = Math.max(shortSide * 0.05, emoji.y - shortSide * 0.4);
             toss(bigBall, emoji.x, emoji.y, 0.9, 0.2, 8);
-            bigBall.also = function (thing, t) {
+            bigBall.also = function (thing) {
               if (!thing.toss) {
                 thing.left -= 0.03;
               }
@@ -1260,7 +1260,7 @@ act("ball", "⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍
             poolBall.x = Math.max(shortSide * 0.05, emoji.x - shortSide * 0.4);
             poolBall.y = emoji.y + emoji.size * 0.3;
             toss(poolBall, emoji.x, poolBall.y, 1, 0, 10);
-            poolBall.also = function (thing, t) {
+            poolBall.also = function (thing) {
               if (!thing.toss && !thing.hit) {
                 thing.hit = true;
                 poke(emoji);
@@ -1529,7 +1529,6 @@ act("sky", "🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 ⭐ 🌟
     emoji.stars = 0;
   },
   step(emoji, modeTime, dt, t) {
-    let k;
     // it gets dark
     if (once(emoji, "night")) {
       backgroundTarget = [14, 18, 52];
@@ -1991,7 +1990,6 @@ act("splash", "🌊 ⛲ 🫧 🐚 💧 🚿 🛁 🪣 🧼 🧽", {
     emoji.direction = emoji.x < W / 2 ? 1 : -1;
   },
   step(emoji, modeTime, dt, t) {
-    let k;
     switch (emoji.kind) {
       case "wave": // rolls along, nudging everyone, and leaves a shell
         emoji.x += emoji.direction * shortSide * 0.2 * dt;
@@ -2231,7 +2229,7 @@ act("clock", "⌚ ⏰ ⏱! ⏲! 🕰! 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 �
     emoji.hour = Math.floor("🕛🕧🕐🕜🕑🕝🕒🕞🕓🕟🕔🕠🕕🕡🕖🕢🕗🕣🕘🕤🕙🕥🕚🕦".indexOf(glyph) / 4) % 12;
     emoji.flips = 0;
   },
-  step(emoji, modeTime, dt, t) {
+  step(emoji, modeTime) {
     let cycleTime;
     let i;
     switch (emoji.kind) {
@@ -2354,7 +2352,6 @@ act(
       let list;
       let x0;
       let gap;
-      let i;
       emoji.rotation = 0.05 * Math.sin(t * 2);
       switch (emoji.kind) {
         case "word": // C... A... T... CAT!

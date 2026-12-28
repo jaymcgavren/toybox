@@ -195,7 +195,7 @@ const MOVES = {
   },
   leaf: {
     // drifts down side to side, rocking like a falling leaf
-    step(emoji, age, dt, t, size) {
+    step(emoji, age, dt) {
       const angle = age * 1.7 + emoji.phase;
       if (emoji.y < floorY(emoji)) {
         emoji.y += shortSide * 0.09 * (0.5 + 0.8 * Math.abs(Math.cos(angle))) * dt;
@@ -860,7 +860,7 @@ function hideFrom(emoji) {
   });
   return big || any;
 }
-function hide(emoji, modeTime, dt, t) {
+function hide(emoji, modeTime, dt) {
   // behind someone, peeking out now and then; or off at the edge
   const held = emoji.held;
   const target = held.shelter;
@@ -903,7 +903,7 @@ function hide(emoji, modeTime, dt, t) {
   }
   return modeTime - held.hidAt > 4.2;
 }
-function fly(emoji, modeTime, dt, t) {
+function fly(emoji, modeTime, dt) {
   // flutters up and away, never to come back
   emoji.y -= shortSide * (0.1 + 0.22 * modeTime) * dt;
   emoji.x += Math.cos(modeTime * 2.6) * shortSide * 0.14 * dt;
@@ -950,7 +950,7 @@ function froze(emoji, modeTime, dt, t) {
 const ADJECTIVES = {
   sparkling: {
     // a trail of ✨
-    fits(KINDS) {
+    fits() {
       let glyphs = "💎 💍 👑 ⭐ 🌟 🌠 💫 ✨ 🔮 🪄 🦄 🪩 🏆 🥇 🏅 🎖️ 💖 💗 💝 🎁 🌈 🪐 🎇 🎆 🫅 🤴 👸 ";
       glyphs += "🧚 🧚‍♂️ 🧚‍♀️ 🧜‍♀️ 🧞 🐠 🦚";
       return some(glyphs);
@@ -1141,7 +1141,7 @@ const ADJECTIVES = {
     fits(KINDS) {
       return all(KINDS.balls, KINDS.toys, KINDS.animals);
     },
-    step(emoji, modeTime, dt, t) {
+    step(emoji, modeTime) {
       const scale = sizeOf(emoji);
       const flapRate = 5.5;
       const top = Math.max(
@@ -1249,7 +1249,7 @@ const ADJECTIVES = {
         );
       }
     },
-    leave(emoji, t) {
+    leave(emoji) {
       const i = emojiIndex("\uD83E\uDE99"); // 🪙
       if (i < 0) {
         return;
@@ -1363,7 +1363,7 @@ const ADJECTIVES = {
   },
   stinky: {
     // 💨 follows it about, and faces close by squirm 😖 and turn away
-    fits(KINDS) {
+    fits() {
       return some("🦨 🧀 🧦 🗑️ 💩 🧄 🧅 🐟 🥚 🥾 👟 🚽 🐷 🐖 🐗 🐐 🦡");
     },
     step(emoji, modeTime, dt, t) {
@@ -1557,7 +1557,7 @@ const ADJECTIVES = {
         tag.rotation = angle + Math.PI / 2;
       });
     },
-    step(emoji, modeTime, dt, t) {
+    step(emoji, modeTime, dt) {
       emoji.adjectiveRotation = 0.2 * Math.sin(modeTime * 2);
       bigs.forEach((other) => {
         if (!within(emoji, other, shortSide * 0.7) || other.group !== emoji.group || other.held) {
