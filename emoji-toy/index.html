@@ -1378,6 +1378,20 @@
   ALL.forEach((entry, i) => {
     placeOf[plain(entry.glyph)] = i;
   });
+  // Where an emoji is in ALL, or -1 if the device can't draw it.
+  function emojiIndex(glyph) {
+    const i = placeOf[plain(glyph)];
+    return i !== undefined && drawable(i) ? i : -1;
+  }
+  // Shows thing as another emoji, if the device can draw it. True if it did.
+  function swapTo(thing, glyph) {
+    const i = emojiIndex(glyph);
+    if (i < 0) {
+      return false;
+    }
+    thing.index = i;
+    return true;
+  }
   // Every version of an emoji, with its skin tones, alone or in a pair.
   function bare(glyph) {
     return plain(glyph).replace(/\uD83C[\uDFFB-\uDFFF]/g, "");
@@ -1576,8 +1590,8 @@
   // They're small emoji that stay as long as the animal does. They can be
   // tossed somewhere, carried (heldBy) or eaten (left goes from 1 to 0).
   function bring(emoji, glyph, x, y, size) {
-    const i = placeOf[plain(glyph)];
-    if (i === undefined || !drawable(i)) {
+    const i = emojiIndex(glyph);
+    if (i < 0) {
       return null;
     }
     size = size || shortSide * 0.1;
@@ -1654,8 +1668,8 @@
   }
   function puff(emoji, glyph, count) {
     // little emoji that float up from emoji
-    const i = placeOf[plain(glyph)];
-    if (i === undefined || !drawable(i)) {
+    const i = emojiIndex(glyph);
+    if (i < 0) {
       return;
     }
     for (let k = 0; k < count; k++) {
@@ -2149,10 +2163,7 @@
     follow(egg, aheadIn(egg.owner.brood, position, egg.owner), t, dt);
   }
   function turnInto(thing, glyph) {
-    const i = placeOf[plain(glyph)];
-    if (drawable(i)) {
-      thing.index = i;
-    }
+    swapTo(thing, glyph);
     thing.rotation = 0;
     poke(thing);
   }
@@ -7031,8 +7042,8 @@
     return t - star.born < star.life;
   }
   function giveStar(emoji, other, glyph) {
-    const i = placeOf[plain(glyph || "⭐")];
-    if (i === undefined || !drawable(i)) {
+    const i = emojiIndex(glyph || "⭐");
+    if (i < 0) {
       return;
     }
     const small = popSmall(emoji.x, emoji.y - emoji.size * 0.3, i, 0, 0, 2.2, shortSide * 0.07);
@@ -7754,8 +7765,8 @@
           break;
         case "fly": // off it goes; the pilot waves it round
           if (once(emoji, "plane")) {
-            const i = placeOf[plain("✈️")];
-            if (i !== undefined && drawable(i)) {
+            const i = emojiIndex("✈️");
+            if (i >= 0) {
               const small = popSmall(emoji.x, emoji.y, i, 0, 0, 6, shortSide * 0.09);
               small.owner = emoji;
               small.direction = emoji.x < W / 2 ? 1 : -1;
@@ -8660,11 +8671,9 @@
   // a raised hand hops for a star; a bow is bowed back to; a shrug finds an idea.
   // Swaps a person for the same person making another gesture.
   function regesture(emoji, from, to) {
-    const i = placeOf[plain(ALL[emoji.index].glyph.replace(from, to))];
-    if (i === undefined || !drawable(i)) {
+    if (!swapTo(emoji, ALL[emoji.index].glyph.replace(from, to))) {
       return false;
     }
-    emoji.index = i;
     poke(emoji);
     return true;
   }
@@ -9375,8 +9384,8 @@
         case "grant": // a shower of stars and presents
           emoji.lift = Math.sin(modeTime * 2) * shortSide * 0.03;
           if (modeTime < 2 && counts(emoji, Math.floor(modeTime / 0.15))) {
-            const i = placeOf[plain(pick(["⭐", "✨", "🎁", "🌟", "💎", "🍭"]))];
-            if (i !== undefined && drawable(i)) {
+            const i = emojiIndex(pick(["⭐", "✨", "🎁", "🌟", "💎", "🍭"]));
+            if (i >= 0) {
               const small = popSmall(
                 rand(0.1, 0.9) * W,
                 -shortSide * 0.05,
@@ -10861,8 +10870,8 @@
         return;
       }
       if (plain(ALL[other.index].glyph) === "🌂") {
-        const i = placeOf[plain("☂️")];
-        if (i !== undefined && drawable(i)) {
+        const i = emojiIndex("☂️");
+        if (i >= 0) {
           other.index = i;
           poke(other);
           sound("boing", 6, 0.4, panAt(other.x), 0, true);
@@ -10875,8 +10884,8 @@
     return drop.y < H + drop.size && t - drop.born < drop.life;
   }
   function drops(emoji, glyph, count, snow) {
-    const i = placeOf[plain(glyph)];
-    if (i === undefined || !drawable(i)) {
+    const i = emojiIndex(glyph);
+    if (i < 0) {
       return;
     }
     for (let k = 0; k < count; k++) {
@@ -11121,8 +11130,8 @@
             say(emoji, "peep", 0.5);
           }
           if (emoji.drop && counts(emoji, Math.floor(modeTime / 1.2))) {
-            const index = placeOf[plain(emoji.drop === "🌹" ? "🌸" : emoji.drop)];
-            if (index !== undefined && drawable(index)) {
+            const index = emojiIndex(emoji.drop === "🌹" ? "🌸" : emoji.drop);
+            if (index >= 0) {
               const small = popSmall(
                 emoji.x + rand(-0.3, 0.3) * emoji.size,
                 emoji.y - emoji.size * 0.2,
@@ -11365,12 +11374,6 @@
         const newest = bigs[bigs.length - 1];
         const hit = Math.max(emoji.pokeAt ?? -9, emoji.joltAt ?? -9, emoji.wetAt ?? -9);
         const quiet = performance.now() > idleAt;
-        function become(glyph) {
-          const i = placeOf[plain(glyph)];
-          if (i !== undefined && drawable(i)) {
-            emoji.index = i;
-          }
-        }
         switch (emoji.mode) {
           case "hello":
           case "watch": // eyes on whatever came last
@@ -11390,7 +11393,7 @@
             }
             break;
           case "laugh": // that tickles!
-            become(emoji.cat ? "😹" : "😂");
+            swapTo(emoji, emoji.cat ? "😹" : "😂");
             emoji.rotation = 0.2 * Math.sin(modeTime * 20);
             emoji.lift = Math.abs(Math.sin(modeTime * 10)) * emoji.size * 0.05;
             if (once(emoji, "ha")) {
@@ -11401,7 +11404,7 @@
             }
             break;
           case "doze": // a yawn, then fast asleep
-            become(modeTime < 1.2 ? "🥱" : "😴");
+            swapTo(emoji, modeTime < 1.2 ? "🥱" : "😴");
             emoji.rotation = modeTime < 1.2 ? 0 : 0.15 * Math.min(1, modeTime - 1.2);
             if (once(emoji, "yawn")) {
               sound("yawn", 4, 0.4 * emoji.loud, panAt(emoji.x), 0, true);
@@ -11410,7 +11413,7 @@
               puff(emoji, "💤", 1);
             }
             if (!quiet || (t - hit < 0.2 && t - hit >= 0)) {
-              become(emoji.cat ? "😸" : "😃");
+              swapTo(emoji, emoji.cat ? "😸" : "😃");
               poke(emoji);
               does(emoji, "watch");
             }
@@ -11438,16 +11441,16 @@
           emoji.dx = Math.sin(t * 1.5 + emoji.born) * shortSide * 0.03;
           if (emoji.broken && modeTime > 1 && once(emoji, "mend")) {
             // a broken heart gets mended, then whole again
-            const i = placeOf[plain("❤️‍🩹")];
-            if (i !== undefined && drawable(i)) {
+            const i = emojiIndex("❤️‍🩹");
+            if (i >= 0) {
               emoji.index = i;
               poke(emoji);
               sound("glass", 6, 0.4 * emoji.loud, panAt(emoji.x), 0, true);
             }
           }
           if (emoji.broken && modeTime > 2.2 && once(emoji, "whole")) {
-            const j = placeOf[plain("❤️")];
-            if (j !== undefined && drawable(j)) {
+            const j = emojiIndex("❤️");
+            if (j >= 0) {
               emoji.index = j;
               poke(emoji);
               sparkle(emoji.x, emoji.y, "#ff8ab0", 10);
@@ -12743,8 +12746,8 @@
             emoji.flips++;
             emoji.rotation = 0;
             emoji.flips = 0;
-            i = placeOf[plain(ALL[emoji.index].glyph) === "⌛" ? "⏳" : "⌛"];
-            if (i !== undefined && drawable(i)) {
+            i = emojiIndex(plain(ALL[emoji.index].glyph) === "⌛" ? "⏳" : "⌛");
+            if (i >= 0) {
               emoji.index = i;
             }
             say(emoji, "block", 0.4);
@@ -12779,7 +12782,7 @@
   ];
   function tile(emoji, i, x, y, size) {
     // a letter, number or shape that stays as long as emoji does
-    if (i === undefined || !drawable(i)) {
+    if (i === undefined || i < 0 || !drawable(i)) {
       return null;
     }
     const small = popSmall(x, y, i, 0, 0, 60, size);
@@ -12879,7 +12882,7 @@
             if (modeTime > 0.5 && step < 5 && counts(emoji, step)) {
               const numberTile = tile(
                 emoji,
-                placeOf[plain(NUMBERS[step])],
+                emojiIndex(NUMBERS[step]),
                 x0 + step * gap,
                 emoji.y + emoji.size * 0.7,
                 shortSide * 0.09
@@ -12912,7 +12915,7 @@
               list.forEach((glyph, k) => {
                 const thing = tile(
                   emoji,
-                  placeOf[plain(glyph)],
+                  emojiIndex(glyph),
                   x0 + k * gap,
                   emoji.y + emoji.size * 0.7,
                   shortSide * 0.07
@@ -12997,18 +13000,7 @@
   // these ways instead (each group's "more" list says which suit it).
   // Everything they leave behind, a puff, a splash or a twinkle, is an
   // emoji too.
-  let indexByGlyph = null;
-  function emojiIndex(glyph) {
-    // where an emoji is in ALL, or -1 if the device can't draw it
-    if (!indexByGlyph) {
-      indexByGlyph = {};
-      ALL.forEach((entry, i) => {
-        indexByGlyph[entry.glyph] = i;
-      });
-    }
-    const i = indexByGlyph[glyph];
-    return i !== undefined && drawable(i) ? i : -1;
-  }
+
   // A little emoji that drifts and slows, grows or shrinks, then fades.
   function drift(glyph, x, y, vx, vy, life, size, fall, grow) {
     const i = emojiIndex(glyph);
