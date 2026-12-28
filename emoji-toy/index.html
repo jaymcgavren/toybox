@@ -73,18 +73,21 @@
   var OLD_GROUPS   = 1;      // groups (an emoji and all it brought) that stay when a new one pops; older ones leave
   var LEAVE        = 0.4;    // seconds they take to fade away
   var MAX_SMALL    = 90;     // small emoji at once
+  var MAX_BITS     = 120;    // sparkles, puffs and drops at once; the oldest make way
   var SHOW_EVERY   = 12;     // every this many taps, a parade, shower or ring
   var VOLUME       = 0.75;   // overall loudness, 0 to 1
   var FRIEND_LEVEL = 0.35;   // the twinkle of the neighbors, compared with a tap
   var OLD_MOVE     = 0.4;    // how often a tapped emoji moves its group's own way, not one of its others
   var ADJ_SHARE    = 0.04;   // how often a tapped emoji is sparkling, sleepy, hungry... (see ADJ)
   var IDLE_LEVEL   = 0.6;    // emoji that pop by themselves are a little quieter
-  var MAX_VOICES   = 14;     // sounds at once
+  var MAX_VOICES   = 8;      // sounds at once
   var IDLE_MS      = 4000;   // after this long without a tap, emoji pop by themselves
   var IDLE_GAP     = [2.2, 4.0];  // seconds between pops when nobody taps
   var LAND_MS      = 400;    // a hand may take this long to settle on the screen
   var REST_MS      = 700;    // a touch held this long is a resting hand
   var HAND_R       = 0.08;   // emoji drift out of the way of a resting hand this big (x S)
+  var BLOW_MS      = 500;    // a finger held still this long on an emoji starts blowing it up
+  var BLOW_MAX     = 2.2;    // it pops at this many times its size
   var FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif';
 
   var KEPT = "smileys-emotion:😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 🫫 😉 😊 😇|🥰 😍 🤩 😘 😗 ☺! 😚 😙 🥲|😋 😛 😜 🤪 😝 🤑|🤗 🤭 🫢 🫣 🤫 🤔 🫡|🤐 🤨 😐 😑 😶 🫥 😶~🌫! 😏 😒 🙄 😬 😮~💨 🤥 🫨 🙂~↔! 🙂~↕!|😌 😔 😪 🤤 😴 🫩|😷 🤒 🤕 🤧 🥵 🥶 🥴 😵 😵~💫|🤠 🥳 🥸|😎 🤓 🧐|😕 🫤 😟 🙁 ☹! 😮 😯 😲 😳 🫪 🥺 🥹 😦 😧 😰 😥 😢 😭 😖 😣 😞 😓 😩 😫 🥱|😤|💩 👾 🤖|😺 😸 😹 😻 😼 😽 🙀 😿 😾|🙈 🙉 🙊|💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣! 💔 ❤!~🔥 ❤!~🩹 ❤! 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍|💋 💯 💢 💥 💫 💨 🕳! 💬 🗨! 🗯! 💭 💤;people-body:👋% 🤚% 🖐!% ✋% 🖖% 🫱% 🫲% 🫳% 🫴% 🫷% 🫸%|👌% 🤌% 🤏% ✌!% 🤞% 🫰% 🤟% 🤘% 🤙%|👈% 👉% 👆% 👇% ☝!% 🫵%|👍% 👎% 🫹% 🫺% ✊% 🤛% 🤜%|👏% 🙌% 🫶% 👐% 🤲% 🤝 🤝v 🤝w 🤝x 🤝y 🤝z 🫱v~🫲w 🫱v~🫲x 🫱v~🫲y 🫱v~🫲z 🫱w~🫲v 🫱w~🫲x 🫱w~🫲y 🫱w~🫲z 🫱x~🫲v 🫱x~🫲w 🫱x~🫲y 🫱x~🫲z 🫱y~🫲v 🫱y~🫲w 🫱y~🫲x 🫱y~🫲z 🫱z~🫲v 🫱z~🫲w 🫱z~🫲x 🫱z~🫲y 🙏%|✍!% 💅% 🤳%|💪% 🦾 🦿 🦵% 🦶% 👂% 🦻% 👃% 🦷 🦴 👀 👅 👄|👶% 🧒% 👦% 👧% 🧑% 👱% 👨% 🧔% 🧔~♂!% 🧔~♀!% 👨~🦰% 👨~🦱% 👨~🦳% 👨~🦲% 👩% 👩~🦰% 🧑~🦰% 👩~🦱% 🧑~🦱% 👩~🦳% 🧑~🦳% 👩~🦲% 🧑~🦲% 👱~♀!% 👱~♂!% 🧓% 👴% 👵%|🙍% 🙍~♂!% 🙍~♀!% 🙎% 🙎~♂!% 🙎~♀!% 🙅% 🙅~♂!% 🙅~♀!% 🙆% 🙆~♂!% 🙆~♀!% 💁% 💁~♂!% 💁~♀!% 🙋% 🙋~♂!% 🙋~♀!% 🧏% 🧏~♂!% 🧏~♀!% 🙇% 🙇~♂!% 🙇~♀!% 🤦% 🤦~♂!% 🤦~♀!% 🤷% 🤷~♂!% 🤷~♀!%|🧑~⚕!% 👨~⚕!% 👩~⚕!% 🧑~🎓% 👨~🎓% 👩~🎓% 🧑~🏫% 👨~🏫% 👩~🏫% 🧑~⚖!% 👨~⚖!% 👩~⚖!% 🧑~🌾% 👨~🌾% 👩~🌾% 🧑~🍳% 👨~🍳% 👩~🍳% 🧑~🔧% 👨~🔧% 👩~🔧% 🧑~🏭% 👨~🏭% 👩~🏭% 🧑~💼% 👨~💼% 👩~💼% 🧑~🔬% 👨~🔬% 👩~🔬% 🧑~💻% 👨~💻% 👩~💻% 🧑~🎤% 👨~🎤% 👩~🎤% 🧑~🎨% 👨~🎨% 👩~🎨% 🧑~✈!% 👨~✈!% 👩~✈!% 🧑~🚀% 👨~🚀% 👩~🚀% 🧑~🚒% 👨~🚒% 👩~🚒% 👮% 👮~♂!% 👮~♀!% 🕵!% 🕵!~♂!% 🕵!~♀!% 💂% 💂~♂!% 💂~♀!% 🥷% 👷% 👷~♂!% 👷~♀!% 🫅% 🤴% 👸% 👳% 👳~♂!% 👳~♀!% 👲% 🧕% 🤵% 🤵~♂!% 🤵~♀!% 👰% 👰~♂!% 👰~♀!% 🤰% 🫃% 🫄% 🤱% 👩~🍼% 👨~🍼% 🧑~🍼%|👼% 🎅% 🤶% 🧑~🎄% 🦸% 🦸~♂!% 🦸~♀!% 🧙% 🧙~♂!% 🧙~♀!% 🧚% 🧚~♂!% 🧚~♀!% 🧜% 🧜~♂!% 🧜~♀!% 🧝% 🧝~♂!% 🧝~♀!% 🧞 🧞~♂! 🧞~♀!|💆% 💆~♂!% 💆~♀!% 💇% 💇~♂!% 💇~♀!% 🚶% 🚶~♂!% 🚶~♀!% 🚶~➡!% 🚶~♀!~➡!% 🚶~♂!~➡!% 🧍% 🧍~♂!% 🧍~♀!% 🧎% 🧎~♂!% 🧎~♀!% 🧎~➡!% 🧎~♀!~➡!% 🧎~♂!~➡!% 🧑~🦯% 🧑~🦯~➡!% 👨~🦯% 👨~🦯~➡!% 👩~🦯% 👩~🦯~➡!% 🧑~🦼% 🧑~🦼~➡!% 👨~🦼% 👨~🦼~➡!% 👩~🦼% 👩~🦼~➡!% 🧑~🦽% 🧑~🦽~➡!% 👨~🦽% 👨~🦽~➡!% 👩~🦽% 👩~🦽~➡!% 🏃% 🏃~♂!% 🏃~♀!% 🏃~➡!% 🏃~♀!~➡!% 🏃~♂!~➡!% 🧑~🩰% 💃% 🕺% 🕴!% 👯 👯v 👯w 👯x 👯y 👯z 🧑v~🐰~🧑w 🧑v~🐰~🧑x 🧑v~🐰~🧑y 🧑v~🐰~🧑z 🧑w~🐰~🧑v 🧑w~🐰~🧑x 🧑w~🐰~🧑y 🧑w~🐰~🧑z 🧑x~🐰~🧑v 🧑x~🐰~🧑w 🧑x~🐰~🧑y 🧑x~🐰~🧑z 🧑y~🐰~🧑v 🧑y~🐰~🧑w 🧑y~🐰~🧑x 🧑y~🐰~🧑z 🧑z~🐰~🧑v 🧑z~🐰~🧑w 🧑z~🐰~🧑x 🧑z~🐰~🧑y 👯~♂! 👨v~🐰~👨w 👨v~🐰~👨x 👨v~🐰~👨y 👨v~🐰~👨z 👨w~🐰~👨v 👨w~🐰~👨x 👨w~🐰~👨y 👨w~🐰~👨z 👨x~🐰~👨v 👨x~🐰~👨w 👨x~🐰~👨y 👨x~🐰~👨z 👨y~🐰~👨v 👨y~🐰~👨w 👨y~🐰~👨x 👨y~🐰~👨z 👨z~🐰~👨v 👨z~🐰~👨w 👨z~🐰~👨x 👨z~🐰~👨y 👯v~♂! 👯w~♂! 👯x~♂! 👯y~♂! 👯z~♂! 👯~♀! 👩v~🐰~👩w 👩v~🐰~👩x 👩v~🐰~👩y 👩v~🐰~👩z 👩w~🐰~👩v 👩w~🐰~👩x 👩w~🐰~👩y 👩w~🐰~👩z 👩x~🐰~👩v 👩x~🐰~👩w 👩x~🐰~👩y 👩x~🐰~👩z 👩y~🐰~👩v 👩y~🐰~👩w 👩y~🐰~👩x 👩y~🐰~👩z 👩z~🐰~👩v 👩z~🐰~👩w 👩z~🐰~👩x 👩z~🐰~👩y 👯v~♀! 👯w~♀! 👯x~♀! 👯y~♀! 👯z~♀! 🧖% 🧖~♂!% 🧖~♀!% 🧗% 🧗~♂!% 🧗~♀!%|🏇% ⛷! 🏂% 🏌!% 🏌!~♂!% 🏌!~♀!% 🏄% 🏄~♂!% 🏄~♀!% 🚣% 🚣~♂!% 🚣~♀!% 🏊% 🏊~♂!% 🏊~♀!% ⛹!% ⛹!~♂!% ⛹!~♀!% 🏋!% 🏋!~♂!% 🏋!~♀!% 🚴% 🚴~♂!% 🚴~♀!% 🚵% 🚵~♂!% 🚵~♀!% 🤸% 🤸~♂!% 🤸~♀!% 🤼 🤼v 🤼w 🤼x 🤼y 🤼z 🧑v~🫯~🧑w 🧑v~🫯~🧑x 🧑v~🫯~🧑y 🧑v~🫯~🧑z 🧑w~🫯~🧑v 🧑w~🫯~🧑x 🧑w~🫯~🧑y 🧑w~🫯~🧑z 🧑x~🫯~🧑v 🧑x~🫯~🧑w 🧑x~🫯~🧑y 🧑x~🫯~🧑z 🧑y~🫯~🧑v 🧑y~🫯~🧑w 🧑y~🫯~🧑x 🧑y~🫯~🧑z 🧑z~🫯~🧑v 🧑z~🫯~🧑w 🧑z~🫯~🧑x 🧑z~🫯~🧑y 🤼~♂! 👨v~🫯~👨w 👨v~🫯~👨x 👨v~🫯~👨y 👨v~🫯~👨z 👨w~🫯~👨v 👨w~🫯~👨x 👨w~🫯~👨y 👨w~🫯~👨z 👨x~🫯~👨v 👨x~🫯~👨w 👨x~🫯~👨y 👨x~🫯~👨z 👨y~🫯~👨v 👨y~🫯~👨w 👨y~🫯~👨x 👨y~🫯~👨z 👨z~🫯~👨v 👨z~🫯~👨w 👨z~🫯~👨x 👨z~🫯~👨y 🤼v~♂! 🤼w~♂! 🤼x~♂! 🤼y~♂! 🤼z~♂! 🤼~♀! 👩v~🫯~👩w 👩v~🫯~👩x 👩v~🫯~👩y 👩v~🫯~👩z 👩w~🫯~👩v 👩w~🫯~👩x 👩w~🫯~👩y 👩w~🫯~👩z 👩x~🫯~👩v 👩x~🫯~👩w 👩x~🫯~👩y 👩x~🫯~👩z 👩y~🫯~👩v 👩y~🫯~👩w 👩y~🫯~👩x 👩y~🫯~👩z 👩z~🫯~👩v 👩z~🫯~👩w 👩z~🫯~👩x 👩z~🫯~👩y 🤼v~♀! 🤼w~♀! 🤼x~♀! 🤼y~♀! 🤼z~♀! 🤽% 🤽~♂!% 🤽~♀!% 🤾% 🤾~♂!% 🤾~♀!% 🤹% 🤹~♂!% 🤹~♀!%|🧘% 🧘~♂!% 🧘~♀!% 🛀% 🛌%|🧑~🤝~🧑 🧑v~🤝~🧑v 🧑v~🤝~🧑w 🧑v~🤝~🧑x 🧑v~🤝~🧑y 🧑v~🤝~🧑z 🧑w~🤝~🧑v 🧑w~🤝~🧑w 🧑w~🤝~🧑x 🧑w~🤝~🧑y 🧑w~🤝~🧑z 🧑x~🤝~🧑v 🧑x~🤝~🧑w 🧑x~🤝~🧑x 🧑x~🤝~🧑y 🧑x~🤝~🧑z 🧑y~🤝~🧑v 🧑y~🤝~🧑w 🧑y~🤝~🧑x 🧑y~🤝~🧑y 🧑y~🤝~🧑z 🧑z~🤝~🧑v 🧑z~🤝~🧑w 🧑z~🤝~🧑x 🧑z~🤝~🧑y 🧑z~🤝~🧑z 👭 👭v 👭w 👭x 👭y 👭z 👩v~🤝~👩w 👩v~🤝~👩x 👩v~🤝~👩y 👩v~🤝~👩z 👩w~🤝~👩v 👩w~🤝~👩x 👩w~🤝~👩y 👩w~🤝~👩z 👩x~🤝~👩v 👩x~🤝~👩w 👩x~🤝~👩y 👩x~🤝~👩z 👩y~🤝~👩v 👩y~🤝~👩w 👩y~🤝~👩x 👩y~🤝~👩z 👩z~🤝~👩v 👩z~🤝~👩w 👩z~🤝~👩x 👩z~🤝~👩y 👫 👫v 👫w 👫x 👫y 👫z 👩v~🤝~👨w 👩v~🤝~👨x 👩v~🤝~👨y 👩v~🤝~👨z 👩w~🤝~👨v 👩w~🤝~👨x 👩w~🤝~👨y 👩w~🤝~👨z 👩x~🤝~👨v 👩x~🤝~👨w 👩x~🤝~👨y 👩x~🤝~👨z 👩y~🤝~👨v 👩y~🤝~👨w 👩y~🤝~👨x 👩y~🤝~👨z 👩z~🤝~👨v 👩z~🤝~👨w 👩z~🤝~👨x 👩z~🤝~👨y 👬 👬v 👬w 👬x 👬y 👬z 👨v~🤝~👨w 👨v~🤝~👨x 👨v~🤝~👨y 👨v~🤝~👨z 👨w~🤝~👨v 👨w~🤝~👨x 👨w~🤝~👨y 👨w~🤝~👨z 👨x~🤝~👨v 👨x~🤝~👨w 👨x~🤝~👨y 👨x~🤝~👨z 👨y~🤝~👨v 👨y~🤝~👨w 👨y~🤝~👨x 👨y~🤝~👨z 👨z~🤝~👨v 👨z~🤝~👨w 👨z~🤝~👨x 👨z~🤝~👨y 💏 💏v 💏w 💏x 💏y 💏z 🧑v~❤!~💋~🧑w 🧑v~❤!~💋~🧑x 🧑v~❤!~💋~🧑y 🧑v~❤!~💋~🧑z 🧑w~❤!~💋~🧑v 🧑w~❤!~💋~🧑x 🧑w~❤!~💋~🧑y 🧑w~❤!~💋~🧑z 🧑x~❤!~💋~🧑v 🧑x~❤!~💋~🧑w 🧑x~❤!~💋~🧑y 🧑x~❤!~💋~🧑z 🧑y~❤!~💋~🧑v 🧑y~❤!~💋~🧑w 🧑y~❤!~💋~🧑x 🧑y~❤!~💋~🧑z 🧑z~❤!~💋~🧑v 🧑z~❤!~💋~🧑w 🧑z~❤!~💋~🧑x 🧑z~❤!~💋~🧑y 👩~❤!~💋~👨 👩v~❤!~💋~👨v 👩v~❤!~💋~👨w 👩v~❤!~💋~👨x 👩v~❤!~💋~👨y 👩v~❤!~💋~👨z 👩w~❤!~💋~👨v 👩w~❤!~💋~👨w 👩w~❤!~💋~👨x 👩w~❤!~💋~👨y 👩w~❤!~💋~👨z 👩x~❤!~💋~👨v 👩x~❤!~💋~👨w 👩x~❤!~💋~👨x 👩x~❤!~💋~👨y 👩x~❤!~💋~👨z 👩y~❤!~💋~👨v 👩y~❤!~💋~👨w 👩y~❤!~💋~👨x 👩y~❤!~💋~👨y 👩y~❤!~💋~👨z 👩z~❤!~💋~👨v 👩z~❤!~💋~👨w 👩z~❤!~💋~👨x 👩z~❤!~💋~👨y 👩z~❤!~💋~👨z 👨~❤!~💋~👨 👨v~❤!~💋~👨v 👨v~❤!~💋~👨w 👨v~❤!~💋~👨x 👨v~❤!~💋~👨y 👨v~❤!~💋~👨z 👨w~❤!~💋~👨v 👨w~❤!~💋~👨w 👨w~❤!~💋~👨x 👨w~❤!~💋~👨y 👨w~❤!~💋~👨z 👨x~❤!~💋~👨v 👨x~❤!~💋~👨w 👨x~❤!~💋~👨x 👨x~❤!~💋~👨y 👨x~❤!~💋~👨z 👨y~❤!~💋~👨v 👨y~❤!~💋~👨w 👨y~❤!~💋~👨x 👨y~❤!~💋~👨y 👨y~❤!~💋~👨z 👨z~❤!~💋~👨v 👨z~❤!~💋~👨w 👨z~❤!~💋~👨x 👨z~❤!~💋~👨y 👨z~❤!~💋~👨z 👩~❤!~💋~👩 👩v~❤!~💋~👩v 👩v~❤!~💋~👩w 👩v~❤!~💋~👩x 👩v~❤!~💋~👩y 👩v~❤!~💋~👩z 👩w~❤!~💋~👩v 👩w~❤!~💋~👩w 👩w~❤!~💋~👩x 👩w~❤!~💋~👩y 👩w~❤!~💋~👩z 👩x~❤!~💋~👩v 👩x~❤!~💋~👩w 👩x~❤!~💋~👩x 👩x~❤!~💋~👩y 👩x~❤!~💋~👩z 👩y~❤!~💋~👩v 👩y~❤!~💋~👩w 👩y~❤!~💋~👩x 👩y~❤!~💋~👩y 👩y~❤!~💋~👩z 👩z~❤!~💋~👩v 👩z~❤!~💋~👩w 👩z~❤!~💋~👩x 👩z~❤!~💋~👩y 👩z~❤!~💋~👩z 💑 💑v 💑w 💑x 💑y 💑z 🧑v~❤!~🧑w 🧑v~❤!~🧑x 🧑v~❤!~🧑y 🧑v~❤!~🧑z 🧑w~❤!~🧑v 🧑w~❤!~🧑x 🧑w~❤!~🧑y 🧑w~❤!~🧑z 🧑x~❤!~🧑v 🧑x~❤!~🧑w 🧑x~❤!~🧑y 🧑x~❤!~🧑z 🧑y~❤!~🧑v 🧑y~❤!~🧑w 🧑y~❤!~🧑x 🧑y~❤!~🧑z 🧑z~❤!~🧑v 🧑z~❤!~🧑w 🧑z~❤!~🧑x 🧑z~❤!~🧑y 👩~❤!~👨 👩v~❤!~👨v 👩v~❤!~👨w 👩v~❤!~👨x 👩v~❤!~👨y 👩v~❤!~👨z 👩w~❤!~👨v 👩w~❤!~👨w 👩w~❤!~👨x 👩w~❤!~👨y 👩w~❤!~👨z 👩x~❤!~👨v 👩x~❤!~👨w 👩x~❤!~👨x 👩x~❤!~👨y 👩x~❤!~👨z 👩y~❤!~👨v 👩y~❤!~👨w 👩y~❤!~👨x 👩y~❤!~👨y 👩y~❤!~👨z 👩z~❤!~👨v 👩z~❤!~👨w 👩z~❤!~👨x 👩z~❤!~👨y 👩z~❤!~👨z 👨~❤!~👨 👨v~❤!~👨v 👨v~❤!~👨w 👨v~❤!~👨x 👨v~❤!~👨y 👨v~❤!~👨z 👨w~❤!~👨v 👨w~❤!~👨w 👨w~❤!~👨x 👨w~❤!~👨y 👨w~❤!~👨z 👨x~❤!~👨v 👨x~❤!~👨w 👨x~❤!~👨x 👨x~❤!~👨y 👨x~❤!~👨z 👨y~❤!~👨v 👨y~❤!~👨w 👨y~❤!~👨x 👨y~❤!~👨y 👨y~❤!~👨z 👨z~❤!~👨v 👨z~❤!~👨w 👨z~❤!~👨x 👨z~❤!~👨y 👨z~❤!~👨z 👩~❤!~👩 👩v~❤!~👩v 👩v~❤!~👩w 👩v~❤!~👩x 👩v~❤!~👩y 👩v~❤!~👩z 👩w~❤!~👩v 👩w~❤!~👩w 👩w~❤!~👩x 👩w~❤!~👩y 👩w~❤!~👩z 👩x~❤!~👩v 👩x~❤!~👩w 👩x~❤!~👩x 👩x~❤!~👩y 👩x~❤!~👩z 👩y~❤!~👩v 👩y~❤!~👩w 👩y~❤!~👩x 👩y~❤!~👩y 👩y~❤!~👩z 👩z~❤!~👩v 👩z~❤!~👩w 👩z~❤!~👩x 👩z~❤!~👩y 👩z~❤!~👩z 👨~👩~👦 👨~👩~👧 👨~👩~👧~👦 👨~👩~👦~👦 👨~👩~👧~👧 👨~👨~👦 👨~👨~👧 👨~👨~👧~👦 👨~👨~👦~👦 👨~👨~👧~👧 👩~👩~👦 👩~👩~👧 👩~👩~👧~👦 👩~👩~👦~👦 👩~👩~👧~👧 👨~👦 👨~👦~👦 👨~👧 👨~👧~👦 👨~👧~👧 👩~👦 👩~👦~👦 👩~👧 👩~👧~👦 👩~👧~👧|🗣! 👤 👥 🫂 👪 🧑~🧑~🧒 🧑~🧑~🧒~🧒 🧑~🧒 🧑~🧒~🧒 👣 🫆;component:v w x y z|🦰 🦱 🦳 🦲;animals-nature:🐵 🐒 🦍 🦧 🐶 🐕 🦮 🐕~🦺 🐩 🦊 🦝 🐱 🐈 🐈~⬛ 🦁 🐯 🐅 🐆 🐴 🫎 🫏 🐎 🦄 🦓 🦌 🦬 🐮 🐂 🐃 🐄 🐷 🐖 🐗 🐽 🐏 🐑 🐐 🐪 🐫 🦙 🦒 🐘 🦣 🦏 🦛 🐭 🐁 🐀 🐹 🐰 🐇 🐿! 🦫 🦔 🐻 🐻~❄! 🐨 🐼 🦥 🦦 🦨 🦘 🦡 🐾|🦃 🐔 🐓 🐣 🐤 🐥 🐦 🐧 🕊! 🦅 🦆 🦢 🦉 🦤 🪶 🦩 🦚 🦜 🪽 🐦~⬛ 🪿 🐦~🔥|🐸|🐢 🦎 🦕 🦖|🐳 🐋 🐬 🫍 🦭 🐟 🐠 🐡 🐙 🐚 🪸 🪼 🦀 🦞 🦐 🦑 🦪|🐌 🦋 🫌 🐛 🐜 🐝 🪲 🐞 🦗|💐 🌸 💮 🪷 🏵! 🌹 🥀 🌺 🌻 🌼 🌷 🪻|🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘! 🍀 🍁 🍂 🍃 🪹 🪺 🍄 🪾;food-drink:🍇 🍈 🍉 🍊 🍋 🍋~🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍒 🍓 🫐 🥝 🍅 🫒 🥥|🥑 🥔 🥕 🌽 🌶! 🫑 🥒 🫝 🥬 🥦 🧄 🧅 🥜 🫘 🌰 🫚 🫛 🍄~🟫 🫜|🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🧀 🍖 🍗 🥩 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🫔 🥙 🧆 🥚 🍳 🥘 🍲 🫕 🥣 🥗 🍿 🧈 🧂 🥫|🍱 🍘 🍙 🍚 🍛 🍜 🍝 🍠 🍢 🍣 🍤 🍥 🥮 🍡 🥟 🥠 🥡|🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯|🍼 🥛 ☕ 🫖 🍵 🫗 🥤 🧋 🧃 🧉 🧊|🥢 🍽! 🍴 🥄 🫙 🏺;travel-places:🌍 🌎 🌏 🌐 🗺! 🗾 🧭|🏔! ⛰! 🗻 🏕! 🏖! 🏜! 🏝! 🏞!|🏟! 🏛! 🏗! 🧱 🪨 🪵 🛖 🏘! 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽|⛪ 🕌 🛕 🕍 ⛩! 🕋|⛲ ⛺ 🌁 🌃 🏙! 🌄 🌅 🌆 🌇 🌉 ♨! 🎠 🛝 🎡 🎢 💈 🎪|🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚎 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎! 🏍! 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 🛣! 🛤! 🛢! ⛽ 🛞 🚨 🚥 🚦 🛑|🛙 ⚓ 🛟 ⛵ 🛶 🚤 🛳! ⛴! 🛥! 🚢|✈! 🛩! 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🛰! 🚀 🛸|🛎! 🧳|⌛ ⏳ ⌚ ⏰ ⏱! ⏲! 🕰! 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦|🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌡! ☀! 🌝 🌞 🪐 ⭐ 🌟 🌠 🌌 ☁! ⛅ ⛈! 🌤! 🌥! 🌦! 🌧! 🌨! 🌩! 🌫! 🌬! 🌀 🌈 🌂 ☂! ☔ ⛱! ❄! ☃! ⛄ ☄! 🪋 🔥 💧 🌊;activities:🎃 🎄 🎆 🎇 🧨 ✨ 🎈 🎉 🎊 🎋 🎍 🎎 🎏 🎐 🎑 🧧 🎀 🎁 🎗! 🎟! 🎫|🎖! 🏆 🏅 🥇 🥈 🥉|⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥋 🥅 ⛳ ⛸! 🎣 🤿 🎽 🎿 🛷 🥌|🎯 🪀 🪁 🎱 🔮 🪄 🎮 🕹! 🎲 🧩 🧸 🪅 🪩 🪆 ♠! ♥! ♦! ♣! ♟! 🃏 🀄 🎴|🎭 🖼! 🎨 🧵 🪡 🧶 🪢;objects:👓 🕶! 🥽 🥼 🦺 👔 👕 👖 🧣 🧤 🧥 🧦 👗 👘 🥻 🩱 🩲 🩳 👙 👚 🪭 👛 👜 👝 🛍! 🎒 🩴 👞 👟 🥾 🥿 👠 👡 🩰 👢 🪮 👑 👒 🎩 🎓 🧢 🪖 ⛑! 📿 💄 💍 💎|🔇 🔈 🔉 🔊 📢 📣 📯 🔔 🔕|🎼 🎵 🎶 🎙! 🎚! 🎛! 🎤 🎧 📻|🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉|📱 📲 ☎! 📞 📟 📠|🔋 🪫 🔌 💻 🖥! 🖨! ⌨! 🖱! 🖲! 💽 💾 💿 📀 🧮|🎥 🎞! 📽! 🎬 📺 📷 📸 📹 📼 🔍 🔎 🕯! 💡 🔦 🏮 🪔|📔 📕 📖 📗 📘 📙 📚 📓 📒 📃 📜 📄 📰 🗞! 📑 🔖 🏷!|🪙 💰 🪎 💴 💵 💶 💷 💸 💳 🧾 💹|✉! 📧 📨 📩 📤 📥 📦 📫 📪 📬 📭 📮 🗳!|✏! ✒! 🖋! 🖊! 🖌! 🖍! 📝 🪌|💼 📁 📂 🗂! 📅 📆 🗒! 🗓! 📇 📈 📉 📊 📋 📎 🖇! 📏 📐 ✂! 🗃! 🗄! 🗑!|🔒 🔓 🔏 🔐 🔑 🗝!|🪍 🔨 ⛏! ⚒! 🛠! 🪃 🛡! 🪚 🔧 🪛 🔩 ⚙! 🗜! ⚖! 🦯 🔗 ⛓!~💥 ⛓! 🪝 🧰 🧲 🪜 🪏|⚗! 🧪 🧫 🧬 🔬 🔭 📡|🩹 🩼 🩺|🚪 🛗 🪞 🪟 🛏! 🛋! 🪑 🚽 🪠 🚿 🛁 🪤 🪒 🧴 🧷 🧹 🧺 🧻 🪣 🧼 🫧 🪥 🧽 🧯 🛒|🧿 🪬 🗿 🪧 🪪;symbols:🏧 🚮 🚰 ♿ 🚹 🚺 🚻 🚼 🚾 🛂 🛃 🛄 🛅|🚸 ⛔ 🚫 🚳 🚯 🚱 🚷 📵|⬆! ↗! ➡! ↘! ⬇! ↙! ⬅! ↖! ↕! ↔! ↩! ↪! ⤴! ⤵! 🔃 🔄 🔙 🔚 🔛 🔜 🔝|🛐 ⚛! 🕉! ✡! ☸! ☯! ✝! ☦! ☪! ☮! 🕎 🔯 🪯|♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎|🔀 🔁 🔂 ▶! ⏩ ⏭! ⏯! ◀! ⏪ ⏮! 🔼 ⏫ 🔽 ⏬ ⏸! ⏹! ⏺! ⏏! 🎦 🔅 🔆 📶 🛜 📳 📴|♀! ♂! ⚧!|✖! ➕ ➖ ➗ 🟰 ♾!|‼! ⁉! ❓ ❔ ❕ ❗ 〰!|💱 💲|⚕! ♻! ⚜! 🔱 📛 🔰 ⭕ ✅ ☑! ✔! ❌ ❎ ➰ ➿ 〽! ✳! ✴! ❇! ©! ®! ™! 🫟|#!⃣ *!⃣ 0!⃣ 1!⃣ 2!⃣ 3!⃣ 4!⃣ 5!⃣ 6!⃣ 7!⃣ 8!⃣ 9!⃣ 🔟|🔠 🔡 🔢 🔣 🔤 🅰! 🆎 🅱! 🆑 🆒 🆓 ℹ! 🆔 Ⓜ! 🆕 🆖 🅾! 🆗 🅿! 🆘 🆙 🆚 🈁 🈂! 🈷! 🈶 🈯 🉐 🈹 🈚 🈲 🉑 🈸 🈴 🈳 ㊗! ㊙! 🈺 🈵|🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼! ◻! ◾ ◽ ▪! ▫! 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲;flags:🏁 🚩 🎌 🏴 🏳! 🏳!~🌈 🏳!~⚧!|AC AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CP CQ CR CU CV CW CX CY CZ DE DG DJ DK DM DO DZ EA EC EE EG EH ER ES ET EU FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU IC ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TA TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM UN US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW|🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿";
@@ -303,7 +306,7 @@
   function voice(len, spare) {
     var t = audioCtx.currentTime;
     voices = voices.filter(function (v) { return v.end > t; });
-    if (voices.length >= MAX_VOICES - (spare ? 4 : 0)) {
+    if (voices.length >= MAX_VOICES - (spare ? 3 : 0)) {
       if (spare) return null;
       var old = voices.shift();
       old.g.gain.cancelScheduledValues(t);
@@ -314,13 +317,6 @@
     var v = { g: g, end: t + len };
     voices.push(v);
     return v;
-  }
-  function panned(node, pan) {
-    if (!audioCtx.createStereoPanner || !pan) return node;
-    var p = audioCtx.createStereoPanner();
-    p.pan.value = clamp(pan, -1, 1) * 0.6;
-    node.connect(p);
-    return p;
   }
   // One oscillator through an envelope: up in a, then dying away over d.
   function tone(v, type, f, t, a, peak, d, bend) {
@@ -383,13 +379,13 @@
   };
   var LENGTH = { boing: 1.2, kalimba: 1.6, chirp: 0.6, pluck: 0.9, toot: 1.4, bell: 2.4, block: 0.3, glass: 2, fanfare: 1.2, twinkle: 0.5, pop: 0.6 };
   var SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];  // two octaves of a five-note scale
-  function sound(name, step, loud, pan, delay, spare) {
+  function sound(name, step, loud, pan, delay, spare) {  // pan is no longer used: every sound plays in the middle
     if (!audioOn() || loud <= 0) return;
     var v = voice(LENGTH[name] + (delay || 0), spare);
     if (!v) return;
     var t = audioCtx.currentTime + 0.005 + (delay || 0);
     v.g.gain.setValueAtTime(loud, t);
-    panned(v.g, pan).connect(master);
+    v.g.connect(master);
     VOICES[name](v, 262 * Math.pow(2, SCALE[clamp(step, 0, SCALE.length - 1)] / 12), t);
   }
   function stepAt(y) { return Math.round((1 - clamp(y / H, 0, 1)) * (SCALE.length - 1)); }
@@ -401,7 +397,7 @@
   var canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
   var W = 0, H = 0, S = 0, DPR = 1;
   function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5);  // sharper than this costs a lot of drawing
     W = window.innerWidth; H = window.innerHeight; S = Math.min(W, H);
     canvas.width = Math.round(W * DPR);
     canvas.height = Math.round(H * DPR);
@@ -440,6 +436,7 @@
       if (MOVES[o.move].start) MOVES[o.move].start(o, o.size);
     }
     if (o.adj) { o.life *= o.adj.speed || 1; if (o.adj.start) o.adj.start(o); }
+    lookAt(o, now);
     bigs.push(o);
     bgTo = g.bg;
     return o;
@@ -454,11 +451,12 @@
     return o;
   }
   function sparkle(x, y, color, n) {
+    n = Math.ceil(n / 2);  // half as many as asked for, to save drawing
     for (var k = 0; k < n; k++) {
       var a = rand(0, TAU), sp = S * rand(0.3, 0.8);
       bits.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.4, 0.8), age: 0, r: S * rand(0.006, 0.012), c: color });
     }
-    if (bits.length > 400) bits.splice(0, bits.length - 400);
+    if (bits.length > MAX_BITS) bits.splice(0, bits.length - MAX_BITS);
   }
   // A sparkle, a puff or a drop is drawn as a small emoji: the colored
   // circle nearest its color, or ✨ for white and pale colors.
@@ -487,8 +485,15 @@
   }
 
   // Only the newest groups stay, so the screen is easy to follow.
+  // One that's being played with joins the newest group, along with what it
+  // carries and brought, so it stays.
+  function renew(o) {
+    o.group = newest;
+    smalls.forEach(function (p) { if ((p.heldBy === o || p.owner === o || p.tagOf === o) && !p.leaveAt) p.group = newest; });
+  }
   function clearOld() {
     var now = clock();
+    bigs.forEach(function (o) { if (o.grab) renew(o); });  // not one a finger is holding
     bigs.forEach(function (o) { if (o.group < newest - OLD_GROUPS && !o.end) o.end = now; });
     smalls.forEach(function (o) { if (o.group < newest - OLD_GROUPS && !o.leaveAt) o.leaveAt = now + LEAVE; });
   }
@@ -598,7 +603,8 @@
   }
 
   function clock() { return performance.now() / 1000; }
-  function does(o, mode) { o.mode = mode; o.modeAt = clock(); o.count = 0; o.x1 = o.x; o.y1 = o.y; }
+  var modes = 0;  // counts them, so each has a number of its own
+  function does(o, mode) { o.mode = mode; o.modeNo = ++modes; o.modeAt = clock(); o.count = 0; o.x1 = o.x; o.y1 = o.y; }
   // True each time n goes up, for things that happen once per step or hop.
   function counts(o, n) { if (n < o.count) return false; o.count = n + 1; return true; }
   function say(o, name, loud, delay) {
@@ -686,6 +692,12 @@
     }
     if (p.also) p.also(p, t, dt);
     return t - p.born < p.life && p.left > 0.05;
+  }
+  // The nearest, and then the same one until it's off the list, so it
+  // doesn't dither between two that are about as near.
+  function aimAt(o, list) {
+    if (list.indexOf(o.aim) < 0) o.aim = nearest(o, list);
+    return o.aim;
   }
   function there(p) { return p && !p.gone; }
   function puff(o, e, n) {  // little emoji that float up from o
@@ -863,7 +875,7 @@
     step: function (o, u, dt, t) {
       var c, k, n;
       o.carrots = o.carrots.filter(there);
-      c = nearest(o, o.carrots);
+      c = aimAt(o, o.carrots);
       switch (o.mode) {
         case "hello":
           if (u > 0.5) does(o, "hops");
@@ -945,7 +957,7 @@
           k = u % 1.3;
           if (k < 0.8) {
             trot(o, u, 11, 0.04);
-            if (go(o, o.to.x, o.to.y, 0.2, dt)) o.to = spot(o, 0.2, 0.4);
+            if (go(o, o.to.x, o.to.y, 0.2, dt)) { o.to = spot(o, 0.2, 0.4); if (u > 4) does(o, "strut"); }  // or go() would give up on every place at once
           } else {
             o.rot = o.face * 0.4 * Math.abs(Math.sin((k - 0.8) / 0.5 * TAU));
             if (counts(o, Math.floor(u / 1.3))) say(o, "cluck", 0.5);
@@ -1387,7 +1399,7 @@
           if (u > 0.6) does(o, "amble");
           break;
         case "amble":  // slow, swaying steps
-          c = nearest(o, o.flowers);
+          c = aimAt(o, o.flowers);
           if (!c) { bringFlowers(o, 3); break; }
           o.rot = 0.05 * Math.sin(u * 4);
           o.lift = Math.abs(Math.sin(u * 4)) * o.size * 0.025;
@@ -2718,7 +2730,7 @@
           if (u > 0.4) does(o, "tiptoe");
           break;
         case "tiptoe":  // quick, light steps
-          c = o.flower = nearest(o, o.flowers.filter(function (f) { return !f.sniffed; }));
+          c = o.flower = aimAt(o, o.flowers.filter(function (f) { return !f.sniffed; }));
           if (!c) { bringFlowers(o, 3); break; }
           o.lift = Math.abs(Math.sin(u * 16)) * o.size * 0.04;
           if (reach(o, c, 0.3, dt)) does(o, "sniff");
@@ -3531,8 +3543,9 @@
   });
 
   // ---- Student: tosses a cap up and catches it, then reads a book ----
-  // True the first time it's asked in each mode.
-  function once(o, name) { o.done = o.done || {}; if (o.done[name] === o.modeAt) return false; o.done[name] = o.modeAt; return true; }
+  // True the first time it's asked in each mode. It goes by the mode's number,
+  // as modeAt moves every frame for one that's energetic or sleepy.
+  function once(o, name) { o.done = o.done || {}; if (o.done[name] === o.modeNo) return false; o.done[name] = o.modeNo; return true; }
   addVoice("page", 0.3, function (v, f, t) { hiss(v, t, 0.06, 0.25, "highpass", 3000); });
   function hissPage(o) { say(o, "page", 0.5); if (there(o.book)) poke(o.book); }
   act("student", "🧑~🎓 👨~🎓 👩~🎓", {
@@ -5407,6 +5420,7 @@
     }
   });
   function confetti(x, y, n) {  // a burst of little colored bits
+    n = Math.ceil(n / 2);
     for (var k = 0; k < n; k++) { var a = rand(0, TAU), sp = S * rand(0.2, 0.7); bits.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.8, 1.4), age: 0, r: S * rand(0.008, 0.014), c: pick(RAINBOW) }); }
   }
 
@@ -6234,7 +6248,7 @@
           gap = S * 0.11; x0 = clamp(o.x - 2 * gap, gap, W - gap * 5);
           if (u > 0.5 && n < 5 && counts(o, n)) { var c = tile(o, placeOf[plain(NUMBERS[n])], x0 + n * gap, o.y + o.size * 0.7, S * 0.09); if (c) { c.lift = S * 0.05; poke(c); o.tiles.push(c); } sound("kalimba", n * 2, 0.5 * o.loud, panAt(x0 + n * gap), 0, true); }
           o.tiles.forEach(function (p, k) { p.lift = Math.abs(Math.sin(t * 6 + k * 0.7)) * S * 0.03; });
-          if (u > 5) { o.tiles.forEach(function (p) { p.left = 0; }); o.tiles = []; o.modeAt = clock(); o.count = 0; }
+          if (u > 5) { o.tiles.forEach(function (p) { p.left = 0; }); o.tiles = []; o.modeNo = ++modes; o.modeAt = clock(); o.count = 0; }
           break;
         default:  // shapes line up in order, small to big or round the rainbow
           if (once(o, "row")) {
@@ -6720,7 +6734,7 @@
     var i = emojiIndex(e);
     if (i < 0) return null;
     var p = popSmall(o.x, o.y, i, 0, 0, 60, size);
-    p.rot = 0; p.spin = 0;
+    p.rot = 0; p.spin = 0; p.tagOf = o;
     p.step = function (p, t, dt) {
       if (o.end || o.gone) p.life = Math.min(p.life, t - p.born + 0.3);
       else place(p, o, t, dt);
@@ -7115,6 +7129,228 @@
     return list.length ? ADJ[pick(list)] : null;
   }
 
+  // ==================================================================
+  //  PLAYING WITH WHAT'S THERE
+  //  A tap on an emoji already on the screen plays with it, instead of
+  //  popping a new one. A tap on empty space still pops a new one.
+  // ==================================================================
+  function seenAt(o) {  // where o is drawn, which can be off its x and y while it hops or leans
+    var x = o.x, y = o.y;
+    if (o.act) { x += o.dx || 0; y += (1 - (o.sy || 1)) * o.size * 0.45 - (o.lift || 0); }
+    if (o.adj) { x += o.ax; y += o.ay; }
+    return { x: x, y: y };
+  }
+  function reachOf(o) {  // how far from its middle a finger still touches it
+    return o.size * 0.42 * (MOVES[o.move] ? Math.abs(o.ms) : 1) * (o.adj ? o.as : 1) * (o.puff || 1);
+  }
+  function bigAt(x, y) {  // the emoji on top at this spot, if any, in the order they're drawn
+    var order = bigs.filter(function (o) { return o.under; }).concat(
+      bigs.filter(function (o) { return !o.under && !o.top; }), bigs.filter(function (o) { return o.top; }));
+    for (var k = order.length - 1; k >= 0; k--) {
+      var o = order[k], p = seenAt(o);
+      if (!o.end && Math.hypot(p.x - x, p.y - y) < reachOf(o)) return o;
+    }
+    return null;
+  }
+  // A tap on it: it wobbles, hops, says its sound and gets on with what
+  // it's doing. Playing with it keeps it about a little longer.
+  function play(o) {
+    var t = clock(), step = stepAt(o.y) + (o.pitch || 0), pan = panAt(o.x);
+    o.pokeAt = t; o.hopAt = t; o.loud = 1;
+    o.life = Math.max(o.life, t - o.born + 3);
+    renew(o);
+    if (o.act && o.mode === "hello") o.modeAt -= 0.5;  // done saying hello sooner
+    function hear() {
+      sound(o.act ? o.act.voice : o.g.voice, step, 1, pan, 0);
+      sound("twinkle", randInt(4, 9), FRIEND_LEVEL, pan, 0.06, true);
+    }
+    if (audioCtx && !audioOn()) { waiting = { go: hear, at: performance.now() }; wakeAudio(); }
+    else hear();
+  }
+  function voiceOf(o) { return o.act ? o.act.voice : o.g.voice; }
+  function curious(o) {  // animals and people come to a resting hand; plants, flowers and things keep away
+    var f = FAMILIES[ALL[o.i].fam], first = ALL[f.items[0]].e;
+    return f.group === "people-body" || (f.group === "animals-nature" && first !== "\uD83D\uDC90" && first !== "\uD83C\uDF31");  // not 💐 or 🌱
+  }
+
+  // ---- Looking at a newcomer ----
+  // When an emoji pops, the others of its group turn to see it and give
+  // a little hop, the nearest first.
+  function lookAt(o, t) {
+    bigs.forEach(function (b) {
+      if (b.end || b.g !== o.g || b.grab) return;
+      var dx = o.x - b.x, d = Math.hypot(dx, o.y - b.y);
+      b.lookAt = b.hopAt = t + 0.1 + d / S * 0.15;
+      b.lookDir = dx > 0 ? 1 : -1;
+      if (b.act && Math.abs(dx) > S * 0.02) b.face = b.lookDir;
+    });
+  }
+
+  // ---- Bumping into each other ----
+  // Moving o also moves the points its move or act goes by, so it carries
+  // on from its new place instead of springing back.
+  var ANCHORS = [["x0", "y0"], ["x1", "y1"], ["cx", "cy"], ["px", "py"], ["hx", "hy"]];
+  function shove(o, dx, dy) {
+    o.x += dx; o.y += dy;
+    ANCHORS.forEach(function (a) { if (o[a[0]] !== undefined) { o[a[0]] += dx; o[a[1]] += dy; } });
+    if (o.move === "hop") o.ground += dy;
+    if (o.held) { o.held.x += dx; o.held.y += dy; }
+  }
+  function track(o, dt) {  // how fast it's going, smoothed, from where it was last frame
+    if (o.lx !== undefined && dt > 0) {
+      var k = Math.min(1, dt * 12), top = S * 4;
+      o.vxs += (clamp((o.x - o.lx) / dt, -top, top) - o.vxs) * k;
+      o.vys += (clamp((o.y - o.ly) / dt, -top, top) - o.vys) * k;
+    } else o.vxs = o.vys = 0;
+    o.lx = o.x; o.ly = o.y;
+  }
+  // Knocked along by a bump (or a throw), slowing down, off the edges.
+  function glide(o, dt, s) {
+    var g = o.glide, r = s * 0.45, k = Math.exp(-2.2 * dt), hit = false;
+    shove(o, g.vx * dt, g.vy * dt);
+    o.whirl = (o.whirl || 0) + g.spin * dt;
+    if ((o.x < r && g.vx < 0) || (o.x > W - r && g.vx > 0)) { g.vx = -g.vx * 0.6; hit = true; }
+    if ((o.y < r && g.vy < 0) || (o.y > H - r && g.vy > 0)) { g.vy = -g.vy * 0.6; hit = true; }
+    shove(o, clamp(o.x, r, W - r) - o.x, clamp(o.y, r, H - r) - o.y);
+    if (hit && Math.hypot(g.vx, g.vy) > S * 0.3) { o.pokeAt = clock(); sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0), 0.3 * o.loud, panAt(o.x), 0, true); }
+    g.vx *= k; g.vy *= k; g.spin *= k;
+    if (Math.hypot(g.vx, g.vy) < S * 0.04) o.glide = null;
+  }
+  function bump(o, p, nx, ny, closing, t) {  // o and p meet, going n from o to p
+    var mo = o.size * o.size, mp = p.size * p.size, j = Math.min(closing, S * 2) * 1.5;
+    [[o, -mp / (mo + mp)], [p, mo / (mo + mp)]].forEach(function (q) {
+      var b = q[0], g = b.glide || { vx: 0, vy: 0, spin: 0 }, v;
+      b.bumpAt = b.pokeAt = t;
+      if (b.grab) return;  // a finger holds it still
+      g.vx += nx * j * q[1]; g.vy += ny * j * q[1]; g.spin += q[1] * rand(2, 5) * (Math.random() < 0.5 ? -1 : 1);
+      v = Math.hypot(g.vx, g.vy);
+      if (v > S * 2) { g.vx *= S * 2 / v; g.vy *= S * 2 / v; }
+      b.glide = g;
+    });
+    sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0), 0.4 * o.loud, panAt(o.x), 0, true);
+    sound(voiceOf(p), stepAt(p.y) + (p.pitch || 0), 0.4 * p.loud, panAt(p.x), 0.07, true);
+    drift("\uD83D\uDCAB", (o.x + p.x) / 2, (o.y + p.y) / 2, 0, -S * 0.12, 0.6, 0.05);  // 💫
+  }
+  // ---- Carried by a finger, and thrown ----
+  // A finger that lands on an emoji holds it. Its own move or act waits
+  // while it's carried, and goes on from wherever it's let go. Let go
+  // while moving, it flies off and slows down.
+  function grab(h, o) {
+    var p = seenAt(o);
+    h.grab = o; h.ox = p.x - h.x; h.oy = p.y - h.y; h.trail = [{ x: h.x, y: h.y, at: h.since }];
+    h.sx = h.x; h.sy = h.y; h.stillAt = h.since; h.blowing = false;
+    o.grab = h; o.glide = null;
+  }
+  function carry(o, t, dt) {  // instead of its own move, while a finger holds it
+    var h = o.grab;
+    o.born += dt;  // its clocks wait, so it doesn't age while it's held
+    if (o.act) { o.modeAt += dt; o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1; o.under = o.top = false; }
+    if (o.held) o.held.at += dt;
+    var k = Math.min(1, dt * 25);
+    shove(o, (h.x + h.ox - o.x) * k, (h.y + h.oy - o.y) * k);
+    o.whirl = (o.whirl || 0) * Math.exp(-dt * 6);
+    // Held still, it starts to blow up like a balloon. Moving the finger stops it.
+    if (Math.hypot(h.x - h.sx, h.y - h.sy) > S * 0.04) { h.sx = h.x; h.sy = h.y; h.stillAt = t * 1000; h.blowing = false; }
+    else if (t * 1000 - h.stillAt > BLOW_MS) h.blowing = true;
+    if (h.blowing) inflate(o, t, dt);
+  }
+
+  // ---- Blown up like a balloon ----
+  function inflate(o, t, dt) {
+    o.puff = Math.min(BLOW_MAX, (o.puff || 1) + dt * 0.75);
+    var k = (o.puff - 1) / (BLOW_MAX - 1), n = Math.floor(k * 10);
+    if (n !== o.puffN) { o.puffN = n; sound("twinkle", n, 0.3, panAt(o.x), 0, true); }  // higher and higher
+    o.whirl = 0.12 * k * k * Math.sin(t * 40);  // trembles as it gets near
+    if (o.puff >= BLOW_MAX) blowUp(o, t);
+  }
+  function blowUp(o, t) {  // too big: it pops in a burst of its family
+    var f = ALL[o.i].fam, p = seenAt(o), pan = panAt(p.x), n = 10;
+    for (var k = 0; k < n; k++) {
+      var j = draw(f, false);
+      if (j < 0) break;
+      var a = k / n * TAU + rand(-0.2, 0.2), sp = S * rand(1.1, 1.6);
+      popSmall(p.x, p.y, j, Math.cos(a) * sp, Math.sin(a) * sp, rand(2, 2.8));
+    }
+    sparkle(p.x, p.y, o.g.dot, 24);
+    drift("\uD83D\uDCA5", p.x, p.y, 0, 0, 0.5, 0.2, 0, 0.5);  // 💥
+    sound("pop", 0, 1, pan, 0);
+    sound(voiceOf(o), stepAt(p.y) + (o.pitch || 0), 0.8, pan, 0.05, true);
+    for (var q = 0; q < 4; q++) sound("twinkle", randInt(4, 9), FRIEND_LEVEL, pan, 0.1 + q * 0.05, true);
+    if (o.adj && o.adj.leave) o.adj.leave(o, t);
+    o.popAt = o.end = t;
+    if (o.grab) { o.grab.grab = null; o.grab = null; }
+  }
+  function deflate(o, dt) {  // let go too soon: it goes back down with a pfft
+    if (o.puff > 1.25 && !o.pfft) {
+      o.pfft = true;
+      drift("\uD83D\uDCA8", o.x + o.size * 0.4, o.y + o.size * 0.2, S * 0.3, 0, 0.6, 0.06);  // 💨
+      sound(voiceOf(o), 0, 0.3 * o.loud, panAt(o.x), 0, true);
+    }
+    o.puff = 1 + (o.puff - 1) * Math.exp(-dt * 4);
+    if (o.puff < 1.01) { o.puff = 1; o.pfft = false; }
+  }
+  function release(h, fling) {
+    var o = h.grab, now = performance.now(), vx = 0, vy = 0;
+    h.grab = null;
+    if (!o || o.grab !== h) return;
+    o.grab = null;
+    var recent = h.trail.filter(function (q) { return now - q.at <= 120; });  // how the finger moved just now
+    if (recent.length > 1 && now - recent[recent.length - 1].at < 80) {
+      var gap = Math.max(16, now - recent[0].at) / 1000;
+      vx = (h.x - recent[0].x) / gap; vy = (h.y - recent[0].y) / gap;
+    }
+    var v = Math.hypot(vx, vy), top = S * 3.5;
+    o.pokeAt = clock();
+    if (!fling || v < S * 0.6) return;  // put down
+    if (v > top) { vx *= top / v; vy *= top / v; }
+    o.glide = { vx: vx, vy: vy, spin: clamp(vx / S, -3, 3) * 3 };
+    o.thrown = clock();
+    sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0) + 2, 0.5 * o.loud, panAt(o.x), 0, true);
+    sound("twinkle", 9, FRIEND_LEVEL, panAt(o.x), 0.05, true);
+  }
+
+  // ---- Twins merge ----
+  // Carried or thrown into another of its family, an emoji takes it in
+  // and grows, with a sparkle.
+  function byKid(o, t) { return !!o.grab || (!!o.glide && t - (o.thrown || -9) < 3); }
+  function merge(k, q, t) {
+    var p = seenAt(q), m = seenAt(k), x = (p.x + m.x) / 2, y = (p.y + m.y) / 2, pan = panAt(x);
+    if (q.adj && q.adj.leave) q.adj.leave(q, t);
+    if (q.grab) { q.grab.grab = null; q.grab = null; }
+    q.end = t; q.merge = k;
+    k.growFrom = k.size; k.growAt = t;
+    k.size = Math.min(S * BIG * 2, Math.sqrt(k.size * k.size + q.size * q.size));  // as big as the two together
+    k.life = Math.max(k.life, t - k.born + 4);
+    k.pokeAt = k.bumpAt = t; k.loud = 1;
+    burst("\u2728", x, y, 8, 0.5, 0.05);  // ✨
+    sound(voiceOf(k), stepAt(y) + (k.pitch || 0), 0.8, pan, 0);
+    for (var n = 0; n < 4; n++) sound("twinkle", 4 + n * 2, FRIEND_LEVEL, pan, 0.08 + n * 0.07, true);
+  }
+
+  function meant(o, p) {  // o is going to p on purpose: to perch on it, play with it, hug it...
+    for (var k in o) if (o[k] === p) return true;
+    return false;
+  }
+  // Two big emoji that run into each other bump apart. Not those passing
+  // slowly, jumping over, or meant to be together (a bird on a head, a
+  // mouse hiding behind, a hug).
+  function bumps(t) {
+    var list = bigs.filter(function (o) { return !o.end && !o.under && !o.top && !o.onHand && !(o.lift > o.size * 0.2); });
+    var seen = list.map(seenAt);
+    for (var a = 0; a < list.length; a++) for (var b = a + 1; b < list.length; b++) {
+      var o = list[a], p = list[b], dx = seen[b].x - seen[a].x, dy = seen[b].y - seen[a].y, d = Math.hypot(dx, dy) || 1;
+      if (d > (o.size + p.size) * 0.32) continue;
+      var nx = dx / d, ny = dy / d, closing = (o.vxs - p.vxs) * nx + (o.vys - p.vys) * ny;  // how fast they come together
+      var ko = byKid(o, t), kp = byKid(p, t);
+      if ((ko || kp) && closing > S * 0.1 && ALL[o.i].fam === ALL[p.i].fam) {  // a child put two of a family together
+        if (ko && (!kp || o.size >= p.size)) merge(o, p, t); else merge(p, o, t);
+        continue;
+      }
+      if (closing < S * 0.3 || t - (o.bumpAt || -9) < 0.5 || t - (p.bumpAt || -9) < 0.5 || meant(o, p) || meant(p, o)) continue;
+      bump(o, p, nx, ny, closing, t);
+    }
+  }
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var s = o.size, a = o.adj, dt0 = dt;
@@ -7130,7 +7366,8 @@
       }
     }
     var age = t - o.born;
-    if (o.held) { if (!o.end && o.held.step(o, t - o.held.at, dt0, t)) letGo(o); }
+    if (o.grab) { if (!o.end) carry(o, t, dt0); }  // a finger is carrying it
+    else if (o.held) { if (!o.end && o.held.step(o, t - o.held.at, dt0, t)) letGo(o); }
     else switch (o.move) {
       case "float": case "spin": case "wave": case "swing":
         o.y -= S * 0.09 * dt;
@@ -7182,13 +7419,23 @@
         var mv = MOVES[o.move];
         if (mv) { o.mx = o.my = o.ms = 1; mv.step(o, age, dt, t, s); }
     }
-    // A resting hand nudges it aside.
-    if (!o.onHand) hands.forEach(function (h) {  // a butterfly may sit on it
+    if (o.puff > 1 && !(o.grab && o.grab.blowing)) deflate(o, dt0);
+    if (o.glide && !o.grab) glide(o, dt0, s);
+    else if (o.whirl && !(o.grab && o.grab.blowing)) { o.whirl = Math.atan2(Math.sin(o.whirl), Math.cos(o.whirl)) * Math.exp(-dt0 * 6); if (Math.abs(o.whirl) < 0.01) o.whirl = 0; }
+    // A resting hand nudges it aside. Animals and people come over first
+    // for a sniff, and stay close.
+    if (!o.onHand && !o.grab) hands.forEach(function (h) {  // a butterfly may sit on it
       var dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1, want = h.r + s * 0.45;
-      if (d < want) {
-        var px = dx / d * (want - d) * Math.min(1, dt * 6), py = dy / d * (want - d) * Math.min(1, dt * 6);
-        o.x += px; o.y += py;
-        if (MOVES[o.move]) { o.x0 += px; o.y0 += py; } else o.x0 = o.x;
+      if (d < want) shove(o, dx / d * (want - d) * Math.min(1, dt * 6), dy / d * (want - d) * Math.min(1, dt * 6));
+      else if (d < want + S * 0.45 && curious(o) && !o.end) {
+        var step = Math.min(d - want, S * 0.3 * dt);
+        shove(o, -dx / d * step, -dy / d * step);
+        if (o.act) o.face = dx > 0 ? -1 : 1;
+        if (d - want < S * 0.03 && o.sniffed !== h.id) {  // there: a sniff and a hello
+          o.sniffed = h.id; o.pokeAt = t;
+          sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0), 0.35 * o.loud, panAt(o.x), 0, true);
+          puff(o, o.g === GROUPS["people-body"] ? "\uD83D\uDC4B" : "\uD83D\uDC95", 1);  // 👋 or 💕
+        }
       }
     });
     var gone = o.x < -s || o.x > W + s || o.y < -s || o.y > H + s;
@@ -7254,7 +7501,12 @@
   }
   function drawBig(o, t) {
     var age = t - o.born, sc = spring(age), alpha = 1, sx = 1, sy = 1, skew = 0;
-    if (o.end) { var e = (t - o.end) / 0.25; sc *= 1 + e * 0.4; alpha = 1 - e; }
+    if (o.end) {
+      var e = clamp((t - o.end) / 0.25, 0, 1);
+      if (o.merge) sc *= 1 - e;  // shrinks into its twin
+      else { sc *= 1 + e * 0.4; alpha = 1 - e; }
+    }
+    if (o.growAt) sc *= (o.growFrom + (o.size - o.growFrom) * ease((t - o.growAt) / 0.4)) / o.size;  // grows after taking in a twin
     if (o.move === "pulse") sc *= 1 + 0.1 * Math.sin(age * 6);
     if (o.move === "dance") { var b = Math.abs(Math.sin(age * 4)); sy = 1 - 0.08 * (1 - b); sx = 1 + 0.06 * (1 - b); }
     if (o.move === "wave") skew = 0.18 * Math.sin(age * 3.2);
@@ -7269,6 +7521,8 @@
     }
     // Whatever the others do to it: a wobble, a bump of the ground, a splash.
     sc *= wobble(o, t);
+    var hp = t - o.hopAt;  // a little hop when it's played with
+    if (hp > 0 && hp < 0.4) y -= Math.sin(hp / 0.4 * Math.PI) * o.size * 0.18;
     var j = t - o.joltAt, w = t - o.wetAt;
     if (j > 0 && j < 0.3) y -= Math.sin(j / 0.3 * Math.PI) * S * 0.03;
     if (w > 0.2 && w < 1) {
@@ -7276,6 +7530,11 @@
       if (Math.random() < 0.4) sparkle(x, y, "#8fd8ff", 1);
     }
     if (o.adj) { x += o.ax; y += o.ay; rot += o.ar; sc *= o.as; alpha *= o.aa; }
+    if (o.merge) { var into = seenAt(o.merge), f = ease((t - o.end) / 0.25); x += (into.x - x) * f; y += (into.y - y) * f; }
+    rot += o.whirl || 0;  // spun by a bump or a throw
+    var lk = t - o.lookAt;  // leaning toward a newcomer
+    if (lk > 0 && lk < 0.8) rot += o.lookDir * 0.25 * Math.sin(lk / 0.8 * Math.PI);
+    sc *= o.puff || 1;  // blown up
     drawEmoji(o.i, x, y, o.size, sc, rot, alpha, sx, sy, skew);
     if (mv && mv.draw) mv.draw(o, x, y, sc, alpha);
   }
@@ -7316,9 +7575,9 @@
     last = ms;
     var pnow = performance.now(), t = pnow / 1000;
     hands = [];
-    touches.forEach(function (h) {
-      h.resting = pnow - h.since > REST_MS;
-      if (h.resting) hands.push({ x: h.x, y: h.y, r: S * HAND_R });
+    touches.forEach(function (h, id) {
+      h.resting = !h.grab && pnow - h.since > REST_MS;  // not a finger holding an emoji
+      if (h.resting) hands.push({ x: h.x, y: h.y, r: S * HAND_R, id: id + ":" + h.since });
     });
 
     // With no taps, emoji pop by themselves for as long as the page is
@@ -7330,11 +7589,14 @@
 
     // They can add to these lists as they go, so the lists are kept as they are.
     keep(bigs, function (o) { return updateBig(o, t, dt); });
+    bigs.forEach(function (o) { track(o, dt); });
+    bumps(t);
     keep(smalls, function (o) { return updateSmall(o, t, dt); });
     bits = bits.filter(function (b) {
       b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - 2 * dt; b.vy *= 1 - 2 * dt;
       return b.age < b.life;
     });
+    if (bits.length > MAX_BITS) bits.splice(0, bits.length - MAX_BITS);
     prepare(3);
 
     // The background eases toward the color of the latest emoji's group.
@@ -7344,10 +7606,6 @@
     ctx.fillStyle = "rgb(" + Math.round(bg[0]) + "," + Math.round(bg[1]) + "," + Math.round(bg[2]) + ")";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    hands.forEach(function (h) {  // a faint glow where a hand rests
-      ctx.fillStyle = "rgba(255,255,255,0.07)";
-      ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill();
-    });
     bits.forEach(function (b) {
       var k = bitEmoji(b.c);
       if (k[0] >= 0) drawEmoji(k[0], b.x, b.y, b.r * k[1], 1, 0, 1 - b.age / b.life);
@@ -7369,10 +7627,14 @@
     // A hand lands as several touches at once, and shifts as it rests.
     // Those near one that's still down are part of it, not new taps.
     touches.forEach(function (h) {
-      var d = Math.hypot(h.x - x, h.y - y);
-      if (d < S * (pnow - h.since < LAND_MS ? 0.3 : 0.12)) same = true;
+      var d = Math.hypot(h.x - x, h.y - y), landing = pnow - h.since < LAND_MS;
+      if (d < S * (landing ? 0.3 : 0.12)) {
+        same = true;
+        if (landing && h.grab) release(h, false);  // a whole hand landing, not a finger picking one up
+      }
     });
-    touches.set(e.pointerId, { x: x, y: y, since: pnow, resting: false });
+    var h = { x: x, y: y, since: pnow, resting: false };
+    touches.set(e.pointerId, h);
     if (same) return;
     idleAt = pnow + IDLE_MS;
     if (!running) {  // starts on touching, so a hand that stays down can start it too
@@ -7380,18 +7642,29 @@
       document.getElementById("overlay").className = "hidden";
       initAudio();
     }
-    tapAt(x, y, false);
+    var o = bigAt(x, y);  // a tap on an emoji plays with it and picks it up; anywhere else pops a new one
+    if (o) { play(o); grab(h, o); } else tapAt(x, y, false);
   }
-  function up(e) { touches.delete(e.pointerId); }
+  function up(e, fling) {  // a lifted finger can throw what it carries; a cancelled one only lets go
+    var h = touches.get(e.pointerId);
+    if (h && h.grab) { h.x = e.clientX; h.y = e.clientY; release(h, fling); }
+    touches.delete(e.pointerId);
+  }
+  function letGoAll() { touches.forEach(function (h) { if (h.grab) release(h, false); }); touches.clear(); }
   window.addEventListener("pointerdown", down);
-  window.addEventListener("pointermove", function (e) { var h = touches.get(e.pointerId); if (h) { h.x = e.clientX; h.y = e.clientY; } });
-  window.addEventListener("pointerup", up);
-  window.addEventListener("pointercancel", up);
+  window.addEventListener("pointermove", function (e) {
+    var h = touches.get(e.pointerId);
+    if (!h) return;
+    h.x = e.clientX; h.y = e.clientY;
+    if (h.trail) { h.trail.push({ x: h.x, y: h.y, at: performance.now() }); if (h.trail.length > 10) h.trail.shift(); }
+  });
+  window.addEventListener("pointerup", function (e) { up(e, true); });
+  window.addEventListener("pointercancel", function (e) { up(e, false); });
   // In case an "up" was missed: no fingers left means no touches.
-  function lifted(e) { if (!e.touches.length) touches.clear(); wakeAudio(); }
+  function lifted(e) { if (!e.touches.length) letGoAll(); wakeAudio(); }
   window.addEventListener("touchend", lifted);
   window.addEventListener("touchcancel", lifted);
-  window.addEventListener("blur", function () { touches.clear(); });
+  window.addEventListener("blur", letGoAll);
   window.addEventListener("click", wakeAudio);
   // Stop Safari scrolling, zooming or opening menus under small hands.
   document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
