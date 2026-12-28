@@ -91,6 +91,30 @@
   const BLOW_MAX = 2.2; // it pops at this many times its size
   const FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif';
 
+  // ---- Numbers the shared helpers use ----
+  // (Numbers that belong to one act stay in that act.)
+  const GIVE_UP_AFTER = 4; // seconds go() walks toward a place before it counts as there, as when a hand is in the way
+  const WANDER_FOR = 4; // seconds wander() heads for one place before it picks another
+  const WANDER_NEAR = 0.2; // wander() picks places from this near (x shortSide)...
+  const WANDER_FAR = 0.45; // ...to this far
+  const STROLL_SPEED = 0.15; // how fast stroll() goes, unless an act says (x shortSide a second)
+  const STROLL_NEAR = 0.2; // stroll() picks places from this near (x shortSide)...
+  const STROLL_FAR = 0.4; // ...to this far
+  const TURN_AT = 0.02; // a walker turns to face the way it's going once that is this far across (x shortSide)
+  const SPOT_TRIES = 12; // spot() tries this many places before it settles for one anywhere
+  const SPOT_MARGIN = 0.13; // spot() keeps places this far from the edges (x shortSide)
+  const THING_SIZE = 0.1; // a brought thing's size, unless an act says (x shortSide)
+  const DROP_TIME = 0.5; // bring() tosses a thing down over this many seconds...
+  const DROP_HEIGHT = 0.15; // ...this high (x shortSide)
+  const HOLD_EASE = 20; // how quickly a carried thing keeps up with whoever carries it
+  const LEAVE_AFTER = 0.6; // seconds a brought thing stays after its animal goes
+  const BITE_WAIT = 0.2; // munch(): seconds before the first bite, unless an act says
+  const BITE_SIZE = 0.22; // munch(): how much of the food each bite takes
+  const BITE_BOB = 12; // munch(): how fast the head dips for a bite
+  const BITE_DIP = 0.03; // munch(): how deep it dips (x its size)
+  const BITE_LOUD = 0.4; // munch(): how loud each bite is
+  const FADE_TIME = 0.25; // seconds a big emoji takes to fade out, or to shrink into its twin
+
   const KEPT =
     "smileys-emotion:😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 🫫 😉 😊 😇|" +
     "🥰 😍 🤩 😘 😗 ☺! 😚 😙 🥲|" +
@@ -1511,12 +1535,12 @@
   }
   // A place on the screen between near and far (x shortSide) from emoji.
   function spot(emoji, near, far) {
-    for (let tries = 0; tries < 12; tries++) {
+    for (let tries = 0; tries < SPOT_TRIES; tries++) {
       const angle = rand(0, TAU);
       const distance = rand(near, far) * shortSide;
       const x = emoji.x + Math.cos(angle) * distance;
       const y = emoji.y + Math.sin(angle) * distance;
-      const margin = shortSide * 0.13;
+      const margin = shortSide * SPOT_MARGIN;
       if (x > margin && x < W - margin && y > margin && y < H - margin) {
         return { x, y };
       }
@@ -1535,7 +1559,7 @@
     const dy = y - emoji.y;
     const distance = Math.hypot(dx, dy);
     const far = speed * shortSide * dt;
-    if (Math.abs(dx) > shortSide * 0.02) {
+    if (Math.abs(dx) > shortSide * TURN_AT) {
       emoji.face = dx > 0 ? 1 : -1;
     }
     if (distance <= far) {
@@ -1551,13 +1575,13 @@
     if (walkTo(emoji, x, y, speed, dt)) {
       return true;
     }
-    return clock() - emoji.modeAt > 4;
+    return clock() - emoji.modeAt > GIVE_UP_AFTER;
   }
 
   // Jump from where the mode began to a place, in duration seconds. True on landing.
   function leap(emoji, x, y, modeTime, duration, height) {
     const progress = clamp(modeTime / duration, 0, 1);
-    if (Math.abs(x - emoji.x1) > shortSide * 0.02) {
+    if (Math.abs(x - emoji.x1) > shortSide * TURN_AT) {
       emoji.face = x > emoji.x1 ? 1 : -1;
     }
     emoji.x = emoji.x1 + (x - emoji.x1) * progress;
@@ -1622,13 +1646,13 @@
       return true;
     }
     how = how || {};
-    const wait = how.wait === undefined ? 0.2 : how.wait;
+    const wait = how.wait === undefined ? BITE_WAIT : how.wait;
     emoji.lift =
-      -Math.abs(Math.sin(modeTime * (how.bob ?? 12))) * emoji.size * (how.dip === undefined ? 0.03 : how.dip);
+      -Math.abs(Math.sin(modeTime * (how.bob ?? BITE_BOB))) * emoji.size * (how.dip === undefined ? BITE_DIP : how.dip);
     if (modeTime >= wait && counts(emoji, Math.floor((modeTime - wait) / every))) {
-      food.left -= how.bite ?? 0.22;
+      food.left -= how.bite ?? BITE_SIZE;
       if (voice !== false) {
-        say(emoji, voice || "crunch", how.loud ?? 0.4);
+        say(emoji, voice || "crunch", how.loud ?? BITE_LOUD);
       }
       if (how.each) {
         how.each(food);
@@ -1701,10 +1725,10 @@
     if (i < 0) {
       return null;
     }
-    size = size || shortSide * 0.1;
+    size = size || shortSide * THING_SIZE;
     size = Math.max(size, Math.min(size * PROPS, shortSide * 0.16)); // big ones, like trees, are big enough
     const small = ownedThing(emoji, i, emoji.x, emoji.y, size);
-    toss(small, x, y, 0.5, 0.15);
+    toss(small, x, y, DROP_TIME, DROP_HEIGHT);
     return small;
   }
   function toss(thing, x, y, duration, height, roll) {
@@ -1724,7 +1748,7 @@
     const heldBy = thing.heldBy;
     // leaves with its animal
     if (thing.owner.end || thing.owner.gone) {
-      thing.life = Math.min(thing.life, t - thing.born + 0.6);
+      thing.life = Math.min(thing.life, t - thing.born + LEAVE_AFTER);
     }
     if (heldBy) {
       // in the mouth: low in the middle of a face, at the front of a body
@@ -1735,8 +1759,8 @@
         offsetX = heldBy.face * heldBy.size * 0.42;
         offsetY = heldBy.size * 0.22;
       }
-      thing.x += (heldBy.x + offsetX - thing.x) * Math.min(1, dt * 20);
-      thing.y += (heldBy.y + offsetY - heldBy.lift - thing.y) * Math.min(1, dt * 20);
+      thing.x += (heldBy.x + offsetX - thing.x) * Math.min(1, dt * HOLD_EASE);
+      thing.y += (heldBy.y + offsetY - heldBy.lift - thing.y) * Math.min(1, dt * HOLD_EASE);
       thing.lift = 0;
     } else if (thing.toss) {
       const toss = thing.toss;
@@ -2790,8 +2814,8 @@
   // clock, so a hand in the way only costs it a few seconds.
   function wander(emoji, dt, speed, near, far) {
     const t = clock();
-    if (!emoji.to || t - emoji.toAt > 4) {
-      emoji.to = spot(emoji, near ?? 0.2, far ?? 0.45);
+    if (!emoji.to || t - emoji.toAt > WANDER_FOR) {
+      emoji.to = spot(emoji, near ?? WANDER_NEAR, far ?? WANDER_FAR);
       emoji.toAt = t;
     }
     if (walkTo(emoji, emoji.to.x, emoji.to.y, speed, dt)) {
@@ -6958,7 +6982,7 @@
   function stroll(emoji, modeTime, dt, speed) {
     emoji.lift = Math.abs(Math.sin(modeTime * 8)) * emoji.size * 0.04;
     emoji.rotation = 0.05 * Math.sin(modeTime * 8);
-    return wander(emoji, dt, speed ?? 0.15, 0.2, 0.4);
+    return wander(emoji, dt, speed ?? STROLL_SPEED, STROLL_NEAR, STROLL_FAR);
   }
   act("doctor", "🧑~⚕! 👨~⚕! 👩~⚕!", {
     voice: "heartbeat",
@@ -15252,7 +15276,7 @@
         sound("pop", 0, 0.5, panAt(emoji.x), 0, true);
       }
     }
-    return !(emoji.end && t - emoji.end > 0.25);
+    return !(emoji.end && t - emoji.end > FADE_TIME);
   }
   function updateSmall(emoji, t, dt) {
     const age = t - emoji.born;
@@ -15337,7 +15361,7 @@
     let scaleY = 1;
     let skew = 0;
     if (emoji.end) {
-      const fadeOut = clamp((t - emoji.end) / 0.25, 0, 1);
+      const fadeOut = clamp((t - emoji.end) / FADE_TIME, 0, 1);
       if (emoji.merge) {
         // shrinks into its twin
         scale *= 1 - fadeOut;
@@ -15416,7 +15440,7 @@
     }
     if (emoji.merge) {
       const into = seenAt(emoji.merge);
-      const mergeProgress = ease((t - emoji.end) / 0.25);
+      const mergeProgress = ease((t - emoji.end) / FADE_TIME);
       x += (into.x - x) * mergeProgress;
       y += (into.y - y) * mergeProgress;
     }
