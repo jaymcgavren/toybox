@@ -150,11 +150,11 @@ function insideX(x, margin) {
 function insideY(y, margin) {
   return clamp(y, margin, H - margin);
 }
-// A place on the screen between near and far (x shortSide) from emoji.
-function spot(emoji, near, far) {
+// A place on the screen between closest and farthest (x shortSide) from emoji.
+function spot(emoji, closest, farthest) {
   for (let tries = 0; tries < SPOT_TRIES; tries++) {
     const angle = rand(0, TAU);
-    const distance = rand(near, far) * shortSide;
+    const distance = rand(closest, farthest) * shortSide;
     const x = emoji.x + Math.cos(angle) * distance;
     const y = emoji.y + Math.sin(angle) * distance;
     const margin = shortSide * SPOT_MARGIN;
@@ -258,7 +258,7 @@ function atFood(emoji, food, speed, dt) {
 // the first bite), bob and dip (how fast and how deep the head dips; a
 // dip below 0 bounces up instead), and each (called after every bite).
 // A voice of false bites without a sound.
-function munch(emoji, food, modeTime, every, voice, how) {
+function munch(emoji, food, modeTime, biteEvery, voice, how) {
   if (!there(food)) {
     return true;
   }
@@ -266,7 +266,7 @@ function munch(emoji, food, modeTime, every, voice, how) {
   const wait = how.wait === undefined ? BITE_WAIT : how.wait;
   emoji.lift =
     -Math.abs(Math.sin(modeTime * (how.bob ?? BITE_BOB))) * emoji.size * (how.dip === undefined ? BITE_DIP : how.dip);
-  if (modeTime >= wait && counts(emoji, Math.floor((modeTime - wait) / every))) {
+  if (modeTime >= wait && counts(emoji, Math.floor((modeTime - wait) / biteEvery))) {
     food.left -= how.bite ?? BITE_SIZE;
     if (voice !== false) {
       say(emoji, voice || "crunch", how.loud ?? BITE_LOUD);
@@ -280,10 +280,10 @@ function munch(emoji, food, modeTime, every, voice, how) {
 function snack(emoji, modeTime, foods, next) {
   // a mode: a snack turns up in hand, and it's eaten with munch
   if (once(emoji, "snack")) {
-    const snack = (emoji.snack = bring(emoji, pick(foods), emoji.x, emoji.y, shortSide * 0.07));
-    if (snack) {
-      snack.toss = null;
-      snack.heldBy = emoji;
+    const treat = (emoji.snack = bring(emoji, pick(foods), emoji.x, emoji.y, shortSide * 0.07));
+    if (treat) {
+      treat.toss = null;
+      treat.heldBy = emoji;
     }
   }
   const soft = there(emoji.snack) && /🍦|🍭|🍲|🍝/.test(plain(ALL[emoji.snack.index].glyph));
@@ -380,14 +380,14 @@ function stepThing(thing, t, dt) {
     thing.y += (heldBy.y + offsetY - heldBy.lift - thing.y) * Math.min(1, dt * HOLD_EASE);
     thing.lift = 0;
   } else if (thing.toss) {
-    const toss = thing.toss;
-    const progress = clamp((t - toss.at) / toss.duration, 0, 1);
-    const eased = toss.roll ? 1 - (1 - progress) * (1 - progress) : progress;
-    thing.x = toss.x0 + (toss.x - toss.x0) * eased;
-    thing.y = toss.y0 + (toss.y - toss.y0) * eased;
-    thing.lift = 4 * progress * (1 - progress) * toss.height * shortSide;
-    if (toss.roll) {
-      thing.rotation += dt * toss.roll * (1 - progress) * (toss.x > toss.x0 ? 1 : -1);
+    const flight = thing.toss;
+    const progress = clamp((t - flight.at) / flight.duration, 0, 1);
+    const eased = flight.roll ? 1 - (1 - progress) * (1 - progress) : progress;
+    thing.x = flight.x0 + (flight.x - flight.x0) * eased;
+    thing.y = flight.y0 + (flight.y - flight.y0) * eased;
+    thing.lift = 4 * progress * (1 - progress) * flight.height * shortSide;
+    if (flight.roll) {
+      thing.rotation += dt * flight.roll * (1 - progress) * (flight.x > flight.x0 ? 1 : -1);
     }
     if (progress >= 1) {
       thing.toss = null;

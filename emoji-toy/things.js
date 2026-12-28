@@ -152,21 +152,21 @@ act("rail", "🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚊 🚝 🚞 🚋", {
       thing.toss = null;
       thing.x = emoji.x - emoji.direction * (k + 1) * emoji.size * 0.6;
       thing.y = emoji.y + emoji.size * 0.15;
-      thing.also = function (thing, t, dt) {
+      thing.also = function (self, t, dt) {
         // the carriages follow along the track
-        const position = emoji.cars.indexOf(thing);
+        const position = emoji.cars.indexOf(self);
         const lead = aheadIn(emoji.cars, position, null);
         let targetX;
         if (lead) {
-          targetX = lead.x - emoji.direction * thing.size * 1.05;
+          targetX = lead.x - emoji.direction * self.size * 1.05;
         } else {
-          targetX = emoji.x - emoji.direction * (emoji.size * 0.5 + thing.size * 0.5);
+          targetX = emoji.x - emoji.direction * (emoji.size * 0.5 + self.size * 0.5);
         }
         const targetY = emoji.y + emoji.size * 0.15;
-        thing.x += (targetX - thing.x) * Math.min(1, dt * 8);
-        thing.y += (targetY - thing.y) * Math.min(1, dt * 8);
-        thing.scaleX = emoji.direction > 0 ? -1 : 1;
-        thing.lift = Math.abs(Math.sin(t * 14 + position)) * thing.size * 0.02;
+        self.x += (targetX - self.x) * Math.min(1, dt * 8);
+        self.y += (targetY - self.y) * Math.min(1, dt * 8);
+        self.scaleX = emoji.direction > 0 ? -1 : 1;
+        self.lift = Math.abs(Math.sin(t * 14 + position)) * self.size * 0.02;
       };
       emoji.cars.push(thing);
     }
@@ -566,10 +566,10 @@ act("weather", "☀! 🌞 🌝 ☁! ⛅ ⛈! 🌤! 🌥! 🌦! 🌧! 🌨! 🌩!
       case "rainbow": // an arc of colors that shimmers
         if (counts(emoji, Math.floor(modeTime / 0.3))) {
           RAINBOW.forEach((color, index) => {
-            const angle = Math.PI + rand(0, Math.PI);
+            const arcAngle = Math.PI + rand(0, Math.PI);
             dot(
-              emoji.x + Math.cos(angle) * (emoji.size * 0.7 - index * shortSide * 0.012),
-              emoji.y + emoji.size * 0.2 + Math.sin(angle) * (emoji.size * 0.7 - index * shortSide * 0.012),
+              emoji.x + Math.cos(arcAngle) * (emoji.size * 0.7 - index * shortSide * 0.012),
+              emoji.y + emoji.size * 0.2 + Math.sin(arcAngle) * (emoji.size * 0.7 - index * shortSide * 0.012),
               0,
               0,
               1.2,
@@ -1555,8 +1555,8 @@ act("sky", "🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 ⭐ 🌟
               star.x = rand(0.1, 0.9) * W;
               star.y = rand(0.05, 0.45) * H;
               star.toss = null;
-              star.also = function (thing, t) {
-                thing.scaleX = thing.scaleY = 0.7 + 0.3 * Math.sin(t * 4 + thing.born * 9);
+              star.also = function (thing, now) {
+                thing.scaleX = thing.scaleY = 0.7 + 0.3 * Math.sin(now * 4 + thing.born * 9);
               };
               sound("glass", 5 + emoji.stars, 0.3 * emoji.loud, panAt(star.x), 0, true);
             }
@@ -1606,10 +1606,10 @@ act("sky", "🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 ⭐ 🌟
         if (once(emoji, "moon")) {
           const moon = bring(emoji, "🌕", emoji.x, emoji.y, shortSide * 0.04);
           if (moon) {
-            moon.also = function (thing, t) {
+            moon.also = function (thing, now) {
               thing.toss = null;
-              thing.x = emoji.x + Math.cos(t * 1.5) * emoji.size * 0.7;
-              thing.y = emoji.y + Math.sin(t * 1.5) * emoji.size * 0.3;
+              thing.x = emoji.x + Math.cos(now * 1.5) * emoji.size * 0.7;
+              thing.y = emoji.y + Math.sin(now * 1.5) * emoji.size * 0.3;
             };
           }
         }

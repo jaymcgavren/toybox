@@ -1203,8 +1203,8 @@ act("police", "👮 👮~♂! 👮~♀!", {
             }
           }
           emoji.brood.forEach((chick, index) => {
-            chick.also = function (thing, t, dt) {
-              follow(thing, aheadIn(emoji.brood, index, emoji), t, dt);
+            chick.also = function (self, now, frameTime) {
+              follow(self, aheadIn(emoji.brood, index, emoji), now, frameTime);
             };
           });
           does(emoji, "lead");
@@ -1798,10 +1798,10 @@ act("elder", "🧓 👴 👵", {
             );
             if (thing) {
               toss(thing, place.x, place.y, 1.2, 0.15);
-              thing.also = function (thing, t) {
-                if (!thing.toss) {
-                  thing.lift = Math.abs(Math.sin(t * 12 + thing.born * 7)) * shortSide * 0.012;
-                  thing.rotation = 0.3 * Math.max(0, Math.sin(t * 5 + thing.born * 3));
+              thing.also = function (self, now) {
+                if (!self.toss) {
+                  self.lift = Math.abs(Math.sin(now * 12 + self.born * 7)) * shortSide * 0.012;
+                  self.rotation = 0.3 * Math.max(0, Math.sin(now * 5 + self.born * 3));
                 }
               };
               emoji.flock.push(thing);
@@ -2393,8 +2393,8 @@ act("fairy", "🧚 🧚~♂! 🧚~♀!", {
       case "flit":
         bud = emoji.bud = nearest(
           emoji,
-          emoji.buds.filter((bud) => {
-            return there(bud) && !bud.grown;
+          emoji.buds.filter((sprout) => {
+            return there(sprout) && !sprout.grown;
           })
         );
         if (!bud) {
@@ -2448,17 +2448,17 @@ act("mermaid", "🧜 🧜~♂! 🧜~♀!", {
         break;
       }
       thing.angle = (k / 3) * TAU;
-      thing.also = function (thing, t, dt) {
-        if (thing.toss) {
+      thing.also = function (self, t, dt) {
+        if (self.toss) {
           return;
         }
-        const angle = thing.angle + t * 1.2;
+        const angle = self.angle + t * 1.2;
         const x = emoji.x + Math.cos(angle) * emoji.size * 0.75;
         const y = emoji.y + Math.sin(angle) * emoji.size * 0.45;
-        const vx = x - thing.x;
-        thing.x += vx * Math.min(1, dt * 4);
-        thing.y += (y - thing.y) * Math.min(1, dt * 4);
-        thing.scaleX = vx > 0 ? -1 : 1;
+        const vx = x - self.x;
+        self.x += vx * Math.min(1, dt * 4);
+        self.y += (y - self.y) * Math.min(1, dt * 4);
+        self.scaleX = vx > 0 ? -1 : 1;
       };
       emoji.fish.push(thing);
     }
@@ -2521,9 +2521,9 @@ act("elf", "🧝 🧝~♂! 🧝~♀!", {
             thing.y = emoji.y + emoji.size * 0.3;
             const place = spot(emoji, 0.2, 0.4);
             toss(thing, place.x, place.y, 0.8, 0.25, 4);
-            thing.also = function (thing, t) {
-              if (!thing.toss) {
-                thing.lift = Math.abs(Math.sin(t * 7 + thing.born)) * shortSide * 0.03;
+            thing.also = function (self, now) {
+              if (!self.toss) {
+                self.lift = Math.abs(Math.sin(now * 7 + self.born)) * shortSide * 0.03;
               }
             };
           }
@@ -3546,10 +3546,10 @@ act("rest", "🧘 🧘~♂! 🧘~♀! 🛀 🛌", {
     if (emoji.kind === "bath") {
       const thing = bring(emoji, "🦆", emoji.x + emoji.size * 0.3, emoji.y, shortSide * 0.06);
       if (thing) {
-        thing.also = function (thing, t) {
-          if (!thing.toss) {
-            thing.lift = Math.sin(t * 3) * shortSide * 0.01;
-            thing.rotation = 0.15 * Math.sin(t * 2);
+        thing.also = function (self, t) {
+          if (!self.toss) {
+            self.lift = Math.sin(t * 3) * shortSide * 0.01;
+            self.rotation = 0.15 * Math.sin(t * 2);
           }
         };
       }

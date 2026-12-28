@@ -987,19 +987,19 @@ const ADJECTIVES = {
     },
     start(emoji) {
       [-1, 1].forEach((side) => {
-        tag(emoji, "\uD83E\uDEBD", emoji.size * 0.38, (tag, emoji, t) => {
+        tag(emoji, "\uD83E\uDEBD", emoji.size * 0.38, (wing, owner, t) => {
           // 🪽
           let flap;
-          if (emoji.held) {
+          if (owner.held) {
             flap = Math.abs(Math.sin(t * 14));
           } else {
             flap = 0.5 + 0.2 * Math.sin(t * 4);
           }
-          tag.x = emoji.x + side * emoji.size * 0.42;
-          tag.y = emoji.y - emoji.size * 0.12 + (emoji.adjectiveY || 0);
-          tag.scaleX = side * (0.55 + 0.45 * flap);
-          tag.scaleY = 1;
-          tag.rotation = side * (0.3 - 0.5 * flap);
+          wing.x = owner.x + side * owner.size * 0.42;
+          wing.y = owner.y - owner.size * 0.12 + (owner.adjectiveY || 0);
+          wing.scaleX = side * (0.55 + 0.45 * flap);
+          wing.scaleY = 1;
+          wing.rotation = side * (0.3 - 0.5 * flap);
         });
       });
     },
@@ -1420,8 +1420,8 @@ const ADJECTIVES = {
       }
       const small = popSmall(x0, y0, i, 0, 0, 1.2, shortSide * 0.05 * sizeOf(emoji));
       small.rotation = 0;
-      small.step = function (thing, t) {
-        const progress = (t - thing.born) / 1.2;
+      small.step = function (thing, now) {
+        const progress = (now - thing.born) / 1.2;
         const live = to && !to.gone && !to.end;
         const x1 = live ? to.x : x0;
         const y1 = live ? to.y - to.size * 0.3 : y0 - shortSide * 0.3;
@@ -1441,10 +1441,10 @@ const ADJECTIVES = {
       return all(KINDS.plants, KINDS.faces, some("☂️ ☔ 🌂 🐸 🐌 🦆 🪿"));
     },
     start(emoji) {
-      emoji.cloud = tag(emoji, "\uD83C\uDF27\uFE0F", emoji.size * 0.55, (tag, emoji, t) => {
+      emoji.cloud = tag(emoji, "\uD83C\uDF27\uFE0F", emoji.size * 0.55, (cloud, owner, t) => {
         // 🌧️
-        tag.x = emoji.x + Math.sin(t * 1.3) * emoji.size * 0.05;
-        tag.y = Math.max(tag.size * 0.5, emoji.y - emoji.size * 0.85);
+        cloud.x = owner.x + Math.sin(t * 1.3) * owner.size * 0.05;
+        cloud.y = Math.max(cloud.size * 0.5, owner.y - owner.size * 0.85);
       });
     },
     step(emoji, modeTime, dt, t) {
@@ -1549,12 +1549,12 @@ const ADJECTIVES = {
       return all(KINDS.metal, KINDS.cars);
     },
     start(emoji) {
-      tag(emoji, "\uD83E\uDDF2", emoji.size * 0.3, (tag, emoji, t) => {
+      tag(emoji, "\uD83E\uDDF2", emoji.size * 0.3, (magnet, owner, t) => {
         // 🧲
-        const angle = (t - emoji.t0) * 2.2;
-        tag.x = emoji.x + Math.cos(angle) * emoji.size * 0.62;
-        tag.y = emoji.y + Math.sin(angle) * emoji.size * 0.62;
-        tag.rotation = angle + Math.PI / 2;
+        const angle = (t - owner.t0) * 2.2;
+        magnet.x = owner.x + Math.cos(angle) * owner.size * 0.62;
+        magnet.y = owner.y + Math.sin(angle) * owner.size * 0.62;
+        magnet.rotation = angle + Math.PI / 2;
       });
     },
     step(emoji, modeTime, dt) {

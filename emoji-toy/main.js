@@ -157,31 +157,31 @@ function track(emoji, dt) {
 }
 // Knocked along by a bump (or a throw), slowing down, off the edges.
 function glide(emoji, dt, size) {
-  const glide = emoji.glide;
+  const motion = emoji.glide;
   const radius = size * 0.45;
   const decay = Math.exp(-2.2 * dt);
   let hit = false;
-  shove(emoji, glide.vx * dt, glide.vy * dt);
-  emoji.whirl = (emoji.whirl || 0) + glide.spin * dt;
-  if ((emoji.x < radius && glide.vx < 0) || (emoji.x > W - radius && glide.vx > 0)) {
-    glide.vx = -glide.vx * 0.6;
+  shove(emoji, motion.vx * dt, motion.vy * dt);
+  emoji.whirl = (emoji.whirl || 0) + motion.spin * dt;
+  if ((emoji.x < radius && motion.vx < 0) || (emoji.x > W - radius && motion.vx > 0)) {
+    motion.vx = -motion.vx * 0.6;
     hit = true;
   }
-  if ((emoji.y < radius && glide.vy < 0) || (emoji.y > H - radius && glide.vy > 0)) {
-    glide.vy = -glide.vy * 0.6;
+  if ((emoji.y < radius && motion.vy < 0) || (emoji.y > H - radius && motion.vy > 0)) {
+    motion.vy = -motion.vy * 0.6;
     hit = true;
   }
   const shoveDx = clamp(emoji.x, radius, W - radius) - emoji.x;
   const shoveDy = clamp(emoji.y, radius, H - radius) - emoji.y;
   shove(emoji, shoveDx, shoveDy);
-  if (hit && Math.hypot(glide.vx, glide.vy) > shortSide * 0.3) {
+  if (hit && Math.hypot(motion.vx, motion.vy) > shortSide * 0.3) {
     emoji.pokeAt = clock();
     sound(voiceOf(emoji), stepAt(emoji.y) + (emoji.pitch || 0), 0.3 * emoji.loud, panAt(emoji.x), 0, true);
   }
-  glide.vx *= decay;
-  glide.vy *= decay;
-  glide.spin *= decay;
-  if (Math.hypot(glide.vx, glide.vy) < shortSide * 0.04) {
+  motion.vx *= decay;
+  motion.vy *= decay;
+  motion.spin *= decay;
+  if (Math.hypot(motion.vx, motion.vy) < shortSide * 0.04) {
     emoji.glide = null;
   }
 }
@@ -195,21 +195,21 @@ function bump(emoji, other, normalX, normalY, closing, t) {
     [other, massOfFirst / (massOfFirst + massOfSecond)],
   ].forEach((pair) => {
     const body = pair[0];
-    const glide = body.glide || { vx: 0, vy: 0, spin: 0 };
+    const motion = body.glide || { vx: 0, vy: 0, spin: 0 };
     body.bumpAt = body.pokeAt = t;
     // a finger holds it still
     if (body.grab) {
       return;
     }
-    glide.vx += normalX * j * pair[1];
-    glide.vy += normalY * j * pair[1];
-    glide.spin += pair[1] * rand(2, 5) * (Math.random() < 0.5 ? -1 : 1);
-    const distance = Math.hypot(glide.vx, glide.vy);
+    motion.vx += normalX * j * pair[1];
+    motion.vy += normalY * j * pair[1];
+    motion.spin += pair[1] * rand(2, 5) * (Math.random() < 0.5 ? -1 : 1);
+    const distance = Math.hypot(motion.vx, motion.vy);
     if (distance > shortSide * 2) {
-      glide.vx *= (shortSide * 2) / distance;
-      glide.vy *= (shortSide * 2) / distance;
+      motion.vx *= (shortSide * 2) / distance;
+      motion.vy *= (shortSide * 2) / distance;
     }
-    body.glide = glide;
+    body.glide = motion;
   });
   sound(voiceOf(emoji), stepAt(emoji.y) + (emoji.pitch || 0), 0.4 * emoji.loud, panAt(emoji.x), 0, true);
   sound(voiceOf(other), stepAt(other.y) + (other.pitch || 0), 0.4 * other.loud, panAt(other.x), 0.07, true);
@@ -234,7 +234,7 @@ function grab(hand, emoji) {
 }
 function carry(emoji, t, dt) {
   // instead of its own move, while a finger holds it
-  const grab = emoji.grab;
+  const grip = emoji.grab;
   emoji.born += dt; // its clocks wait, so it doesn't age while it's held
   if (emoji.act) {
     emoji.modeAt += dt;
@@ -246,20 +246,20 @@ function carry(emoji, t, dt) {
     emoji.held.at += dt;
   }
   const blend = Math.min(1, dt * 25);
-  const shoveDx = (grab.x + grab.offsetX - emoji.x) * blend;
-  const shoveDy = (grab.y + grab.offsetY - emoji.y) * blend;
+  const shoveDx = (grip.x + grip.offsetX - emoji.x) * blend;
+  const shoveDy = (grip.y + grip.offsetY - emoji.y) * blend;
   shove(emoji, shoveDx, shoveDy);
   emoji.whirl = (emoji.whirl || 0) * Math.exp(-dt * 6);
   // Held still, it starts to blow up like a balloon. Moving the finger stops it.
-  if (Math.hypot(grab.x - grab.scaleX, grab.y - grab.scaleY) > shortSide * 0.04) {
-    grab.scaleX = grab.x;
-    grab.scaleY = grab.y;
-    grab.stillAt = t * 1000;
-    grab.blowing = false;
-  } else if (t * 1000 - grab.stillAt > BLOW_MS) {
-    grab.blowing = true;
+  if (Math.hypot(grip.x - grip.scaleX, grip.y - grip.scaleY) > shortSide * 0.04) {
+    grip.scaleX = grip.x;
+    grip.scaleY = grip.y;
+    grip.stillAt = t * 1000;
+    grip.blowing = false;
+  } else if (t * 1000 - grip.stillAt > BLOW_MS) {
+    grip.blowing = true;
   }
-  if (grab.blowing) {
+  if (grip.blowing) {
     inflate(emoji, t, dt);
   }
 }

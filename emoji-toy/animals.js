@@ -515,9 +515,9 @@ act("duck", "🦆", {
       if (!thing) {
         break;
       }
-      thing.also = function (thing, t, dt) {
-        const position = emoji.brood.indexOf(thing);
-        follow(thing, aheadIn(emoji.brood, position, emoji), t, dt);
+      thing.also = function (self, t, dt) {
+        const position = emoji.brood.indexOf(self);
+        follow(self, aheadIn(emoji.brood, position, emoji), t, dt);
       };
       emoji.brood.push(thing);
     }
@@ -627,12 +627,12 @@ act("frog", "🐸", {
           // a croak, and any other frogs answer in turn
           emoji.croakAt = t;
           say(emoji, "ribbit", 0.8);
-          others(emoji, "frog").forEach((other, index) => {
-            if (other.mode === "leap") {
+          others(emoji, "frog").forEach((frog, index) => {
+            if (frog.mode === "leap") {
               return;
             }
-            other.croakAt = t + 0.5 * (index + 1);
-            say(other, "ribbit", 0.6, 0.5 * (index + 1));
+            frog.croakAt = t + 0.5 * (index + 1);
+            say(frog, "ribbit", 0.6, 0.5 * (index + 1));
           });
         }
         if (modeTime < emoji.wait) {
@@ -860,9 +860,9 @@ act("bee", "🐝", {
         const place = spot(emoji, 0.3, 0.55);
         const thing = bring(emoji, glyph, place.x, place.y, shortSide * 0.13);
         if (thing) {
-          thing.also = function (thing, t) {
-            if (!thing.toss) {
-              thing.rotation = 0.08 * Math.sin(t * 2 + thing.born * 5);
+          thing.also = function (self, t) {
+            if (!self.toss) {
+              self.rotation = 0.08 * Math.sin(t * 2 + self.born * 5);
             }
           };
         }
@@ -1383,16 +1383,16 @@ act("pig", "🐷 🐖", {
       if (!thing) {
         break;
       }
-      thing.also = function (thing, t, dt) {
-        const position = emoji.brood.indexOf(thing);
+      thing.also = function (self, t, dt) {
+        const position = emoji.brood.indexOf(self);
         if (emoji.mode === "roll" && there(emoji.mud)) {
           // in they go too
-          thing.x += (emoji.mud.x + (position ? 1 : -1) * emoji.mud.size * 0.6 - thing.x) * Math.min(1, dt * 3);
-          thing.y += (emoji.mud.y - thing.y) * Math.min(1, dt * 3);
-          thing.rotation += dt * 7 * (position ? 1 : -1);
+          self.x += (emoji.mud.x + (position ? 1 : -1) * emoji.mud.size * 0.6 - self.x) * Math.min(1, dt * 3);
+          self.y += (emoji.mud.y - self.y) * Math.min(1, dt * 3);
+          self.rotation += dt * 7 * (position ? 1 : -1);
         } else {
-          thing.rotation *= 0.9;
-          follow(thing, aheadIn(emoji.brood, position, emoji), t, dt);
+          self.rotation *= 0.9;
+          follow(self, aheadIn(emoji.brood, position, emoji), t, dt);
         }
       };
       emoji.brood.push(thing);
@@ -1513,10 +1513,10 @@ act("sheep", "🐑 🐏", {
       if (!thing) {
         break;
       }
-      thing.also = function (thing, t, dt) {
-        const position = emoji.lambs.indexOf(thing);
-        if (!thing.waits) {
-          follow(thing, aheadIn(emoji.lambs, position, emoji), t, dt);
+      thing.also = function (self, t, dt) {
+        const position = emoji.lambs.indexOf(self);
+        if (!self.waits) {
+          follow(self, aheadIn(emoji.lambs, position, emoji), t, dt);
         }
       };
       emoji.lambs.push(thing);
@@ -1888,22 +1888,22 @@ act("fish", "🐟 🐠 🐡", {
         break;
       }
       thing.slot = { angle: (k / 5) * TAU, radius: rand(0.12, 0.2) };
-      thing.also = function (thing, t, dt) {
+      thing.also = function (self, t, dt) {
         // keeps its place around the leader
-        if (thing.toss) {
+        if (self.toss) {
           return;
         }
-        const angle = thing.slot.angle + t * 0.6;
-        const x = emoji.x - emoji.face * shortSide * 0.05 + Math.cos(angle) * thing.slot.radius * shortSide;
-        const y = emoji.y + Math.sin(angle) * thing.slot.radius * shortSide * 0.6;
-        const vx = (x - thing.x) * Math.min(1, dt * 3);
-        thing.x += vx;
-        thing.y += (y - thing.y) * Math.min(1, dt * 3);
+        const angle = self.slot.angle + t * 0.6;
+        const x = emoji.x - emoji.face * shortSide * 0.05 + Math.cos(angle) * self.slot.radius * shortSide;
+        const y = emoji.y + Math.sin(angle) * self.slot.radius * shortSide * 0.6;
+        const vx = (x - self.x) * Math.min(1, dt * 3);
+        self.x += vx;
+        self.y += (y - self.y) * Math.min(1, dt * 3);
         // they face left, so flip to go right
         if (Math.abs(vx) > shortSide * 0.0005) {
-          thing.scaleX = vx > 0 ? -1 : 1;
+          self.scaleX = vx > 0 ? -1 : 1;
         }
-        thing.rotation = 0.1 * Math.sin(t * 5 + thing.slot.angle);
+        self.rotation = 0.1 * Math.sin(t * 5 + self.slot.angle);
       };
       emoji.school.push(thing);
     }
@@ -2133,9 +2133,9 @@ function bringBlooms(emoji, count) {
       const place = spot(emoji, 0.3, 0.55);
       const thing = bring(emoji, glyph, place.x, place.y, shortSide * 0.13);
       if (thing) {
-        thing.also = function (thing, t) {
-          if (!thing.toss) {
-            thing.rotation = 0.08 * Math.sin(t * 2 + thing.born * 5);
+        thing.also = function (self, t) {
+          if (!self.toss) {
+            self.rotation = 0.08 * Math.sin(t * 2 + self.born * 5);
           }
         };
       }
@@ -3406,8 +3406,8 @@ act("bear", "🐻", {
           wait: 0,
           bob: 6,
           dip: 0.04,
-          each(honey) {
-            sparkle(honey.x, honey.y - honey.size * 0.4, "#ffc83a", 4);
+          each(eaten) {
+            sparkle(eaten.x, eaten.y - eaten.size * 0.4, "#ffc83a", 4);
           },
         });
         break;
@@ -3478,8 +3478,8 @@ act("polarbear", "🐻~❄!", {
             emoji.flakes.push(small);
           }
         }
-        emoji.flakes = emoji.flakes.filter((flake) => {
-          return !flake.gone && !flake.caught;
+        emoji.flakes = emoji.flakes.filter((snowflake) => {
+          return !snowflake.gone && !snowflake.caught;
         });
         flake = nearest(emoji, emoji.flakes);
         if (flake) {
@@ -3800,8 +3800,8 @@ act("skunk", "🦨", {
       case "tiptoe": // quick, light steps
         flower = emoji.flower = aimAt(
           emoji,
-          emoji.flowers.filter((flower) => {
-            return !flower.sniffed;
+          emoji.flowers.filter((bloom) => {
+            return !bloom.sniffed;
           })
         );
         if (!flower) {
@@ -5109,17 +5109,17 @@ act("ant", "🐜", {
         break;
       }
       thing.crumb = bring(emoji, pick(["🍪", "🍞", "🌽", "🍓"]), thing.x, thing.y, shortSide * 0.03);
-      thing.also = function (thing, t, dt) {
-        const position = emoji.troop.indexOf(thing);
-        const x0 = thing.x;
-        follow(thing, aheadIn(emoji.troop, position, emoji), t, dt);
-        if (Math.abs(thing.x - x0) > shortSide * 0.0005) {
-          thing.scaleX = thing.x > x0 ? -1 : 1;
+      thing.also = function (self, t, dt) {
+        const position = emoji.troop.indexOf(self);
+        const x0 = self.x;
+        follow(self, aheadIn(emoji.troop, position, emoji), t, dt);
+        if (Math.abs(self.x - x0) > shortSide * 0.0005) {
+          self.scaleX = self.x > x0 ? -1 : 1;
         }
-        if (there(thing.crumb)) {
-          thing.crumb.toss = null;
-          thing.crumb.x = thing.x;
-          thing.crumb.y = thing.y - thing.size * 0.45 - (thing.lift || 0);
+        if (there(self.crumb)) {
+          self.crumb.toss = null;
+          self.crumb.x = self.x;
+          self.crumb.y = self.y - self.size * 0.45 - (self.lift || 0);
         }
       };
       emoji.troop.push(thing);
