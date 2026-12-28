@@ -32,6 +32,8 @@ Then open <http://localhost:8000/>.
 ## How they're made
 
 - Each toy is a single `index.html` in its own folder, with its styles and JavaScript inside. There are no libraries.
+  The exception is emoji-toy, whose JavaScript is split into ten files, listed at the top of its `index.html`.
+  It also has an optional formatting and lint setup for working on the code: in `emoji-toy`, run `npm install`, then `npm run lint`.
 - Pictures are drawn in the page and sounds are made live with the Web Audio API, so there are no image or sound files.
 - Most toys have settings such as volume and timing near the top of their script, with a comment on each.
 
