@@ -961,13 +961,14 @@ function takeBite(thing) {
   puff(thing, "😋", 1);
 }
 // The small emoji at this spot that a tap plays with, food or a ball, if any, the one drawn last first.
+// One that's already fading away doesn't count.
 function smallAt(x, y) {
   for (let k = smalls.length - 1; k >= 0; k--) {
     const small = smalls[k];
     const reach = small.size * 0.5 * (small.left ?? 1);
     const playable = EDIBLE.has(small.index) || BALLS.has(small.index);
     const distance = Math.hypot(small.x - x, small.y - (small.lift || 0) - y); // from where it's drawn
-    if (playable && !small.show && small.left !== 0 && distance < reach) {
+    if (playable && !small.show && !small.leaveAt && small.left !== 0 && distance < reach) {
       return small;
     }
   }

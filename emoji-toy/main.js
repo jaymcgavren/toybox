@@ -1088,10 +1088,12 @@ function down(event) {
     play(emoji);
     grab(touch, emoji);
   } else if (small && EDIBLE.has(small.index)) {
+    small.batch = newestBatch; // it stays, as a big one does (see renew())
     takeBite(small);
     small.life = Math.max(small.life, performance.now() / 1000 - small.born + 2);
     sound(biteVoice(small), stepAt(small.y), BITE_LOUD * 2, panAt(small.x), 0);
   } else if (small) {
+    small.batch = newestBatch;
     bounceAway(small);
     sound("boing", stepAt(small.y), 0.6, panAt(small.x), 0);
   } else {
