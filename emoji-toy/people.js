@@ -2965,16 +2965,8 @@ act("wheelchair", "🧑~🦼 🧑~🦼~➡! 👨~🦼 👨~🦼~➡! 👩~🦼 �
         emoji.face = emoji.direction;
         emoji.x += emoji.direction * shortSide * 0.3 * dt;
         emoji.rotation = 0.02 * Math.sin(modeTime * 10);
-        if (counts(emoji, Math.floor(modeTime / 0.15))) {
-          dot(
-            emoji.x - emoji.direction * emoji.size * 0.35,
-            emoji.y + emoji.size * 0.42,
-            -emoji.direction * shortSide * 0.05,
-            0,
-            0.4,
-            shortSide * 0.006,
-            "#ffffff"
-          );
+        if (counts(emoji, Math.floor(modeTime / 0.15)) && emoji.count % 2) {
+          dustBehind(emoji);
         }
         if (atEdge(emoji, emoji.direction) || modeTime > 3.5) {
           does(emoji, "spin");
@@ -3174,6 +3166,9 @@ act("rider", "🏇 🚴 🚴~♂! 🚴~♀! 🚵 🚵~♂! 🚵~♀!", {
           }
         }
         emoji.x += emoji.direction * shortSide * (emoji.horse ? 0.5 : 0.4) * dt;
+        if (!emoji.horse && Math.random() < dt * 3) {
+          dustBehind(emoji); // a bike kicks up a little dust
+        }
         if (atEdge(emoji, emoji.direction)) {
           does(emoji, "turn");
         }

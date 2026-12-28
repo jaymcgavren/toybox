@@ -23,17 +23,25 @@ addVoice("horn", 0.9, (output, frequency, t) => {
   tone(filter, "sawtooth", 110, t, 0.05, 0.7, 0.25);
   tone(filter, "sawtooth", 138, t, 0.05, 0.5, 0.25);
 });
-function roadMark(emoji, rails) {
-  // the road or the track, drawn just ahead
+function roadMark(emoji) {
+  // the track, drawn just ahead
   const x = emoji.x + emoji.direction * emoji.size * 0.5;
   const y = emoji.y + emoji.size * 0.45;
-  if (rails) {
-    [-1, 1].forEach((side) => {
-      dot(x, y + side * shortSide * 0.012, 0, 0, 2.5, shortSide * 0.005, "#c8c8c8");
-    });
-  } else {
-    dot(x, y, 0, 0, 2.5, shortSide * 0.007, "#ffffff");
-  }
+  [-1, 1].forEach((side) => {
+    dot(x, y + side * shortSide * 0.012, 0, 0, 2.5, shortSide * 0.005, "#c8c8c8");
+  });
+}
+// A little puff of 💨 left behind something on wheels, going the way of emoji.direction.
+function dustBehind(emoji) {
+  dot(
+    emoji.x - emoji.direction * emoji.size * 0.45,
+    emoji.y + emoji.size * 0.38,
+    -emoji.direction * shortSide * 0.08,
+    -shortSide * 0.04,
+    0.7,
+    shortSide * 0.011,
+    BIT.dust
+  );
 }
 function turnBack(emoji) {
   emoji.direction = -emoji.direction;
@@ -88,7 +96,7 @@ act("road", "🚗 🚕 🚙 🚌 🚎 🚐 🚑 🚒 🚓 🚚 🚛 🚜 🛻 �
         emoji.lift = Math.abs(Math.sin(modeTime * 14)) * emoji.size * 0.012;
         emoji.x += emoji.direction * shortSide * 0.28 * emoji.fast * dt;
         if (counts(emoji, Math.floor(modeTime / 0.12)) && emoji.count % 2) {
-          roadMark(emoji, false);
+          dustBehind(emoji);
         }
         if (!emoji.lit && modeTime > 0.8) {
           // a traffic light up ahead
@@ -178,7 +186,7 @@ act("rail", "🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚊 🚝 🚞 🚋", {
     emoji.lift = Math.abs(Math.sin(modeTime * 14)) * emoji.size * 0.01;
     emoji.x += emoji.direction * shortSide * 0.22 * dt;
     if (counts(emoji, Math.floor(modeTime / 0.1))) {
-      roadMark(emoji, true);
+      roadMark(emoji);
     }
     if (Math.floor(modeTime / 1.6) !== emoji.chuff) {
       emoji.chuff = Math.floor(modeTime / 1.6);
