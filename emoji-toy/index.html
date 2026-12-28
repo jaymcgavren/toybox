@@ -827,33 +827,168 @@
     return t <= 0 ? 0 : 1 - Math.exp(-t * 7) * Math.cos(t * 16);
   }
 
+  // A big emoji, the kind a tap pops out. Every field any shared code reads or writes is listed here; the
+  // ones an act keeps for itself alone are listed with that act. Fields worked out now are in the same
+  // order as before, so the random numbers come out the same.
+  function makeBig(i, x, y, idle, group, now) {
+    return {
+      // What it is
+      index: i, // where its emoji is in ALL
+      act: undefined, // its entry in ACTS, for an animal, person or thing that acts like itself
+      kind: undefined, // what an act that covers many emoji makes of this one, like "sun" or "hammer"
+      self: undefined, // the index it started as, for acts that turn into something else for a while
+      // Where it is and how it moves
+      x,
+      y,
+      x0: x, // where it popped; some moves go round or swing from here
+      y0: y,
+      vx: 0, // speed in pixels a second
+      vy: 0,
+      size: Math.min(shortSide * BIG, MAX_PIXELS / DPR) * rand(0.9, 1), // in pixels
+      born: now, // seconds, from clock()
+      life: rand(LIFE[0], LIFE[1]), // seconds it stays
+      rotation: 0, // radians
+      move: moveOf(group), // its way of moving: a name in MOVES, a group move like "hop", or "act"
+      group, // its group in GROUPS: color, move and voice
+      phase: rand(0, TAU), // a random start, so swings and bobs don't all line up
+      direction: Math.random() < 0.5 ? -1 : 1, // -1 or 1: which way its move goes
+      ground: 0, // the floor of a hop
+      end: 0, // when it started to leave; 0 while it stays
+      batch: newestBatch, // the batch it belongs to; old batches leave (see clearOld())
+      loud: idle ? IDLE_LEVEL : 1, // how loud its sounds are
+      t0: now, // when its move or adjective started
+      pitch: 0, // notes added to its sounds
+      adjective: Math.random() < ADJECTIVE_SHARE ? adjectiveFor(i) : null, // its entry in ADJECTIVES, or null
+      // How a move in MOVES or a group move is going
+      moveScaleX: undefined, // stretch across, from the move
+      moveScaleY: undefined, // stretch up and down
+      moveSize: undefined, // grow or shrink
+      tick: undefined, // the last step ticks() saw
+      cx: undefined, // the middle of an orbit or drain
+      cy: undefined,
+      startRadius: undefined, // how far out a drain started
+      angle: undefined, // where it is round an orbit or eight
+      ropeLength: undefined, // the pendulum's rope
+      swing: undefined, // how far the pendulum swings
+      high: undefined, // how high a spring jumps
+      hop: undefined, // how hard a skip bounces back up; it bounces less each time
+      rise: undefined, // how fast a balloon rises
+      reach: undefined, // how far a boomerang goes
+      caught: undefined, // the boomerang came back
+      rest: undefined, // seconds a magnet waits before it drifts
+      dust: undefined, // dust puffs left to make
+      smoke: undefined, // rocket smoke left to make
+      edge: undefined, // the screen edge a peek hides behind: 0 left, 1 right, 2 top, 3 bottom
+      peekX: undefined, // where a peek looks out
+      peekY: undefined,
+      hideX: undefined, // where it hides
+      hideY: undefined,
+      lean: undefined, // how far a peek leans out
+      jumpedCycle: undefined, // the last cycle a spring or other jump made its puff
+      landedCycle: undefined, // the last cycle a spring landing made its sound
+      // How an act is going (see does())
+      mode: undefined, // what it's doing, a name the act's step switches on
+      modeAt: undefined, // when the mode began
+      modeNumber: undefined, // which mode in all this is, for once(): modeAt can move, but this doesn't
+      count: undefined, // for counts(), things done this mode
+      done: undefined, // for once(): names of the things done already
+      x1: undefined, // where the mode began
+      y1: undefined,
+      wait: undefined, // seconds an act waits before it starts
+      face: undefined, // -1 or 1: which way it looks
+      turn: undefined, // the way it looks, easing toward face
+      head: undefined, // true for a face seen from the front, which is never flipped
+      flip: undefined, // -1 for a person whose emoji already faces right
+      lift: undefined, // how high it is off its place, in pixels, as in a jump
+      dx: undefined, // a shift sideways that its place doesn't move with
+      scaleX: undefined, // squash and stretch
+      scaleY: undefined,
+      top: undefined, // drawn over the others, like a hat on a head
+      under: undefined, // drawn under the others, like a mouse behind a bigger emoji
+      to: undefined, // a place it's heading for
+      toAt: undefined, // when wander() picked that place
+      // Kept by several acts
+      friend: undefined, // the dog or cat it's playing with, or the ape's friend
+      pal: undefined, // another of its kind it plays with
+      leader: undefined, // the one it follows in a line
+      line: undefined, // the ones following it
+      brood: undefined, // its chicks, ducklings, piglets or the like
+      over: undefined, // what it's jumping over
+      hand: undefined, // the resting hand it's going to or sitting on
+      onHand: undefined, // true while it sits on a hand
+      ball: undefined, // a ball it plays with
+      balls: undefined,
+      tree: undefined, // a tree it climbs or stands by
+      apple: undefined, // a fruit it brought
+      banana: undefined,
+      cheese: undefined,
+      carrots: undefined,
+      flowers: undefined, // flowers it brought
+      flower: undefined, // the flower it's going to
+      aim: undefined, // the thing aimAt() keeps it going to
+      leaf: undefined,
+      pile: undefined, // a pile of leaves
+      pileAt: undefined, // where the pile is
+      meal: undefined, // what it's eating
+      snack: undefined, // a person's snack
+      list: undefined, // the others it gives a star or a gift to, one by one
+      thing: undefined, // what a person holds up or signs about
+      car: undefined, // a car it works on or chases
+      cars: undefined, // the cars of a train
+      fast: undefined, // how fast a vehicle goes, compared with the rest
+      flips: undefined, // how many flips so far
+      center: undefined, // the middle of a loop it flies
+      spin: undefined, // how fast it turns
+      hidAt: undefined, // when it last hid
+      swishAt: undefined, // when it last made its swish
+      popAt: undefined, // when it last popped one out, or when it popped
+      ate: undefined, // how many it has eaten
+      cloud: undefined, // the rain cloud over a rainy one
+      // What its adjective is doing (see ADJECTIVES)
+      adjectiveX: undefined, // a shift the adjective adds
+      adjectiveY: undefined,
+      adjectiveRotation: undefined,
+      adjectiveScale: undefined,
+      adjectiveAlpha: undefined,
+      adjectiveTick: undefined, // the last step beats() saw
+      adjectiveNext: undefined, // when every() fires next
+      held: undefined, // a hungry, shy or frozen one holding still: where, since when and how
+      landed: undefined, // the last flap a flying one landed on
+      flew: undefined, // a flying one has taken off
+      hid: undefined, // a shy one has hidden
+      froze: undefined, // a frozen one has frozen
+      thawAt: undefined, // when a frozen one thaws
+      grrAt: undefined, // when a grumpy one last grumbled
+      // Being played with (see PLAYING WITH WHAT'S THERE)
+      lastX: undefined, // where it was last frame
+      lastY: undefined,
+      smoothedVx: undefined, // how fast it's going, smoothed
+      smoothedVy: undefined,
+      pokeAt: undefined, // when it was last poked, so it wobbles
+      joltAt: undefined, // when something jolted it
+      wetAt: undefined, // when it last got wet
+      bumpAt: undefined, // when it last bumped another
+      glide: undefined, // a slide after a bump or a throw: { vx, vy, spin }
+      whirl: undefined, // a spin left over from a throw
+      grab: undefined, // the touch carrying it
+      thrown: undefined, // when it was thrown
+      puff: undefined, // how far it's blown up: 1 is its own size
+      puffCount: undefined, // the last twinkle step while blowing up
+      pfft: undefined, // it's going down with a 💨
+      hopAt: undefined, // when it last hopped for joy
+      lookAt: undefined, // when it last turned to look at a newcomer
+      lookDir: undefined, // -1 or 1: which way it looked
+      sniffed: undefined, // the id of the hand it last sniffed
+      merge: undefined, // the twin it's going into
+      growFrom: undefined, // its size before it took in a twin
+      growAt: undefined, // when it took in a twin
+    };
+  }
+
   function popBig(x, y, i, idle) {
     const group = groupOf(i);
     const now = performance.now() / 1000;
-    const emoji = {
-      index: i,
-      x,
-      y,
-      x0: x,
-      y0: y,
-      vx: 0,
-      vy: 0,
-      size: Math.min(shortSide * BIG, MAX_PIXELS / DPR) * rand(0.9, 1),
-      born: now,
-      life: rand(LIFE[0], LIFE[1]),
-      rotation: 0,
-      move: moveOf(group),
-      group,
-      phase: rand(0, TAU),
-      direction: Math.random() < 0.5 ? -1 : 1,
-      ground: 0,
-      end: 0,
-      batch: newestBatch,
-      loud: idle ? IDLE_LEVEL : 1,
-      t0: now,
-      pitch: 0,
-      adjective: Math.random() < ADJECTIVE_SHARE ? adjectiveFor(i) : null,
-    };
+    const emoji = makeBig(i, x, y, idle, group, now);
     if (emoji.adjective) {
       emoji.size *= emoji.adjective.size || 1;
       emoji.pitch = emoji.adjective.pitch || 0;
