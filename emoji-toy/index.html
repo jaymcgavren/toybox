@@ -7170,6 +7170,9 @@
     emoji.rotation = 0.05 * Math.sin(modeTime * 8);
     return wander(emoji, dt, speed ?? STROLL_SPEED, STROLL_NEAR, STROLL_FAR);
   }
+  // Modes: hello, walk, visit, listen.
+  // Moves on: hello/walk → visit (after 1.5 s); visit → walk, listen (on getting there); listen → walk.
+  // Its own fields: tool, patient, hearted.
   act("doctor", "🧑~⚕! 👨~⚕! 👩~⚕!", {
     voice: "heartbeat",
     front: true,
@@ -7241,6 +7244,9 @@
       poke(emoji.book);
     }
   }
+  // Modes: hello, toss, read.
+  // Moves on: hello/toss → read (if that has gone); read → toss (after 3.5 s).
+  // Its own fields: cap, tosses, book.
   act("student", "🧑~🎓 👨~🎓 👩~🎓", {
     voice: "fanfare",
     front: true,
@@ -7322,6 +7328,8 @@
     small.step = stepStar;
     poke(other);
   }
+  // Modes: hello, walk, stars.
+  // Moves on: hello/walk → stars (after 1.8 s); stars → walk (after 2.6 s).
   act("teacher", "🧑~🏫 👨~🏫 👩~🏫", {
     voice: "bell",
     front: true,
@@ -7362,6 +7370,9 @@
   });
 
   // ---- Judge: watches whoever is busiest, then gives them a medal or a trophy ----
+  // Modes: hello, watch, award.
+  // Moves on: hello/watch → award (after 2 s); award → watch (after 3.5 s).
+  // Its own fields: watch.
   act("judge", "🧑~⚖! 👨~⚖! 👩~⚖!", {
     voice: "fanfare",
     front: true,
@@ -7405,6 +7416,9 @@
   });
 
   // ---- Farmer: plants a row of seeds, waters them, and up they come ----
+  // Modes: hello, plant, water, rest.
+  // Moves on: hello/plant → water (after 3.2 s); water → rest (after 3.4 s); rest → plant (after 1.5 s).
+  // Its own fields: row.
   act("farmer", "🧑~🌾 👨~🌾 👩~🌾", {
     voice: "pluck",
     front: true,
@@ -7492,6 +7506,9 @@
     hiss(output, t, 0.15, 0.3, "highpass", 5000);
     hiss(output, t + 0.15, 0.12, 0.2, "highpass", 6000);
   });
+  // Modes: hello, cook, serve.
+  // Moves on: hello/cook → serve; serve → cook (after 1.6 s).
+  // Its own fields: pan, cake, diner.
   act("cook", "🧑~🍳 👨~🍳 👩~🍳", {
     voice: "sizzle",
     front: true,
@@ -7566,6 +7583,10 @@
   });
 
   // ---- Mechanic: taps away at a car with a wrench until it drives off happy ----
+  // Modes: hello, walk, go, fix, wave.
+  // Moves on: hello/walk → go; go → fix (if that has gone or on getting there); fix → walk (if that has gone), wave
+  //   (after 2.4 s); wave → walk (after 1.6 s).
+  // Its own fields: wrench.
   act("mechanic", "🧑~🔧 👨~🔧 👩~🔧", {
     voice: "block",
     front: true,
@@ -7639,6 +7660,9 @@
   });
 
   // ---- Factory worker: toys come along one by one, get boxed, and come out as gifts ----
+  // Modes: hello, next, pack, done.
+  // Moves on: hello/next → pack (after 0.8 s); pack → done (after 1.6 s); done → next (after 0.9 s).
+  // Its own fields: item.
   act("factory", "🧑~🏭 👨~🏭 👩~🏭", {
     voice: "block",
     front: true,
@@ -7705,6 +7729,9 @@
       tone(output, "square", 1800 + (k % 3) * 300, t + k * 0.07 + Math.random() * 0.02, 0.001, 0.12, 0.006);
     }
   });
+  // Modes: hello, type, send, robot.
+  // Moves on: send → type (after 2 s); robot → type (after 2.5 s).
+  // Its own fields: coder, laptop, bot.
   act("office", "🧑~💼 👨~💼 👩~💼 🧑~💻 👨~💻 👩~💻", {
     voice: "type",
     front: true,
@@ -7780,6 +7807,9 @@
       tone(output, "sine", near(frequency, 900) * rand(1, 2.5), t + k * 0.07, 0.002, 0.2, 0.03, [0.8, 1.5, 0.05]);
     }
   });
+  // Modes: hello, think, shake, fizz.
+  // Moves on: hello/think → shake (after 1.6 s); shake → fizz (after 1.2 s); fizz → think (after 2.2 s).
+  // Its own fields: tube.
   act("scientist", "🧑~🔬 👨~🔬 👩~🔬", {
     voice: "fizz",
     front: true,
@@ -7841,6 +7871,9 @@
 
   // ---- Singer: sings a little tune, and everyone close by bobs along ----
   const TUNE = [4, 4, 5, 7, 7, 5, 4, 2, 0, 0, 2, 4, 4, 2, 2];
+  // Modes: hello, walk, sing, bow.
+  // Moves on: hello/walk → sing (after 1.2 s); sing → bow; bow → walk (after 1 s).
+  // Its own fields: microphone.
   act("singer", "🧑~🎤 👨~🎤 👩~🎤", {
     voice: "kalimba",
     front: true,
@@ -7908,6 +7941,9 @@
   addVoice("swish", 0.5, (output, frequency, t) => {
     hiss(output, t, 0.12, 0.3, "bandpass", 2500);
   });
+  // Modes: hello, walk, paint, proud.
+  // Moves on: hello/walk → paint (after 1.2 s); paint → proud (after 3 s); proud → walk (after 1.4 s).
+  // Its own fields: brush.
   act("artist", "🧑~🎨 👨~🎨 👩~🎨", {
     voice: "swish",
     front: true,
@@ -8010,6 +8046,8 @@
     plane.scaleX = plane.direction > 0 ? 1 : -1;
     return age < plane.life && plane.x > -plane.size && plane.x < W + plane.size;
   }
+  // Modes: hello, walk, fly.
+  // Moves on: hello/walk → fly (after 1.2 s); fly → walk (after 5 s).
   act("pilot", "🧑~✈! 👨~✈! 👩~✈!", {
     voice: "toot",
     front: true,
@@ -8061,6 +8099,8 @@
     }
     return rocket.y > -rocket.size;
   }
+  // Modes: hello, float, launch.
+  // Moves on: hello/float → launch (after 3.5 s); launch → float (after 2.4 s).
   act("astronaut", "🧑~🚀 👨~🚀 👩~🚀", {
     voice: "glass",
     front: true,
@@ -8117,6 +8157,9 @@
   });
 
   // ---- Firefighter: sprays water so everyone gets splashed, and rescues a kitten ----
+  // Modes: hello, spray, climb, down.
+  // Moves on: climb → spray (if that has gone), down (on getting there); down → spray (after 2.6 s).
+  // Its own fields: kitten.
   act("firefighter", "🧑~🚒 👨~🚒 👩~🚒", {
     voice: "splash",
     front: true,
@@ -8211,6 +8254,8 @@
 
   // ---- Feeding a baby: rocks the baby, gives it a bottle, and sings it to sleep ----
   const LULLABY = [4, 2, 0, 2, 4, 4, 4, 2, 2, 2, 4, 7, 7];
+  // Modes: hello, rock, hush.
+  // Moves on: hello/rock → hush; hush → rock (after 2.5 s).
   act("feeding", "🧑~🍼 👨~🍼 👩~🍼", {
     voice: "kalimba",
     front: true,
@@ -8257,6 +8302,8 @@
     lfo.start(t);
     lfo.stop(t + 0.47);
   });
+  // Modes: hello, stop, lead, wave.
+  // Moves on: hello/stop → lead (after 1.6 s); lead → wave (after 2.8 s); wave → stop (after 1.8 s).
   act("police", "👮 👮~♂! 👮~♀!", {
     voice: "whistle",
     front: true,
@@ -8335,6 +8382,9 @@
   });
 
   // ---- Detective: follows a trail of paw prints with a magnifying glass, and finds a puppy ----
+  // Modes: hello, search, found.
+  // Moves on: hello/search → found (on getting there); found → search (after 2.5 s).
+  // Its own fields: lens, trailEnd, prints.
   act("detective", "🕵! 🕵!~♂! 🕵!~♀!", {
     voice: "glass",
     front: true,
@@ -8423,6 +8473,8 @@
     tone(output, "triangle", 180, t, 0.002, 0.7, 0.05, [1.3, 0.9, 0.04]);
     hiss(output, t, 0.03, 0.4, "bandpass", 1800);
   });
+  // Modes: hello, march, turn.
+  // Moves on: hello/march → turn; turn → march (after 0.6 s).
   act("guard", "💂 💂~♂! 💂~♀!", {
     voice: "drum",
     front: true,
@@ -8461,6 +8513,8 @@
   addVoice("whoosh", 0.4, (output, frequency, t) => {
     hiss(output, t, 0.08, 0.4, "bandpass", 1200);
   });
+  // Modes: hello, tiptoe, flip, vanish.
+  // Moves on: hello/tiptoe → flip (after 2 s); flip → vanish; vanish → tiptoe (after 1 s).
   act("ninja", "🥷", {
     voice: "whoosh",
     front: true,
@@ -8511,6 +8565,9 @@
   });
 
   // ---- Builder: stacks bricks one on another, and the pile becomes a little house ----
+  // Modes: hello, stack, house.
+  // Moves on: hello → stack (after 0.4 s); stack → house (after 2.8 s); house → hello (after 3.4 s).
+  // Its own fields: site, bricks.
   act("builder", "👷 👷~♂! 👷~♀!", {
     voice: "block",
     front: true,
@@ -8584,6 +8641,9 @@
       cry(output, "sine", t + k * 0.11, 0.08, 0.35, [pitch * (1.2 - k * 0.05), pitch * 0.95]);
     }
   });
+  // Modes: hello, crawl, clap.
+  // Moves on: hello/crawl → clap (on getting there or after 4 s); clap → crawl (after 2.6 s).
+  // Its own fields: teddy.
   act("baby", "👶", {
     voice: "giggle",
     front: true,
@@ -8659,6 +8719,9 @@
     elder: ["🥧", "🍰", "🍪", "🍲", "🥐", "🍞"],
   };
 
+  // Modes: hello, skip, snack, bubbles, ball, kite.
+  // Moves on: bubbles → skip (after 3 s); ball → skip (after 3.4 s); kite → skip (after 4 s).
+  // Its own fields: kiteOn.
   act("kid", "🧒 👦 👧", {
     voice: "giggle",
     front: true,
@@ -8733,6 +8796,8 @@
   });
 
   // ---- Grown-up: waves hello to someone, plays catch with another person, dances, and has a bite ----
+  // Modes: hello, wave, catch, dance, snack.
+  // Moves on: hello/wave → catch, dance; catch → dance.
   act(
     "grownup",
     "🧑 👱 👨 🧔 🧔~♂! 🧔~♀! 👨~🦰 👨~🦱 👨~🦳 👨~🦲 👩 👩~🦰 🧑~🦰 👩~🦱 🧑~🦱 " +
@@ -8821,6 +8886,9 @@
   );
 
   // ---- Grandparent: hands round cookies, scatters crumbs for the birds, and has a slice of pie ----
+  // Modes: hello, amble, snack, cookies, birds.
+  // Moves on: cookies → amble (after 2.5 s); birds → amble (after 4 s).
+  // Its own fields: flock, chirpAt.
   act("elder", "🧓 👴 👵", {
     voice: "bell",
     front: true,
@@ -8918,6 +8986,10 @@
     poke(emoji);
     return true;
   }
+  // Modes: hello, glum, nope, joy, give, me, sign, bow, think, stroll.
+  // Moves on: glum → joy; nope → joy; joy → stroll (after 2 s); give → stroll (after 2 s); me → stroll (after 2.8
+  //   s); sign → stroll (after 2.6 s); bow → stroll (after 2 s); think → stroll (after 2.6 s); stroll → hello
+  //   (after 2 s).
   act(
     "gesture",
     "🙍 🙍~♂! 🙍~♀! 🙎 🙎~♂! 🙎~♀! 🙅 🙅~♂! 🙅~♀! 🙆 🙆~♂! 🙆~♀! 💁 💁~♂! 💁~♀! 🙋 " +
@@ -9071,6 +9143,8 @@
   );
 
   // ---- Royals: a slow royal wave, a sparkle of the crown, and a twirl ----
+  // Modes: hello, wave, twirl.
+  // Moves on: hello/wave → twirl (after 2 s); twirl → wave (after 2.1 s).
   act("royal", "🫅 🤴 👸", {
     voice: "fanfare",
     front: true,
@@ -9103,6 +9177,9 @@
   });
 
   // ---- Wedding: a dance, a bow, and the bouquet thrown for someone to catch ----
+  // Modes: hello, dance, bouquet, bow.
+  // Moves on: bouquet → dance (after 2.5 s); bow → dance (after 1.3 s).
+  // Its own fields: veil, catcher.
   act("wedding", "🤵 🤵~♂! 🤵~♀! 👰 👰~♂! 👰~♀!", {
     voice: "bell",
     front: true,
@@ -9166,6 +9243,8 @@
   });
 
   // ---- Expecting and nursing: a gentle sway, a hum, and hearts ----
+  // Modes: hello, sway, rest.
+  // Moves on: hello/sway → rest (after 3.6 s); rest → sway (after 2.4 s).
   act("expecting", "🤰 🫃 🫄 🤱", {
     voice: "hum",
     front: true,
@@ -9199,6 +9278,8 @@
   });
 
   // ---- Angel: floats gently about with a glow, and sprinkles stars on the others ----
+  // Modes: hello, float, stars.
+  // Moves on: hello/float → stars (after 2.5 s); stars → float (after 2.4 s).
   act("angel", "👼", {
     voice: "glass",
     front: true,
@@ -9243,6 +9324,8 @@
       tone(output, "sine", 2600 + (k % 3) * 400, t + k * 0.05 + Math.random() * 0.02, 0.002, 0.15, 0.05);
     }
   });
+  // Modes: hello, jolly, gifts.
+  // Moves on: hello/jolly → gifts (after 2.2 s); gifts → jolly (after 2.6 s).
   act("santa", "🎅 🤶 🧑~🎄", {
     voice: "jingle",
     front: true,
@@ -9286,6 +9369,8 @@
   });
 
   // ---- Superhero: flies across in swoops, then lands in a strong, proud pose ----
+  // Modes: hello, pose, fly, land.
+  // Moves on: hello/pose → fly (after 1.5 s); fly → land; land → pose (after 1 s).
   act("superhero", "🦸 🦸~♂! 🦸~♀!", {
     voice: "whoosh",
     front: true,
@@ -9349,6 +9434,9 @@
   });
 
   // ---- Wizard: waves a wand, and the little things close by turn into flowers and butterflies ----
+  // Modes: hello, walk, spell.
+  // Moves on: hello/walk → spell (after 1.5 s); spell → walk (after 2 s).
+  // Its own fields: wand.
   act("wizard", "🧙 🧙~♂! 🧙~♀!", {
     voice: "shimmer",
     front: true,
@@ -9405,6 +9493,9 @@
   });
 
   // ---- Fairy: flutters about, and her sparkly dust makes buds bloom ----
+  // Modes: hello, flit, bloom.
+  // Moves on: hello/flit → flit (after 3 s), bloom (on getting there); bloom → flit (after 1 s).
+  // Its own fields: buds, bud.
   act("fairy", "🧚 🧚~♂! 🧚~♀!", {
     voice: "twinkle",
     front: true,
@@ -9480,6 +9571,9 @@
   });
 
   // ---- Mermaid: swims along with a flick of the tail, little fish all round ----
+  // Modes: hello, swim, twirl.
+  // Moves on: hello/swim → twirl (after 3.5 s); twirl → swim (after 1.6 s).
+  // Its own fields: fish.
   act("mermaid", "🧜 🧜~♂! 🧜~♀!", {
     voice: "blub",
     front: true,
@@ -9535,6 +9629,8 @@
   });
 
   // ---- Elf: taps away at the workbench, and out hops a toy ----
+  // Modes: hello, tap, cheer.
+  // Moves on: hello/tap → cheer (after 1.5 s); cheer → tap (after 1 s).
   act("elf", "🧝 🧝~♂! 🧝~♀!", {
     voice: "block",
     front: true,
@@ -9583,6 +9679,10 @@
   });
 
   // ---- Genie: swirls up out of a lamp, showers stars and gifts, and swirls back in ----
+  // Modes: hello, grant, back, wait.
+  // Moves on: hello → grant (after 1.3 s); grant → back (after 3 s); back → wait (after 1.2 s); wait → hello (after
+  //   1.5 s).
+  // Its own fields: lamp.
   act("genie", "🧞 🧞~♂! 🧞~♀!", {
     voice: "shimmer",
     front: true,
@@ -9660,6 +9760,9 @@
   });
 
   // ---- Spa and hair: a calm, sparkly rest; or a comb, a mirror and a happy hop ----
+  // Modes: hello, relax, comb, mirror.
+  // Moves on: comb → mirror (after 2 s); mirror → relax (after 1.8 s).
+  // Its own fields: hair, steam, comb.
   act("spa", "💆 💆~♂! 💆~♀! 💇 💇~♂! 💇~♀! 🧖 🧖~♂! 🧖~♀!", {
     voice: "glass",
     front: true,
@@ -9731,6 +9834,9 @@
   // ---- Walking: strolls along, stops to smell a flower, and waves ----
   // These people are drawn from the side. Most face left, like the animals;
   // the ones with an arrow already face right.
+  // Modes: hello, walk, smell, wave.
+  // Moves on: hello/walk → wave (after 1.5 s), smell; smell → wave (after 1.4 s); wave → walk (after 1.2 s).
+  // Its own fields: still.
   act("walker", "🚶 🚶~♂! 🚶~♀! 🚶~➡! 🚶~♀!~➡! 🚶~♂!~➡! 🧍 🧍~♂! 🧍~♀!", {
     voice: "kalimba",
     start(emoji) {
@@ -9793,6 +9899,8 @@
   });
 
   // ---- Runner: races across, kicking up dust, and jumps over anyone in the way ----
+  // Modes: hello, run, jump.
+  // Moves on: hello/run → jump; jump → run (on getting there).
   act("runner", "🏃 🏃~♂! 🏃~♀! 🏃~➡! 🏃~♀!~➡! 🏃~♂!~➡!", {
     voice: "hop",
     step(emoji, modeTime, dt, t) {
@@ -9849,6 +9957,8 @@
   });
 
   // ---- Kneeling: plants a little flower, or pets a kitten that comes to say hello ----
+  // Modes: hello, scoot, plant, pet.
+  // Moves on: plant → scoot (after 3 s); pet → scoot (after 3.6 s).
   act("kneel", "🧎 🧎~♂! 🧎~♀! 🧎~➡! 🧎~♀!~➡! 🧎~♂!~➡!", {
     voice: "kalimba",
     step(emoji, modeTime, dt, t) {
@@ -9925,6 +10035,8 @@
   addVoice("tap", 0.2, (output, frequency, t) => {
     tone(output, "triangle", 1500, t, 0.001, 0.4, 0.015);
   });
+  // Modes: hello, walk, pause.
+  // Moves on: hello/walk → pause; pause → walk (after 1.2 s).
   act("cane", "🧑~🦯 🧑~🦯~➡! 👨~🦯 👨~🦯~➡! 👩~🦯 👩~🦯~➡!", {
     voice: "tap",
     step(emoji, modeTime, dt, t) {
@@ -9958,6 +10070,8 @@
   });
 
   // ---- Wheelchair: rolls smoothly along, and turns a happy circle ----
+  // Modes: hello, roll, spin.
+  // Moves on: hello/roll → spin; spin → roll (after 1.8 s).
   act("wheelchair", "🧑~🦼 🧑~🦼~➡! 👨~🦼 👨~🦼~➡! 👩~🦼 👩~🦼~➡! 🧑~🦽 🧑~🦽~➡! 👨~🦽 👨~🦽~➡! 👩~🦽 👩~🦽~➡!", {
     voice: "toot",
     step(emoji, modeTime, dt, t) {
@@ -10002,6 +10116,8 @@
   });
 
   // ---- Dancers: twirls, kicks and leaps, with music and a sparkle of disco lights ----
+  // Modes: hello, dance, leap, pose.
+  // Moves on: leap → pose (on getting there); pose → dance (after 1 s).
   act("dancer", "💃 🕺 🧑~🩰 👯 👯~♂! 👯~♀! 🕴!", {
     voice: "fanfare",
     front: true,
@@ -10084,6 +10200,8 @@
   });
 
   // ---- Climber: climbs up to the top, plants a flag, and slides back down ----
+  // Modes: hello, climb, top, slide.
+  // Moves on: hello/climb → top; top → slide (after 1.8 s); slide → climb.
   act("climber", "🧗 🧗~♂! 🧗~♀!", {
     voice: "hop",
     front: true,
@@ -10146,6 +10264,9 @@
       tone(output, "sine", 3300, t + delay, 0.002, 0.15, 0.05);
     });
   });
+  // Modes: hello, ride, turn.
+  // Moves on: hello/ride → turn; turn → ride (after 0.8 s).
+  // Its own fields: horse.
   act("rider", "🏇 🚴 🚴~♂! 🚴~♀! 🚵 🚵~♂! 🚵~♀!", {
     voice: "ding",
     start(emoji) {
@@ -10191,6 +10312,9 @@
   });
 
   // ---- Snow sports: zigzags down the slope in a spray of snow, or jumps and spins ----
+  // Modes: hello, ski, jump.
+  // Moves on: hello/ski → jump; jump → ski (on getting there).
+  // Its own fields: board.
   act("snow", "⛷! 🏂", {
     voice: "swish",
     start(emoji) {
@@ -10242,6 +10366,9 @@
   });
 
   // ---- Golf: a swing, and the ball rolls right into the hole by the flag ----
+  // Modes: hello, line, swing, cheer.
+  // Moves on: hello/line → swing (after 1 s); swing → cheer (after 1.5 s); cheer → line (after 1.5 s).
+  // Its own fields: hole.
   act("golf", "🏌! 🏌!~♂! 🏌!~♀!", {
     voice: "block",
     step(emoji, modeTime, dt, t) {
@@ -10315,6 +10442,8 @@
   });
 
   // ---- On the water: surfing up and down the waves, rowing in strokes, or swimming ----
+  // Modes: hello, go, throw.
+  // Moves on: hello/go → throw; throw → go (after 1.3 s).
   act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! 🏊~♀! 🤽 🤽~♂! 🤽~♀!", {
     voice: "splash",
     start(emoji) {
@@ -10402,6 +10531,9 @@
   });
 
   // ---- Ball play: dribbling and shooting, throwing to someone, or juggling ----
+  // Modes: hello, play, shoot.
+  // Moves on: hello/play → shoot (after 2.6 s); shoot → play (after 1.4 s).
+  // Its own fields: juggleTurn.
   act("ballplay", "⛹! ⛹!~♂! ⛹!~♀! 🤾 🤾~♂! 🤾~♀! 🤹 🤹~♂! 🤹~♀!", {
     voice: "boing",
     front: true,
@@ -10483,6 +10615,9 @@
   });
 
   // ---- Gym: a big heave of the weights, or cartwheel after cartwheel ----
+  // Modes: hello, go, rest.
+  // Moves on: hello/go → rest (after 6 s); rest → go (after 1.2 s).
+  // Its own fields: lifts.
   act("gym", "🏋! 🏋!~♂! 🏋!~♀! 🤸 🤸~♂! 🤸~♀!", {
     voice: "boing",
     front: true,
@@ -10592,6 +10727,8 @@
   });
 
   // ---- Together: friends and couples skip hand in hand; families jump for joy ----
+  // Modes: hello, skip, joy.
+  // Moves on: hello/skip → joy (after 3 s); joy → skip (after 1.6 s).
   act(
     "together",
     "🧑~🤝~🧑 👭 👫 👬 💏 💑 🧑~❤!~💋~🧑 👩~❤!~💋~👨 👨~❤!~💋~👨 👩~❤!~💋~👩 " +
@@ -10646,6 +10783,7 @@
       ]);
     }
   });
+  // Its own fields: talk.
   act("hug", "🫂 🗣!", {
     voice: "kalimba",
     front: true,
