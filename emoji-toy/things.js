@@ -24,12 +24,16 @@ addVoice("horn", 0.9, (output, frequency, t) => {
   tone(filter, "sawtooth", 138, t, 0.05, 0.5, 0.25);
 });
 function roadMark(emoji) {
-  // the track, drawn just ahead
-  const x = emoji.x + emoji.direction * emoji.size * 0.5;
-  const y = emoji.y + emoji.size * 0.45;
-  [-1, 1].forEach((side) => {
-    dot(x, y + side * shortSide * 0.012, 0, 0, 2.5, shortSide * 0.005, "#c8c8c8");
-  });
+  // the track, laid just ahead as 🛤️
+  dot(
+    emoji.x + emoji.direction * emoji.size * 0.5,
+    emoji.y + emoji.size * 0.45,
+    0,
+    0,
+    2.5,
+    shortSide * 0.018,
+    BIT.track
+  );
 }
 // A little puff of 💨 left behind something on wheels, going the way of emoji.direction.
 function dustBehind(emoji) {
@@ -185,7 +189,7 @@ act("rail", "🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚊 🚝 🚞 🚋", {
     emoji.face = emoji.direction;
     emoji.lift = Math.abs(Math.sin(modeTime * 14)) * emoji.size * 0.01;
     emoji.x += emoji.direction * shortSide * 0.22 * dt;
-    if (counts(emoji, Math.floor(modeTime / 0.1))) {
+    if (counts(emoji, Math.floor(modeTime / 0.25))) {
       roadMark(emoji);
     }
     if (Math.floor(modeTime / 1.6) !== emoji.chuff) {
@@ -245,6 +249,20 @@ addVoice("whirr", 0.8, (output, frequency, t) => {
 });
 // Kinds: plane, rocket, copter, balloon, chute, default.
 // Its own fields: diagonal.
+// Now and then a little ☁️ goes by something rising (up 1) or falling (up -1), the other way.
+function cloudBy(emoji, dt, up) {
+  if (Math.random() < dt * 1.2) {
+    dot(
+      emoji.x + rand(-0.6, 0.6) * emoji.size,
+      emoji.y - up * emoji.size * 0.3,
+      0,
+      up * shortSide * 0.12,
+      1.4,
+      shortSide * 0.016,
+      BIT.cloud
+    );
+  }
+}
 act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
   voice: "whoosh",
   start(emoji) {
@@ -290,7 +308,7 @@ act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
         }
         emoji.scaleX = emoji.direction > 0 ? 1 : -1;
         if (Math.random() < 0.5) {
-          dot(emoji.x - emoji.direction * emoji.size * 0.3, emoji.y, 0, 0, 1.2, shortSide * 0.012, "#ffffff");
+          dot(emoji.x - emoji.direction * emoji.size * 0.3, emoji.y, 0, 0, 1.2, shortSide * 0.012, BIT.cloud);
         }
         if (counts(emoji, Math.floor(modeTime / 2.5))) {
           say(emoji, "whoosh", 0.4);
@@ -312,7 +330,7 @@ act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
               shortSide * 0.2,
               0.6,
               shortSide * rand(0.008, 0.016),
-              pick(["#ffe07a", "#ff9a3a", "#ffffff"])
+              pick([BIT.fire, BIT.fire, BIT.cloud])
             );
           }
         } else {
@@ -342,6 +360,7 @@ act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
       }
       case "balloon": // floats up, swaying on its string, and pops into confetti at the top
         emoji.y -= shortSide * 0.07 * dt;
+        cloudBy(emoji, dt, 1);
         emoji.dx = Math.sin(t * 1.5 + emoji.born) * shortSide * 0.04;
         emoji.rotation = 0.1 * Math.sin(t * 1.5 + emoji.born);
         if (emoji.y < emoji.size * 0.6 && once(emoji, "pop")) {
@@ -352,6 +371,7 @@ act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
         break;
       case "chute": // drifting gently down, swinging side to side
         emoji.y += shortSide * 0.06 * dt;
+        cloudBy(emoji, dt, -1);
         emoji.rotation = 0.25 * Math.sin(t * 1.4);
         emoji.dx = Math.sin(t * 1.4) * shortSide * 0.05;
         if (emoji.y > H - emoji.size * 0.6) {

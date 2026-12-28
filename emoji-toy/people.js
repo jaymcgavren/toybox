@@ -907,7 +907,7 @@ function stepPlane(plane, t, dt) {
     plane.rotation = plane.direction * (Math.PI / 4 - 0.1);
   }
   if (Math.random() < 0.4) {
-    dot(plane.x - plane.direction * plane.size * 0.4, plane.y, 0, 0, 1, shortSide * 0.012, "#ffffff");
+    dot(plane.x - plane.direction * plane.size * 0.4, plane.y, 0, 0, 1, shortSide * 0.012, BIT.cloud);
   }
   plane.scaleX = plane.direction > 0 ? 1 : -1;
   return age < plane.life && plane.x > -plane.size && plane.x < W + plane.size;
@@ -960,7 +960,7 @@ function stepRocket(rocket, t, dt) {
       shortSide * 0.2,
       0.6,
       shortSide * rand(0.008, 0.016),
-      pick(["#ffe07a", "#ff9a3a", "#ffffff"])
+      pick([BIT.fire, BIT.fire, BIT.cloud])
     );
   }
   return rocket.y > -rocket.size;
@@ -2801,7 +2801,7 @@ act("runner", "🏃 🏃~♂! 🏃~♀! 🏃~➡! 🏃~♀!~➡! 🏃~♂!~➡!"
             -shortSide * 0.04,
             0.4,
             shortSide * 0.008,
-            "#e8d2a6"
+            BIT.dust
           );
         }
         obstacle = others(emoji).filter((x) => {
@@ -3350,7 +3350,7 @@ act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! �
               -shortSide * 0.1,
               0.6,
               shortSide * 0.009,
-              "#c8ecff"
+              BIT.wave
             );
           }
         } else if (emoji.kind === "row") {
@@ -3360,7 +3360,7 @@ act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! �
           emoji.rotation = 0.06 * Math.sin(cycle * TAU);
           if (counts(emoji, Math.floor(modeTime / 0.9))) {
             say(emoji, "splash", 0.3);
-            sparkle(emoji.x, emoji.y + emoji.size * 0.35, BIT.drop, 4);
+            sparkle(emoji.x, emoji.y + emoji.size * 0.35, BIT.wave, 4);
           }
         } else {
           // stroke, stroke, splash
@@ -3369,7 +3369,7 @@ act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! �
           emoji.rotation = 0.08 * Math.sin(modeTime * 5);
           if (counts(emoji, Math.floor(modeTime / 0.6))) {
             const sparkleX = emoji.x + emoji.direction * emoji.size * 0.3;
-            sparkle(sparkleX, emoji.y, BIT.drop, 5);
+            sparkle(sparkleX, emoji.y, BIT.wave, 5);
             if (emoji.count % 2) {
               say(emoji, "splash", 0.3);
             }

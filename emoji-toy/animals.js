@@ -1813,7 +1813,7 @@ act("penguin", "🐧", {
             rand(-0.05, 0.05) * shortSide,
             0.6,
             shortSide * 0.008,
-            "#e4f7ff"
+            BIT.snow
           );
         }
         others(emoji).forEach((other) => {
@@ -2556,7 +2556,7 @@ act("bigcat", "🐯 🐅 🐆", {
             -shortSide * 0.05,
             0.5,
             shortSide * 0.01,
-            "#e8d2a6"
+            BIT.dust
           );
         }
         let targetX;
@@ -3503,7 +3503,7 @@ act("polarbear", "🐻~❄!", {
           go(emoji, flake.x, flake.y + emoji.size * 0.5, 0.45, dt);
           if (Math.hypot(flake.x - emoji.x, flake.y - (emoji.y - emoji.size * 0.3)) < emoji.size * 0.4) {
             flake.caught = true;
-            sparkle(flake.x, flake.y, "#ffffff", 8);
+            sparkle(flake.x, flake.y, BIT.snow, 8);
             say(emoji, "glass", 0.4);
             poke(emoji);
           }
@@ -3525,7 +3525,7 @@ act("polarbear", "🐻~❄!", {
             rand(-0.05, 0.05) * shortSide,
             0.6,
             shortSide * 0.009,
-            "#ffffff"
+            BIT.snow
           );
         }
         if (modeTime > 2) {
@@ -4977,7 +4977,7 @@ act("snail", "🐌", {
             0,
             2.5,
             shortSide * 0.006,
-            "#e0f0ff"
+            BIT.drop
           );
         }
         if (there(leaf)) {
