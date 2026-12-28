@@ -7157,6 +7157,10 @@
     else hear();
   }
   function voiceOf(o) { return o.act ? o.act.voice : o.g.voice; }
+  function curious(o) {  // animals and people come to a resting hand; plants, flowers and things keep away
+    var f = FAMILIES[ALL[o.i].fam], first = ALL[f.items[0]].e;
+    return f.group === "people-body" || (f.group === "animals-nature" && first !== "\uD83D\uDC90" && first !== "\uD83C\uDF31");  // not 💐 or 🌱
+  }
 
   // ---- Bumping into each other ----
   // Moving o also moves the points its move or act goes by, so it carries
@@ -7290,13 +7294,20 @@
     }
     if (o.glide) glide(o, dt0, s);
     else if (o.whirl) { o.whirl = Math.atan2(Math.sin(o.whirl), Math.cos(o.whirl)) * Math.exp(-dt0 * 6); if (Math.abs(o.whirl) < 0.01) o.whirl = 0; }
-    // A resting hand nudges it aside.
+    // A resting hand nudges it aside. Animals and people come over first
+    // for a sniff, and stay close.
     if (!o.onHand) hands.forEach(function (h) {  // a butterfly may sit on it
       var dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1, want = h.r + s * 0.45;
-      if (d < want) {
-        var px = dx / d * (want - d) * Math.min(1, dt * 6), py = dy / d * (want - d) * Math.min(1, dt * 6);
-        o.x += px; o.y += py;
-        if (MOVES[o.move]) { o.x0 += px; o.y0 += py; } else o.x0 = o.x;
+      if (d < want) shove(o, dx / d * (want - d) * Math.min(1, dt * 6), dy / d * (want - d) * Math.min(1, dt * 6));
+      else if (d < want + S * 0.45 && curious(o) && !o.end) {
+        var step = Math.min(d - want, S * 0.3 * dt);
+        shove(o, -dx / d * step, -dy / d * step);
+        if (o.act) o.face = dx > 0 ? -1 : 1;
+        if (d - want < S * 0.03 && o.sniffed !== h.id) {  // there: a sniff and a hello
+          o.sniffed = h.id; o.pokeAt = t;
+          sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0), 0.35 * o.loud, panAt(o.x), 0, true);
+          puff(o, o.g === GROUPS["people-body"] ? "\uD83D\uDC4B" : "\uD83D\uDC95", 1);  // 👋 or 💕
+        }
       }
     });
     var gone = o.x < -s || o.x > W + s || o.y < -s || o.y > H + s;
@@ -7427,9 +7438,9 @@
     last = ms;
     var pnow = performance.now(), t = pnow / 1000;
     hands = [];
-    touches.forEach(function (h) {
+    touches.forEach(function (h, id) {
       h.resting = pnow - h.since > REST_MS;
-      if (h.resting) hands.push({ x: h.x, y: h.y, r: S * HAND_R });
+      if (h.resting) hands.push({ x: h.x, y: h.y, r: S * HAND_R, id: id + ":" + h.since });
     });
 
     // With no taps, emoji pop by themselves for as long as the page is
