@@ -316,7 +316,8 @@ act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
           sparkle(emoji.x, emoji.y, "#fff6b0", 12);
         }
         break;
-      case "copter": // hovering, nose down a little as it moves
+      case "copter": {
+        // hovering, nose down a little as it moves
         emoji.lift = Math.sin(t * 3) * shortSide * 0.015;
         let tilt = 0;
         if (emoji.to) {
@@ -328,6 +329,7 @@ act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
           say(emoji, "whirr", 0.4);
         }
         break;
+      }
       case "balloon": // floats up, swaying on its string, and pops into confetti at the top
         emoji.y -= shortSide * 0.07 * dt;
         emoji.dx = Math.sin(t * 1.5 + emoji.born) * shortSide * 0.04;
@@ -505,7 +507,8 @@ act("weather", "☀! 🌞 🌝 ☁! ⛅ ⛈! 🌤! 🌥! 🌦! 🌧! 🌨! 🌩!
         emoji.y -= shortSide * 0.01 * dt;
         break;
       case "rain":
-      case "snow": // drifting along, raining or snowing
+      case "snow": {
+        // drifting along, raining or snowing
         emoji.x += Math.sin(t * 0.5 + emoji.born) * shortSide * 0.05 * dt;
         const step = Math.floor(modeTime / (emoji.kind === "rain" ? 0.12 : 0.35));
         if (counts(emoji, step)) {
@@ -519,6 +522,7 @@ act("weather", "☀! 🌞 🌝 ☁! ⛅ ⛈! 🌤! 🌥! 🌦! 🌧! 🌨! 🌩!
           emoji.y = Math.max(emoji.y, H * 0.5);
         }
         break;
+      }
       case "cloud": // floating slowly by
         emoji.x += emoji.directionX * shortSide * 0.05 * dt;
         emoji.lift = Math.sin(t * 0.8 + emoji.born) * shortSide * 0.015;
@@ -1913,7 +1917,8 @@ act("party", "🎉 🎊 🎁 🎀 🎃 🎄 🎋 🎍 🎎 🎏 🎐 🎑 🧧 �
           sound("twinkle", 8, 0.4, panAt(emoji.x), 0.1, true);
         }
         break;
-      case "prize": // hops over to someone and sits on them, gleaming
+      case "prize": {
+        // hops over to someone and sits on them, gleaming
         winner = emoji.winner;
         if (!winner || winner.end || winner.gone) {
           winner = emoji.winner = pick(
@@ -1939,6 +1944,7 @@ act("party", "🎉 🎊 🎁 🎀 🎃 🎄 🎋 🎍 🎎 🎏 🎐 🎑 🧧 �
         emoji.rotation = 0.12 * Math.sin(t * 6);
         emoji.top = true;
         break;
+      }
       case "chime": // tinkling in the breeze
         emoji.rotation = 0.2 * Math.sin(t * 2);
         if (counts(emoji, Math.floor(modeTime / 0.7))) {

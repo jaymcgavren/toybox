@@ -1868,7 +1868,7 @@ act(
       let other;
       const kind = emoji.kind;
       switch (emoji.mode) {
-        case "hello":
+        case "hello": {
           if (modeTime < 0.5) {
             break;
           }
@@ -1892,6 +1892,7 @@ act(
           }
           does(emoji, nextMode);
           break;
+        }
         case "glum": // hearts float over, and the frown turns upside down
           emoji.scaleY = 0.96;
           emoji.rotation = 0.03 * Math.sin(modeTime * 2);

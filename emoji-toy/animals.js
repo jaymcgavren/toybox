@@ -49,7 +49,7 @@ act("dog", "🐶 🐕 🦮 🐕~🦺 🐩", {
         }
         does(emoji, "fetch");
         break;
-      case "fetch":
+      case "fetch": {
         trot(emoji, modeTime, 13, 0.12);
         if (!there(ball)) {
           if (go(emoji, emoji.home.x, emoji.home.y, 0.4, dt)) {
@@ -67,6 +67,7 @@ act("dog", "🐶 🐕 🦮 🐕~🦺 🐩", {
           does(emoji, "back");
         }
         break;
+      }
       case "back":
         trot(emoji, modeTime, 11, 0.1);
         if (!go(emoji, emoji.home.x, emoji.home.y, 0.55, dt)) {
@@ -286,7 +287,8 @@ act("rabbit", "🐰 🐇", {
           does(emoji, "hops");
         }
         break;
-      case "hops": // hop, hop, hop, and a twitch of the nose
+      case "hops": {
+        // hop, hop, hop, and a twitch of the nose
         if (!carrot) {
           does(emoji, "joy");
           break;
@@ -311,6 +313,7 @@ act("rabbit", "🐰 🐇", {
           does(emoji, "nibble");
         }
         break;
+      }
       case "nibble":
         if (
           munch(emoji, emoji.meal, modeTime, 0.24, "crunch", {
@@ -989,7 +992,8 @@ act("mouse", "🐭 🐁", {
           does(emoji, "scurry");
         }
         break;
-      case "scurry": // dash, stop and sniff, dash
+      case "scurry": {
+        // dash, stop and sniff, dash
         if (!there(cheese)) {
           bringCheese(emoji);
           cheese = emoji.cheese;
@@ -1013,6 +1017,7 @@ act("mouse", "🐭 🐁", {
           does(emoji, "nibble");
         }
         break;
+      }
       case "nibble":
         if (!there(cheese) || outOfReach(emoji, cheese, 0.9)) {
           does(emoji, "scurry");
@@ -1086,13 +1091,15 @@ act("monkey", "🐵 🐒", {
           does(emoji, "climb");
         }
         break;
-      case "climb": // up to the top
+      case "climb": {
+        // up to the top
         trot(emoji, modeTime, 14, 0.08);
         const targetX = emoji.x + emoji.direction * shortSide * 0.1;
         if (go(emoji, targetX, emoji.size * 0.6, 0.7, dt)) {
           does(emoji, "swing");
         }
         break;
+      }
       case "swing": // hand over hand along the top edge
         wave = Math.sin(modeTime * 4.4);
         emoji.rotation = 0.35 * wave;
@@ -1296,7 +1303,8 @@ act("cow", "🐮 🐄 🐂 🐃 🦬", {
           does(emoji, "amble");
         }
         break;
-      case "amble": // slow, swaying steps
+      case "amble": {
+        // slow, swaying steps
         flower = aimAt(emoji, emoji.flowers);
         if (!flower) {
           bringFlowers(emoji, 3);
@@ -1312,6 +1320,7 @@ act("cow", "🐮 🐄 🐂 🐃 🦬", {
           does(emoji, "munch");
         }
         break;
+      }
       case "munch":
         emoji.rotation = emoji.face * 0.12;
         if (munch(emoji, emoji.meal, modeTime, 0.4, "crunch", { bite: 0.2, loud: 0.35, wait: 0.3, bob: 9 })) {
@@ -1427,7 +1436,8 @@ act("pig", "🐷 🐖", {
           does(emoji, "snuffle");
         }
         break;
-      case "snuffle": // nose to the ground, looking for an apple
+      case "snuffle": {
+        // nose to the ground, looking for an apple
         if (!there(emoji.apple)) {
           place = spot(emoji, 0.3, 0.5);
           emoji.apple = bring(emoji, pick(["🍎", "🍏", "🍄"]), place.x, place.y, shortSide * 0.08);
@@ -1447,6 +1457,7 @@ act("pig", "🐷 🐖", {
           does(emoji, "eat");
         }
         break;
+      }
       case "eat":
         meal = emoji.meal;
         if (there(meal) && outOfReach(emoji, meal)) {
@@ -2055,7 +2066,8 @@ act("turtle", "🐢", {
           does(emoji, there(rider) ? "fetch" : "plod");
         }
         break;
-      case "fetch": // a slow walk to the little one, who hops on
+      case "fetch": {
+        // a slow walk to the little one, who hops on
         trot(emoji, modeTime, 5, 0.02);
         if (!there(rider)) {
           does(emoji, "plod");
@@ -2069,6 +2081,7 @@ act("turtle", "🐢", {
           does(emoji, "plod");
         }
         break;
+      }
       case "plod": // slowly, slowly
         trot(emoji, modeTime, 5, 0.02);
         emoji.rotation = 0.04 * Math.sin(modeTime * 2.5);
@@ -2524,7 +2537,8 @@ act("bigcat", "🐯 🐅 🐆", {
           does(emoji, "play");
         }
         break;
-      case "dash": // as fast as it can go
+      case "dash": {
+        // as fast as it can go
         trot(emoji, modeTime, 22, 0.1);
         emoji.rotation = emoji.face * 0.08;
         if (counts(emoji, Math.floor(modeTime / 0.05))) {
@@ -2548,6 +2562,7 @@ act("bigcat", "🐯 🐅 🐆", {
           does(emoji, "nap");
         }
         break;
+      }
       case "nap":
         emoji.scaleX = 1.05 + 0.03 * Math.sin(modeTime * 3);
         emoji.scaleY = 0.9 + 0.03 * Math.sin(modeTime * 3);
@@ -2822,7 +2837,7 @@ act("giraffe", "🦒", {
     let fade;
     switch (emoji.mode) {
       case "hello":
-      case "walk":
+      case "walk": {
         trot(emoji, modeTime, 6, 0.03);
         emoji.rotation = 0.04 * Math.sin(modeTime * 3);
         if (!there(tree)) {
@@ -2838,6 +2853,7 @@ act("giraffe", "🦒", {
           does(emoji, "stretch");
         }
         break;
+      }
       case "stretch": // up, up, and a mouthful of leaves
         fade = Math.min(1, modeTime / 0.6, Math.max(0, (3 - modeTime) / 0.6));
         emoji.scaleY = 1 + 0.25 * fade;
@@ -4144,7 +4160,8 @@ act("swan", "🦢", {
           does(emoji, "preen");
         }
         break;
-      case "bow": // face to face, heads down, and a heart between them
+      case "bow": {
+        // face to face, heads down, and a heart between them
         pal = emoji.pal;
         if (!pal || pal.end || pal.gone || modeTime > 4) {
           if (pal) {
@@ -4164,6 +4181,7 @@ act("swan", "🦢", {
           say(emoji, "glass", 0.5);
         }
         break;
+      }
       case "preen": // a little wiggle to tidy its feathers
         emoji.rotation = 0.1 * Math.sin(modeTime * 25) * Math.max(0, 1 - modeTime);
         if (modeTime > 1.2) {
