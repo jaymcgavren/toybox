@@ -73,6 +73,7 @@
   var OLD_GROUPS   = 1;      // groups (an emoji and all it brought) that stay when a new one pops; older ones leave
   var LEAVE        = 0.4;    // seconds they take to fade away
   var MAX_SMALL    = 90;     // small emoji at once
+  var MAX_BITS     = 120;    // sparkles, puffs and drops at once; the oldest make way
   var SHOW_EVERY   = 12;     // every this many taps, a parade, shower or ring
   var VOLUME       = 0.75;   // overall loudness, 0 to 1
   var FRIEND_LEVEL = 0.35;   // the twinkle of the neighbors, compared with a tap
@@ -454,11 +455,12 @@
     return o;
   }
   function sparkle(x, y, color, n) {
+    n = Math.ceil(n / 2);  // half as many as asked for, to save drawing
     for (var k = 0; k < n; k++) {
       var a = rand(0, TAU), sp = S * rand(0.3, 0.8);
       bits.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.4, 0.8), age: 0, r: S * rand(0.006, 0.012), c: color });
     }
-    if (bits.length > 400) bits.splice(0, bits.length - 400);
+    if (bits.length > MAX_BITS) bits.splice(0, bits.length - MAX_BITS);
   }
   // A sparkle, a puff or a drop is drawn as a small emoji: the colored
   // circle nearest its color, or ✨ for white and pale colors.
@@ -5407,6 +5409,7 @@
     }
   });
   function confetti(x, y, n) {  // a burst of little colored bits
+    n = Math.ceil(n / 2);
     for (var k = 0; k < n; k++) { var a = rand(0, TAU), sp = S * rand(0.2, 0.7); bits.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.8, 1.4), age: 0, r: S * rand(0.008, 0.014), c: pick(RAINBOW) }); }
   }
 
@@ -7335,6 +7338,7 @@
       b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - 2 * dt; b.vy *= 1 - 2 * dt;
       return b.age < b.life;
     });
+    if (bits.length > MAX_BITS) bits.splice(0, bits.length - MAX_BITS);
     prepare(3);
 
     // The background eases toward the color of the latest emoji's group.
