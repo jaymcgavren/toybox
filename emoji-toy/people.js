@@ -3655,7 +3655,6 @@ act("hug", "🫂 🗣!", {
     emoji.talk = Array.from(ALL[emoji.index].glyph)[0] === "🗣";
   },
   step(emoji, modeTime, dt, t) {
-    let cycle;
     if (emoji.talk) {
       // blah blah blah, with little sound waves
       emoji.rotation = 0.05 * Math.sin(modeTime * 12);
@@ -3675,7 +3674,7 @@ act("hug", "🫂 🗣!", {
       }
       return;
     }
-    cycle = (modeTime % 2) / 2; // squeeze, and let go, and squeeze
+    const cycle = (modeTime % 2) / 2; // squeeze, and let go, and squeeze
     emoji.scaleX = 1 - 0.08 * Math.sin(Math.min(1, cycle * 2) * Math.PI);
     emoji.scaleY = 1 + 0.04 * Math.sin(Math.min(1, cycle * 2) * Math.PI);
     if (counts(emoji, Math.floor(modeTime / 2))) {

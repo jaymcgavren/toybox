@@ -24,8 +24,10 @@ resize();
 
 const bigs = [];
 const smalls = [];
+// eslint-disable-next-line prefer-const -- main.js replaces it every frame
 let bits = [];
 let newestBatch = 0; // the number of the latest batch
+// eslint-disable-next-line prefer-const -- main.js sets it
 let maker = null; // whichever emoji is moving now: what it makes joins its batch
 const background = [20, 20, 40];
 let backgroundTarget = [40, 24, 70];

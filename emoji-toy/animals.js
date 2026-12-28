@@ -275,12 +275,11 @@ act("rabbit", "🐰 🐇", {
   voice: "hop",
   start: bringCarrots,
   step(emoji, modeTime, dt, t) {
-    let carrot;
     let cycleTime;
     let progress;
     let step;
     emoji.carrots = emoji.carrots.filter(there);
-    carrot = aimAt(emoji, emoji.carrots);
+    const carrot = aimAt(emoji, emoji.carrots);
     switch (emoji.mode) {
       case "hello":
         if (modeTime > 0.5) {
@@ -1063,6 +1062,7 @@ addVoice("oohah", 0.9, (output, frequency, t) => {
     cry(filter, "triangle", t + delay, 0.13, 0.9, [pitch * 1.3, pitch * 1.55, pitch * 1.4]);
   });
 });
+// eslint-disable-next-line prefer-const -- screen.js sets it
 let lastActor = null; // the animal that came last, for the monkey to copy
 // Modes: hello, climb, swing, drop, eat, copy.
 // Moves on: hello → climb (after 0.5 s); climb → swing (on getting there); swing → drop; drop → eat; eat → copy
@@ -1514,7 +1514,6 @@ act("sheep", "🐑 🐏", {
   step(emoji, modeTime, dt, t) {
     const fence = emoji.fence;
     let step;
-    let side;
     if (!there(fence)) {
       emoji.lambs.forEach((lamb) => {
         lamb.waits = false;
@@ -1522,7 +1521,7 @@ act("sheep", "🐑 🐏", {
       wander(emoji, dt, 0.15);
       return;
     }
-    side = sideOf(emoji, fence);
+    const side = sideOf(emoji, fence);
     switch (emoji.mode) {
       case "hello":
         emoji.rotation = 0.08 * Math.sin(modeTime * 12);
@@ -3518,12 +3517,11 @@ act("koala", "🐨", {
   },
   step(emoji, modeTime, dt, t) {
     const tree = emoji.tree;
-    let side;
     if (!there(tree)) {
       wander(emoji, dt, 0.08);
       return;
     }
-    side = sideOf(emoji, tree);
+    const side = sideOf(emoji, tree);
     switch (emoji.mode) {
       case "hello":
       case "climb":
@@ -4326,6 +4324,7 @@ act("peacock", "🦚", {
 });
 
 // ---- Parrot: says back whatever it last heard, and bobs its head to it ----
+// eslint-disable-next-line prefer-const -- acts.js sets it
 let lastSaid = null; // the last animal sound, for a parrot to copy
 // Modes: hello, listen, copy, hop.
 // Moves on: hello/listen → copy, hop (after 3 s); copy → listen (after 2 s); hop → listen (on getting there).

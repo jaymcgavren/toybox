@@ -196,7 +196,6 @@ function bump(emoji, other, normalX, normalY, closing, t) {
   ].forEach((pair) => {
     const body = pair[0];
     const glide = body.glide || { vx: 0, vy: 0, spin: 0 };
-    let distance;
     body.bumpAt = body.pokeAt = t;
     // a finger holds it still
     if (body.grab) {
@@ -205,7 +204,7 @@ function bump(emoji, other, normalX, normalY, closing, t) {
     glide.vx += normalX * j * pair[1];
     glide.vy += normalY * j * pair[1];
     glide.spin += pair[1] * rand(2, 5) * (Math.random() < 0.5 ? -1 : 1);
-    distance = Math.hypot(glide.vx, glide.vy);
+    const distance = Math.hypot(glide.vx, glide.vy);
     if (distance > shortSide * 2) {
       glide.vx *= (shortSide * 2) / distance;
       glide.vy *= (shortSide * 2) / distance;
