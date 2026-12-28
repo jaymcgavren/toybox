@@ -593,7 +593,8 @@
   }
 
   function clock() { return performance.now() / 1000; }
-  function does(o, mode) { o.mode = mode; o.modeAt = clock(); o.count = 0; o.x1 = o.x; o.y1 = o.y; }
+  var modes = 0;  // counts them, so each has a number of its own
+  function does(o, mode) { o.mode = mode; o.modeNo = ++modes; o.modeAt = clock(); o.count = 0; o.x1 = o.x; o.y1 = o.y; }
   // True each time n goes up, for things that happen once per step or hop.
   function counts(o, n) { if (n < o.count) return false; o.count = n + 1; return true; }
   function say(o, name, loud, delay) {
@@ -681,6 +682,12 @@
     }
     if (p.also) p.also(p, t, dt);
     return t - p.born < p.life && p.left > 0.05;
+  }
+  // The nearest, and then the same one until it's off the list, so it
+  // doesn't dither between two that are about as near.
+  function aimAt(o, list) {
+    if (list.indexOf(o.aim) < 0) o.aim = nearest(o, list);
+    return o.aim;
   }
   function there(p) { return p && !p.gone; }
   function puff(o, e, n) {  // little emoji that float up from o
@@ -858,7 +865,7 @@
     step: function (o, u, dt, t) {
       var c, k, n;
       o.carrots = o.carrots.filter(there);
-      c = nearest(o, o.carrots);
+      c = aimAt(o, o.carrots);
       switch (o.mode) {
         case "hello":
           if (u > 0.5) does(o, "hops");
@@ -940,7 +947,7 @@
           k = u % 1.3;
           if (k < 0.8) {
             trot(o, u, 11, 0.04);
-            if (go(o, o.to.x, o.to.y, 0.2, dt)) o.to = spot(o, 0.2, 0.4);
+            if (go(o, o.to.x, o.to.y, 0.2, dt)) { o.to = spot(o, 0.2, 0.4); if (u > 4) does(o, "strut"); }  // or go() would give up on every place at once
           } else {
             o.rot = o.face * 0.4 * Math.abs(Math.sin((k - 0.8) / 0.5 * TAU));
             if (counts(o, Math.floor(u / 1.3))) say(o, "cluck", 0.5);
@@ -1382,7 +1389,7 @@
           if (u > 0.6) does(o, "amble");
           break;
         case "amble":  // slow, swaying steps
-          c = nearest(o, o.flowers);
+          c = aimAt(o, o.flowers);
           if (!c) { bringFlowers(o, 3); break; }
           o.rot = 0.05 * Math.sin(u * 4);
           o.lift = Math.abs(Math.sin(u * 4)) * o.size * 0.025;
@@ -2713,7 +2720,7 @@
           if (u > 0.4) does(o, "tiptoe");
           break;
         case "tiptoe":  // quick, light steps
-          c = o.flower = nearest(o, o.flowers.filter(function (f) { return !f.sniffed; }));
+          c = o.flower = aimAt(o, o.flowers.filter(function (f) { return !f.sniffed; }));
           if (!c) { bringFlowers(o, 3); break; }
           o.lift = Math.abs(Math.sin(u * 16)) * o.size * 0.04;
           if (reach(o, c, 0.3, dt)) does(o, "sniff");
@@ -3526,8 +3533,9 @@
   });
 
   // ---- Student: tosses a cap up and catches it, then reads a book ----
-  // True the first time it's asked in each mode.
-  function once(o, name) { o.done = o.done || {}; if (o.done[name] === o.modeAt) return false; o.done[name] = o.modeAt; return true; }
+  // True the first time it's asked in each mode. It goes by the mode's number,
+  // as modeAt moves every frame for one that's energetic or sleepy.
+  function once(o, name) { o.done = o.done || {}; if (o.done[name] === o.modeNo) return false; o.done[name] = o.modeNo; return true; }
   addVoice("page", 0.3, function (v, f, t) { hiss(v, t, 0.06, 0.25, "highpass", 3000); });
   function hissPage(o) { say(o, "page", 0.5); if (there(o.book)) poke(o.book); }
   act("student", "🧑~🎓 👨~🎓 👩~🎓", {
@@ -6230,7 +6238,7 @@
           gap = S * 0.11; x0 = clamp(o.x - 2 * gap, gap, W - gap * 5);
           if (u > 0.5 && n < 5 && counts(o, n)) { var c = tile(o, placeOf[plain(NUMBERS[n])], x0 + n * gap, o.y + o.size * 0.7, S * 0.09); if (c) { c.lift = S * 0.05; poke(c); o.tiles.push(c); } sound("kalimba", n * 2, 0.5 * o.loud, panAt(x0 + n * gap), 0, true); }
           o.tiles.forEach(function (p, k) { p.lift = Math.abs(Math.sin(t * 6 + k * 0.7)) * S * 0.03; });
-          if (u > 5) { o.tiles.forEach(function (p) { p.left = 0; }); o.tiles = []; o.modeAt = clock(); o.count = 0; }
+          if (u > 5) { o.tiles.forEach(function (p) { p.left = 0; }); o.tiles = []; o.modeNo = ++modes; o.modeAt = clock(); o.count = 0; }
           break;
         default:  // shapes line up in order, small to big or round the rainbow
           if (once(o, "row")) {
