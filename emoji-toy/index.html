@@ -1589,6 +1589,100 @@
     emoji.pokeAt = clock();
   }
 
+  // ---- Food ----
+  // Turns emoji to look at thing.
+  function faceToward(emoji, thing) {
+    emoji.face = emoji.x < thing.x ? 1 : -1;
+  }
+  // True if thing is further from emoji than sizes times its size.
+  function outOfReach(emoji, thing, sizes = 1) {
+    return Math.hypot(thing.x - emoji.x, thing.y - emoji.y) > emoji.size * sizes;
+  }
+  // Up to a thing on the ground: beside it, or just above it for a face.
+  function reach(emoji, thing, speed, dt) {
+    const targetX = thing.x + (emoji.head ? 0 : sideOf(emoji, thing) * emoji.size * 0.42);
+    const targetY = thing.y - (emoji.head ? emoji.size * 0.32 : 0);
+    const ok = go(emoji, targetX, targetY, speed, dt);
+    if (ok) {
+      faceToward(emoji, thing);
+    }
+    return ok;
+  }
+  // True once emoji has reached the food, or the food has gone: time to eat.
+  function atFood(emoji, food, speed, dt) {
+    return !there(food) || reach(emoji, food, speed, dt);
+  }
+  // Eats a thing bit by bit, one bite every few moments. True once it's gone.
+  // how, all optional: bite (how much each bite takes), loud, wait (before
+  // the first bite), bob and dip (how fast and how deep the head dips; a
+  // dip below 0 bounces up instead), and each (called after every bite).
+  // A voice of false bites without a sound.
+  function munch(emoji, food, modeTime, every, voice, how) {
+    if (!there(food)) {
+      return true;
+    }
+    how = how || {};
+    const wait = how.wait === undefined ? 0.2 : how.wait;
+    emoji.lift =
+      -Math.abs(Math.sin(modeTime * (how.bob ?? 12))) * emoji.size * (how.dip === undefined ? 0.03 : how.dip);
+    if (modeTime >= wait && counts(emoji, Math.floor((modeTime - wait) / every))) {
+      food.left -= how.bite ?? 0.22;
+      if (voice !== false) {
+        say(emoji, voice || "crunch", how.loud ?? 0.4);
+      }
+      if (how.each) {
+        how.each(food);
+      }
+    }
+    return false;
+  }
+  function snack(emoji, modeTime, foods, next) {
+    // a mode: a snack turns up in hand, and it's eaten with munch
+    if (once(emoji, "snack")) {
+      const snack = (emoji.snack = bring(emoji, pick(foods), emoji.x, emoji.y, shortSide * 0.07));
+      if (snack) {
+        snack.toss = null;
+        snack.heldBy = emoji;
+      }
+    }
+    const soft = there(emoji.snack) && /🍦|🍭|🍲|🍝/.test(plain(ALL[emoji.snack.index].glyph));
+    if (munch(emoji, emoji.snack, modeTime, 0.5, soft ? "slurp" : "crunch", { bite: 0.2, loud: 0.35, wait: 0.6 })) {
+      puff(emoji, "😋", 1);
+      does(emoji, next);
+    }
+  }
+  function eat(emoji, modeTime, dt, t) {
+    // to the food, then bite by bite
+    const held = emoji.held;
+    const food = held.food;
+    // 😋 all gone
+    if (!there(food)) {
+      if (held.there) {
+        puff(emoji, "\uD83D\uDE0B", 1);
+      }
+      return true;
+    }
+    if (modeTime > 8) {
+      return true;
+    }
+    if (!held.there) {
+      const side = sideOf(emoji, food);
+      emoji.adjectiveRotation = 0.08 * Math.sin(modeTime * 12);
+      if (walkTo(emoji, food.x + side * emoji.size * 0.45, food.y - emoji.size * 0.05, 0.5, dt) || modeTime > 4) {
+        held.there = true;
+        held.eatAt = modeTime;
+        emoji.adjectiveRotation = 0;
+      }
+      return false;
+    }
+    faceToward(emoji, food);
+    munch(emoji, food, modeTime - held.eatAt, 0.45);
+    if (!emoji.act) {
+      emoji.adjectiveY = -emoji.lift;
+    }
+    return false;
+  }
+
   // ---- The things animals bring ----
   // A small emoji that belongs to emoji and stays as long as it does, put down at x, y.
   function ownedThing(emoji, i, x, y, size) {
@@ -1803,7 +1897,7 @@
             does(emoji, "fetch");
             break;
           }
-          if (Math.hypot(emoji.friend.x - emoji.x, emoji.friend.y - emoji.y) > emoji.size * 0.8) {
+          if (outOfReach(emoji, emoji.friend, 0.8)) {
             go(emoji, emoji.friend.x, emoji.friend.y, 0.68, dt);
           }
           break;
@@ -2019,7 +2113,7 @@
           const targetX = carrot.x + (emoji.head ? 0 : sideOf(emoji, carrot) * emoji.size * 0.45);
           const targetY = carrot.y - (emoji.head ? emoji.size * 0.35 : 0);
           if (go(emoji, targetX, targetY, 0.55, dt)) {
-            emoji.face = emoji.x < carrot.x ? 1 : -1;
+            faceToward(emoji, carrot);
             emoji.meal = carrot;
             does(emoji, "nibble");
           }
@@ -2764,12 +2858,12 @@
           const targetX = cheese.x + (emoji.head ? 0 : sideOf(emoji, cheese) * emoji.size * 0.4);
           const targetY = cheese.y - (emoji.head ? emoji.size * 0.3 : 0);
           if (go(emoji, targetX, targetY, 0.9, dt)) {
-            emoji.face = emoji.x < cheese.x ? 1 : -1;
+            faceToward(emoji, cheese);
             does(emoji, "nibble");
           }
           break;
         case "nibble":
-          if (!there(cheese) || Math.hypot(cheese.x - emoji.x, cheese.y - emoji.y) > emoji.size * 0.9) {
+          if (!there(cheese) || outOfReach(emoji, cheese, 0.9)) {
             does(emoji, "scurry");
             break;
           }
@@ -3054,7 +3148,7 @@
           const targetX = flower.x + (emoji.head ? 0 : sideOf(emoji, flower) * emoji.size * 0.45);
           const targetY = flower.y - (emoji.head ? emoji.size * 0.3 : 0);
           if (go(emoji, targetX, targetY, 0.12, dt)) {
-            emoji.face = emoji.x < flower.x ? 1 : -1;
+            faceToward(emoji, flower);
             emoji.meal = flower;
             does(emoji, "munch");
           }
@@ -3192,7 +3286,7 @@
           break;
         case "eat":
           meal = emoji.meal;
-          if (there(meal) && Math.hypot(meal.x - emoji.x, meal.y - emoji.y) > emoji.size) {
+          if (there(meal) && outOfReach(emoji, meal)) {
             does(emoji, "snuffle");
             break;
           }
@@ -3959,40 +4053,6 @@
       hiss(output, t + delay, 0.01, 0.2, "lowpass", 400);
     });
   });
-  // Up to a thing on the ground: beside it, or just above it for a face.
-  function reach(emoji, thing, speed, dt) {
-    const targetX = thing.x + (emoji.head ? 0 : sideOf(emoji, thing) * emoji.size * 0.42);
-    const targetY = thing.y - (emoji.head ? emoji.size * 0.32 : 0);
-    const ok = go(emoji, targetX, targetY, speed, dt);
-    if (ok) {
-      emoji.face = emoji.x < thing.x ? 1 : -1;
-    }
-    return ok;
-  }
-  // Eats a thing bit by bit, one bite every few moments. True once it's gone.
-  // how, all optional: bite (how much each bite takes), loud, wait (before
-  // the first bite), bob and dip (how fast and how deep the head dips; a
-  // dip below 0 bounces up instead), and each (called after every bite).
-  // A voice of false bites without a sound.
-  function munch(emoji, food, modeTime, every, voice, how) {
-    if (!there(food)) {
-      return true;
-    }
-    how = how || {};
-    const wait = how.wait === undefined ? 0.2 : how.wait;
-    emoji.lift =
-      -Math.abs(Math.sin(modeTime * (how.bob ?? 12))) * emoji.size * (how.dip === undefined ? 0.03 : how.dip);
-    if (modeTime >= wait && counts(emoji, Math.floor((modeTime - wait) / every))) {
-      food.left -= how.bite ?? 0.22;
-      if (voice !== false) {
-        say(emoji, voice || "crunch", how.loud ?? 0.4);
-      }
-      if (how.each) {
-        how.each(food);
-      }
-    }
-    return false;
-  }
   // Leans in beside a friend, with a heart. True when the hug is over.
   function hug(emoji, other, modeTime, dt) {
     if (!other || other.end || other.gone) {
@@ -4032,7 +4092,7 @@
           break;
         case "fetch": // knuckle-walking over to the banana
           trot(emoji, modeTime, 8, 0.05);
-          if (!there(banana) || reach(emoji, banana, 0.3, dt)) {
+          if (atFood(emoji, banana, 0.3, dt)) {
             does(emoji, "eat");
           }
           break;
@@ -4184,7 +4244,7 @@
           break;
         case "carry":
           trot(emoji, modeTime, 14, 0.05);
-          if (!there(pool) || reach(emoji, pool, 0.4, dt)) {
+          if (atFood(emoji, pool, 0.4, dt)) {
             does(emoji, "wash");
           }
           break;
@@ -4365,7 +4425,7 @@
           break;
         case "fetch":
           trot(emoji, modeTime, 8, 0.04);
-          if (!there(apple) || reach(emoji, apple, 0.25, dt)) {
+          if (atFood(emoji, apple, 0.25, dt)) {
             does(emoji, "eat");
           }
           break;
@@ -4425,7 +4485,7 @@
             does(emoji, "bound");
             break;
           }
-          if (Math.hypot(leaf.x - emoji.x, leaf.y - emoji.y) > emoji.size * 0.6) {
+          if (outOfReach(emoji, leaf, 0.6)) {
             trot(emoji, modeTime, 8, 0.04);
             reach(emoji, leaf, 0.25, dt);
             break;
@@ -4566,7 +4626,7 @@
           }
           const targetX = tree.x + sideOf(emoji, tree) * emoji.size * 0.3;
           if (go(emoji, targetX, tree.y + emoji.size * 0.55, 0.15, dt)) {
-            emoji.face = emoji.x < tree.x ? 1 : -1;
+            faceToward(emoji, tree);
             does(emoji, "stretch");
           }
           break;
@@ -5003,7 +5063,7 @@
         case "snuffle": // nose twitching, little steps
           emoji.rotation = emoji.face * 0.05 * Math.sin(modeTime * 40);
           trot(emoji, modeTime, 20, 0.03);
-          if (!there(apple) || reach(emoji, apple, 0.2, dt)) {
+          if (atFood(emoji, apple, 0.2, dt)) {
             does(emoji, "eat");
           }
           break;
@@ -5086,7 +5146,7 @@
             does(emoji, "nap");
             break;
           }
-          if (Math.hypot(honey.x - emoji.x, honey.y - emoji.y) > emoji.size * 0.7) {
+          if (outOfReach(emoji, honey, 0.7)) {
             trot(emoji, modeTime, 7, 0.04);
             reach(emoji, honey, 0.25, dt);
             break;
@@ -5700,7 +5760,7 @@
             does(emoji, "look");
             break;
           }
-          if (Math.hypot(corn.x - emoji.x, corn.y - emoji.y) > emoji.size * 0.6) {
+          if (outOfReach(emoji, corn, 0.6)) {
             emoji.lift = Math.abs(Math.sin(modeTime * 16)) * emoji.size * 0.1;
             reach(emoji, corn, 0.4, dt);
             break;
@@ -6198,7 +6258,7 @@
             go(emoji, tree.x + sideOf(emoji, tree) * emoji.size * 0.3, tree.y + emoji.size * 0.5, 0.15, dt)
           ) {
             if (there(tree)) {
-              emoji.face = emoji.x < tree.x ? 1 : -1;
+              faceToward(emoji, tree);
             }
             does(emoji, "reach");
           }
@@ -8329,7 +8389,7 @@
         case "crawl": // hands and knees
           emoji.rotation = 0.1 * Math.sin(modeTime * 7);
           emoji.lift = Math.abs(Math.sin(modeTime * 7)) * emoji.size * 0.03;
-          if (!there(teddy) || reach(emoji, teddy, 0.12, dt) || modeTime > 4) {
+          if (atFood(emoji, teddy, 0.12, dt) || modeTime > 4) {
             does(emoji, "clap");
           }
           break;
@@ -8388,21 +8448,6 @@
     grownup: ["🍕", "🍔", "🥪", "🌮", "🍝", "🥗"],
     elder: ["🥧", "🍰", "🍪", "🍲", "🥐", "🍞"],
   };
-  function snack(emoji, modeTime, foods, next) {
-    // a mode: a snack turns up in hand, and it's eaten with munch
-    if (once(emoji, "snack")) {
-      const snack = (emoji.snack = bring(emoji, pick(foods), emoji.x, emoji.y, shortSide * 0.07));
-      if (snack) {
-        snack.toss = null;
-        snack.heldBy = emoji;
-      }
-    }
-    const soft = there(emoji.snack) && /🍦|🍭|🍲|🍝/.test(plain(ALL[emoji.snack.index].glyph));
-    if (munch(emoji, emoji.snack, modeTime, 0.5, soft ? "slurp" : "crunch", { bite: 0.2, loud: 0.35, wait: 0.6 })) {
-      puff(emoji, "😋", 1);
-      does(emoji, next);
-    }
-  }
 
   act("kid", "🧒 👦 👧", {
     voice: "giggle",
@@ -13757,37 +13802,6 @@
     }
     const at = spot(emoji, 0.22, 0.35);
     return bring(emoji, pick(list), at.x, at.y, shortSide * 0.08 * sizeOf(emoji));
-  }
-  function eat(emoji, modeTime, dt, t) {
-    // to the food, then bite by bite
-    const held = emoji.held;
-    const food = held.food;
-    // 😋 all gone
-    if (!there(food)) {
-      if (held.there) {
-        puff(emoji, "\uD83D\uDE0B", 1);
-      }
-      return true;
-    }
-    if (modeTime > 8) {
-      return true;
-    }
-    if (!held.there) {
-      const side = sideOf(emoji, food);
-      emoji.adjectiveRotation = 0.08 * Math.sin(modeTime * 12);
-      if (walkTo(emoji, food.x + side * emoji.size * 0.45, food.y - emoji.size * 0.05, 0.5, dt) || modeTime > 4) {
-        held.there = true;
-        held.eatAt = modeTime;
-        emoji.adjectiveRotation = 0;
-      }
-      return false;
-    }
-    emoji.face = emoji.x < food.x ? 1 : -1;
-    munch(emoji, food, modeTime - held.eatAt, 0.45);
-    if (!emoji.act) {
-      emoji.adjectiveY = -emoji.lift;
-    }
-    return false;
   }
   function hideFrom(emoji) {
     // the nearest emoji bigger than it, or the nearest of any size
