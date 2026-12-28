@@ -80,7 +80,7 @@
   var OLD_MOVE     = 0.4;    // how often a tapped emoji moves its group's own way, not one of its others
   var ADJ_SHARE    = 0.04;   // how often a tapped emoji is sparkling, sleepy, hungry... (see ADJ)
   var IDLE_LEVEL   = 0.6;    // emoji that pop by themselves are a little quieter
-  var MAX_VOICES   = 14;     // sounds at once
+  var MAX_VOICES   = 8;      // sounds at once
   var IDLE_MS      = 4000;   // after this long without a tap, emoji pop by themselves
   var IDLE_GAP     = [2.2, 4.0];  // seconds between pops when nobody taps
   var LAND_MS      = 400;    // a hand may take this long to settle on the screen
@@ -304,7 +304,7 @@
   function voice(len, spare) {
     var t = audioCtx.currentTime;
     voices = voices.filter(function (v) { return v.end > t; });
-    if (voices.length >= MAX_VOICES - (spare ? 4 : 0)) {
+    if (voices.length >= MAX_VOICES - (spare ? 3 : 0)) {
       if (spare) return null;
       var old = voices.shift();
       old.g.gain.cancelScheduledValues(t);
@@ -315,13 +315,6 @@
     var v = { g: g, end: t + len };
     voices.push(v);
     return v;
-  }
-  function panned(node, pan) {
-    if (!audioCtx.createStereoPanner || !pan) return node;
-    var p = audioCtx.createStereoPanner();
-    p.pan.value = clamp(pan, -1, 1) * 0.6;
-    node.connect(p);
-    return p;
   }
   // One oscillator through an envelope: up in a, then dying away over d.
   function tone(v, type, f, t, a, peak, d, bend) {
@@ -384,13 +377,13 @@
   };
   var LENGTH = { boing: 1.2, kalimba: 1.6, chirp: 0.6, pluck: 0.9, toot: 1.4, bell: 2.4, block: 0.3, glass: 2, fanfare: 1.2, twinkle: 0.5, pop: 0.6 };
   var SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];  // two octaves of a five-note scale
-  function sound(name, step, loud, pan, delay, spare) {
+  function sound(name, step, loud, pan, delay, spare) {  // pan is no longer used: every sound plays in the middle
     if (!audioOn() || loud <= 0) return;
     var v = voice(LENGTH[name] + (delay || 0), spare);
     if (!v) return;
     var t = audioCtx.currentTime + 0.005 + (delay || 0);
     v.g.gain.setValueAtTime(loud, t);
-    panned(v.g, pan).connect(master);
+    v.g.connect(master);
     VOICES[name](v, 262 * Math.pow(2, SCALE[clamp(step, 0, SCALE.length - 1)] / 12), t);
   }
   function stepAt(y) { return Math.round((1 - clamp(y / H, 0, 1)) * (SCALE.length - 1)); }
