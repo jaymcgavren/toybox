@@ -1,22 +1,6 @@
 // emoji-toy: Numbers to tune, numbers the shared helpers use, and small helpers used everywhere.
 "use strict";
 
-// Emoji jumble. Every tap pops out an emoji, with a burst of its
-// neighbors from the same family (fruit with fruit, clocks with clocks).
-// Each kind moves its own way: faces float, animals hop, food bounces,
-// vehicles zoom, flags wave. Now and then one wobbles like jelly, blasts
-// off like a rocket, swirls down a drain or moves one of 17 other ways
-// instead (see MOVES). Every few taps a parade, a shower or a ring
-// goes by. A few are sparkling, sleepy, hungry or one of 17 other
-// things, if it suits them (see ADJECTIVES). The emoji come from a deck, so
-// every one of the thousands of designs turns up before any comes
-// round again.
-// Some animals act like themselves instead: they bring their favorite
-// things, make their own sounds and play with the others.
-//
-// The emoji are drawn with the device's own emoji font, so the page
-// carries only their code points. Any the device can't draw are skipped.
-
 // ---- Tunables ----
 const BIG = 0.36; // size of a tapped emoji (x the short side of the screen)
 // But no more screen pixels than this: the font's pictures are small (160 on Apple's) and would blur.

@@ -41,6 +41,45 @@
 <canvas id="c"></canvas>
 <div id="overlay">Tap to start</div>
 
+<!--
+  Emoji jumble. Every tap pops out an emoji, with a burst of its
+  neighbors from the same family (fruit with fruit, clocks with clocks).
+  Each kind moves its own way: faces float, animals hop, food bounces,
+  vehicles zoom, flags wave. Now and then one wobbles like jelly, blasts
+  off like a rocket, swirls down a drain or moves one of 17 other ways
+  instead (see MOVES). Every few taps a parade, a shower or a ring
+  goes by. A few are sparkling, sleepy, hungry or one of 17 other
+  things, if it suits them (see ADJECTIVES). The emoji come from a deck, so
+  every one of the thousands of designs turns up before any comes
+  round again.
+  Some animals act like themselves instead: they bring their favorite
+  things, make their own sounds and play with the others.
+
+  The emoji are drawn with the device's own emoji font, so the page
+  carries only their code points. Any the device can't draw are skipped.
+
+  Table of contents. The scripts load in this order and share their names, so a
+  file can use what the files before it made as soon as it loads.
+
+  settings.js  Numbers to tune (sizes, counts, times, volume), the numbers the shared helpers
+               use, and small helpers: rand, pick, shuffle, clamp.
+  emoji.js     The emoji list (KEPT), how it is read into ALL, FAMILIES and GROUPS, which ones
+               the device can draw, the deck (next) and the picture of each (sprite).
+  sound.js     The voices (VOICES), notes and noises, and sound(), which plays one.
+  screen.js    The canvas, the big emoji (makeBig, popBig), the small ones (makeSmall), sparkles
+               and puffs (dot, sparkle), a tap (tapAt) and the parades, showers and rings (SHOWS).
+  acts.js      What every act shares: act() sets one up, does() changes its mode, once-per-step
+               helpers, walking, food, the things an act brings, and following in a line.
+  animals.js   Each animal's act, from the dog to the cricket.
+  people.js    Each person's act, from the student to the hug and the chatterbox.
+  things.js    The acts of vehicles, weather, plants, food, faces, hearts, instruments, balls,
+               toys, the night sky, tools, lights, parties, water, dress-up, clocks, and
+               letters, numbers, shapes and flags.
+  moves.js     The other ways a tapped emoji can move (MOVES) and its adjectives (ADJECTIVES).
+  main.js      Playing with what's there (poke, bump, carry, throw, blow up, merge), moving
+               (updateBig, updateSmall) and drawing (drawBig, drawSmall) everything, the main
+               loop (frame) and the input (down, up).
+-->
 <script src="settings.js"></script>
 <script src="emoji.js"></script>
 <script src="sound.js"></script>
