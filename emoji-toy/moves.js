@@ -765,6 +765,10 @@ function hold(emoji, t, step) {
   emoji.held = { at: t, x: emoji.x, y: emoji.y, count: emoji.count, step };
   emoji.count = 0;
 }
+function stayPut() {
+  // a hold that lasts as long as the emoji does
+  return false;
+}
 function letGo(emoji) {
   // back to its own moves, from where it is now
   const held = emoji.held;
@@ -1041,11 +1045,13 @@ const ADJECTIVES = {
     },
   },
   sleepy: {
-    // half as fast, nodding off, with 💤 floating up
-    speed: 0.5,
+    // nods off where it is, with 💤 floating up; its own moves and acts wait
     pitch: -2,
     fits(KINDS) {
       return but(all(KINDS.animals, KINDS.people, KINDS.faces), "😴 🛌 💩");
+    },
+    start(emoji) {
+      hold(emoji, clock(), stayPut);
     },
     step(emoji, modeTime, dt, t) {
       const scale = sizeOf(emoji);
