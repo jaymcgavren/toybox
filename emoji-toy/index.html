@@ -7197,6 +7197,7 @@
     [[o, -mp / (mo + mp)], [p, mo / (mo + mp)]].forEach(function (q) {
       var b = q[0], g = b.glide || { vx: 0, vy: 0, spin: 0 }, v;
       b.bumpAt = b.pokeAt = t;
+      if (b.grab) return;  // a finger holds it still
       g.vx += nx * j * q[1]; g.vy += ny * j * q[1]; g.spin += q[1] * rand(2, 5) * (Math.random() < 0.5 ? -1 : 1);
       v = Math.hypot(g.vx, g.vy);
       if (v > S * 2) { g.vx *= S * 2 / v; g.vy *= S * 2 / v; }
@@ -7206,6 +7207,44 @@
     sound(voiceOf(p), stepAt(p.y) + (p.pitch || 0), 0.4 * p.loud, panAt(p.x), 0.07, true);
     drift("\uD83D\uDCAB", (o.x + p.x) / 2, (o.y + p.y) / 2, 0, -S * 0.12, 0.6, 0.05);  // 💫
   }
+  // ---- Carried by a finger, and thrown ----
+  // A finger that lands on an emoji holds it. Its own move or act waits
+  // while it's carried, and goes on from wherever it's let go. Let go
+  // while moving, it flies off and slows down.
+  function grab(h, o) {
+    var p = seenAt(o);
+    h.grab = o; h.ox = p.x - h.x; h.oy = p.y - h.y; h.trail = [{ x: h.x, y: h.y, at: h.since }];
+    o.grab = h; o.glide = null;
+  }
+  function carry(o, t, dt) {  // instead of its own move, while a finger holds it
+    var h = o.grab;
+    o.born += dt;  // its clocks wait, so it doesn't age while it's held
+    if (o.act) { o.modeAt += dt; o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1; o.under = o.top = false; }
+    if (o.held) o.held.at += dt;
+    var k = Math.min(1, dt * 25);
+    shove(o, (h.x + h.ox - o.x) * k, (h.y + h.oy - o.y) * k);
+    o.whirl = (o.whirl || 0) * Math.exp(-dt * 6);
+  }
+  function release(h, fling) {
+    var o = h.grab, now = performance.now(), vx = 0, vy = 0;
+    h.grab = null;
+    if (!o || o.grab !== h) return;
+    o.grab = null;
+    var recent = h.trail.filter(function (q) { return now - q.at <= 120; });  // how the finger moved just now
+    if (recent.length > 1 && now - recent[recent.length - 1].at < 80) {
+      var gap = Math.max(16, now - recent[0].at) / 1000;
+      vx = (h.x - recent[0].x) / gap; vy = (h.y - recent[0].y) / gap;
+    }
+    var v = Math.hypot(vx, vy), top = S * 3.5;
+    o.pokeAt = clock();
+    if (!fling || v < S * 0.6) return;  // put down
+    if (v > top) { vx *= top / v; vy *= top / v; }
+    o.glide = { vx: vx, vy: vy, spin: clamp(vx / S, -3, 3) * 3 };
+    o.thrown = clock();
+    sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0) + 2, 0.5 * o.loud, panAt(o.x), 0, true);
+    sound("twinkle", 9, FRIEND_LEVEL, panAt(o.x), 0.05, true);
+  }
+
   function meant(o, p) {  // o is going to p on purpose: to perch on it, play with it, hug it...
     for (var k in o) if (o[k] === p) return true;
     return false;
@@ -7240,7 +7279,8 @@
       }
     }
     var age = t - o.born;
-    if (o.held) { if (!o.end && o.held.step(o, t - o.held.at, dt0, t)) letGo(o); }
+    if (o.grab) { if (!o.end) carry(o, t, dt0); }  // a finger is carrying it
+    else if (o.held) { if (!o.end && o.held.step(o, t - o.held.at, dt0, t)) letGo(o); }
     else switch (o.move) {
       case "float": case "spin": case "wave": case "swing":
         o.y -= S * 0.09 * dt;
@@ -7292,11 +7332,11 @@
         var mv = MOVES[o.move];
         if (mv) { o.mx = o.my = o.ms = 1; mv.step(o, age, dt, t, s); }
     }
-    if (o.glide) glide(o, dt0, s);
+    if (o.glide && !o.grab) glide(o, dt0, s);
     else if (o.whirl) { o.whirl = Math.atan2(Math.sin(o.whirl), Math.cos(o.whirl)) * Math.exp(-dt0 * 6); if (Math.abs(o.whirl) < 0.01) o.whirl = 0; }
     // A resting hand nudges it aside. Animals and people come over first
     // for a sniff, and stay close.
-    if (!o.onHand) hands.forEach(function (h) {  // a butterfly may sit on it
+    if (!o.onHand && !o.grab) hands.forEach(function (h) {  // a butterfly may sit on it
       var dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1, want = h.r + s * 0.45;
       if (d < want) shove(o, dx / d * (want - d) * Math.min(1, dt * 6), dy / d * (want - d) * Math.min(1, dt * 6));
       else if (d < want + S * 0.45 && curious(o) && !o.end) {
@@ -7439,7 +7479,7 @@
     var pnow = performance.now(), t = pnow / 1000;
     hands = [];
     touches.forEach(function (h, id) {
-      h.resting = pnow - h.since > REST_MS;
+      h.resting = !h.grab && pnow - h.since > REST_MS;  // not a finger holding an emoji
       if (h.resting) hands.push({ x: h.x, y: h.y, r: S * HAND_R, id: id + ":" + h.since });
     });
 
@@ -7490,10 +7530,14 @@
     // A hand lands as several touches at once, and shifts as it rests.
     // Those near one that's still down are part of it, not new taps.
     touches.forEach(function (h) {
-      var d = Math.hypot(h.x - x, h.y - y);
-      if (d < S * (pnow - h.since < LAND_MS ? 0.3 : 0.12)) same = true;
+      var d = Math.hypot(h.x - x, h.y - y), landing = pnow - h.since < LAND_MS;
+      if (d < S * (landing ? 0.3 : 0.12)) {
+        same = true;
+        if (landing && h.grab) release(h, false);  // a whole hand landing, not a finger picking one up
+      }
     });
-    touches.set(e.pointerId, { x: x, y: y, since: pnow, resting: false });
+    var h = { x: x, y: y, since: pnow, resting: false };
+    touches.set(e.pointerId, h);
     if (same) return;
     idleAt = pnow + IDLE_MS;
     if (!running) {  // starts on touching, so a hand that stays down can start it too
@@ -7501,19 +7545,29 @@
       document.getElementById("overlay").className = "hidden";
       initAudio();
     }
-    var o = bigAt(x, y);  // a tap on an emoji plays with it; anywhere else pops a new one
-    if (o) play(o); else tapAt(x, y, false);
+    var o = bigAt(x, y);  // a tap on an emoji plays with it and picks it up; anywhere else pops a new one
+    if (o) { play(o); grab(h, o); } else tapAt(x, y, false);
   }
-  function up(e) { touches.delete(e.pointerId); }
+  function up(e, fling) {  // a lifted finger can throw what it carries; a cancelled one only lets go
+    var h = touches.get(e.pointerId);
+    if (h && h.grab) { h.x = e.clientX; h.y = e.clientY; release(h, fling); }
+    touches.delete(e.pointerId);
+  }
+  function letGoAll() { touches.forEach(function (h) { if (h.grab) release(h, false); }); touches.clear(); }
   window.addEventListener("pointerdown", down);
-  window.addEventListener("pointermove", function (e) { var h = touches.get(e.pointerId); if (h) { h.x = e.clientX; h.y = e.clientY; } });
-  window.addEventListener("pointerup", up);
-  window.addEventListener("pointercancel", up);
+  window.addEventListener("pointermove", function (e) {
+    var h = touches.get(e.pointerId);
+    if (!h) return;
+    h.x = e.clientX; h.y = e.clientY;
+    if (h.trail) { h.trail.push({ x: h.x, y: h.y, at: performance.now() }); if (h.trail.length > 10) h.trail.shift(); }
+  });
+  window.addEventListener("pointerup", function (e) { up(e, true); });
+  window.addEventListener("pointercancel", function (e) { up(e, false); });
   // In case an "up" was missed: no fingers left means no touches.
-  function lifted(e) { if (!e.touches.length) touches.clear(); wakeAudio(); }
+  function lifted(e) { if (!e.touches.length) letGoAll(); wakeAudio(); }
   window.addEventListener("touchend", lifted);
   window.addEventListener("touchcancel", lifted);
-  window.addEventListener("blur", function () { touches.clear(); });
+  window.addEventListener("blur", letGoAll);
   window.addEventListener("click", wakeAudio);
   // Stop Safari scrolling, zooming or opening menus under small hands.
   document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
