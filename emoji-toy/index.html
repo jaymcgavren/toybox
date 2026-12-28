@@ -7268,6 +7268,7 @@
     sound("pop", 0, 1, pan, 0);
     sound(voiceOf(o), stepAt(p.y) + (o.pitch || 0), 0.8, pan, 0.05, true);
     for (var q = 0; q < 4; q++) sound("twinkle", randInt(4, 9), FRIEND_LEVEL, pan, 0.1 + q * 0.05, true);
+    if (o.adj && o.adj.leave) o.adj.leave(o, t);
     o.popAt = o.end = t;
     if (o.grab) { o.grab.grab = null; o.grab = null; }
   }
@@ -7300,6 +7301,24 @@
     sound("twinkle", 9, FRIEND_LEVEL, panAt(o.x), 0.05, true);
   }
 
+  // ---- Twins merge ----
+  // Carried or thrown into another of its family, an emoji takes it in
+  // and grows, with a sparkle.
+  function byKid(o, t) { return !!o.grab || (!!o.glide && t - (o.thrown || -9) < 3); }
+  function merge(k, q, t) {
+    var p = seenAt(q), m = seenAt(k), x = (p.x + m.x) / 2, y = (p.y + m.y) / 2, pan = panAt(x);
+    if (q.adj && q.adj.leave) q.adj.leave(q, t);
+    if (q.grab) { q.grab.grab = null; q.grab = null; }
+    q.end = t; q.merge = k;
+    k.growFrom = k.size; k.growAt = t;
+    k.size = Math.min(S * BIG * 2, Math.sqrt(k.size * k.size + q.size * q.size));  // as big as the two together
+    k.life = Math.max(k.life, t - k.born + 4);
+    k.pokeAt = k.bumpAt = t; k.loud = 1;
+    burst("\u2728", x, y, 8, 0.5, 0.05);  // ✨
+    sound(voiceOf(k), stepAt(y) + (k.pitch || 0), 0.8, pan, 0);
+    for (var n = 0; n < 4; n++) sound("twinkle", 4 + n * 2, FRIEND_LEVEL, pan, 0.08 + n * 0.07, true);
+  }
+
   function meant(o, p) {  // o is going to p on purpose: to perch on it, play with it, hug it...
     for (var k in o) if (o[k] === p) return true;
     return false;
@@ -7314,6 +7333,11 @@
       var o = list[a], p = list[b], dx = seen[b].x - seen[a].x, dy = seen[b].y - seen[a].y, d = Math.hypot(dx, dy) || 1;
       if (d > (o.size + p.size) * 0.32) continue;
       var nx = dx / d, ny = dy / d, closing = (o.vxs - p.vxs) * nx + (o.vys - p.vys) * ny;  // how fast they come together
+      var ko = byKid(o, t), kp = byKid(p, t);
+      if ((ko || kp) && closing > S * 0.1 && ALL[o.i].fam === ALL[p.i].fam) {  // a child put two of a family together
+        if (ko && (!kp || o.size >= p.size)) merge(o, p, t); else merge(p, o, t);
+        continue;
+      }
       if (closing < S * 0.3 || t - (o.bumpAt || -9) < 0.5 || t - (p.bumpAt || -9) < 0.5 || meant(o, p) || meant(p, o)) continue;
       bump(o, p, nx, ny, closing, t);
     }
@@ -7469,7 +7493,12 @@
   }
   function drawBig(o, t) {
     var age = t - o.born, sc = spring(age), alpha = 1, sx = 1, sy = 1, skew = 0;
-    if (o.end) { var e = (t - o.end) / 0.25; sc *= 1 + e * 0.4; alpha = 1 - e; }
+    if (o.end) {
+      var e = clamp((t - o.end) / 0.25, 0, 1);
+      if (o.merge) sc *= 1 - e;  // shrinks into its twin
+      else { sc *= 1 + e * 0.4; alpha = 1 - e; }
+    }
+    if (o.growAt) sc *= (o.growFrom + (o.size - o.growFrom) * ease((t - o.growAt) / 0.4)) / o.size;  // grows after taking in a twin
     if (o.move === "pulse") sc *= 1 + 0.1 * Math.sin(age * 6);
     if (o.move === "dance") { var b = Math.abs(Math.sin(age * 4)); sy = 1 - 0.08 * (1 - b); sx = 1 + 0.06 * (1 - b); }
     if (o.move === "wave") skew = 0.18 * Math.sin(age * 3.2);
@@ -7493,6 +7522,7 @@
       if (Math.random() < 0.4) sparkle(x, y, "#8fd8ff", 1);
     }
     if (o.adj) { x += o.ax; y += o.ay; rot += o.ar; sc *= o.as; alpha *= o.aa; }
+    if (o.merge) { var into = seenAt(o.merge), f = ease((t - o.end) / 0.25); x += (into.x - x) * f; y += (into.y - y) * f; }
     rot += o.whirl || 0;  // spun by a bump or a throw
     var lk = t - o.lookAt;  // leaning toward a newcomer
     if (lk > 0 && lk < 0.8) rot += o.lookDir * 0.25 * Math.sin(lk / 0.8 * Math.PI);
