@@ -707,9 +707,11 @@ addVoice("slurp", 0.5, (output, frequency, t) => {
   cry(output, "sine", t, 0.35, 0.4, [pitch * 0.7, pitch * 1.3]);
   hiss(output, t, 0.1, 0.15, "bandpass", 1200);
 });
+const DRINKS = /🍼|🥛|☕|🫖|🍵|🫗|🥤|🧋|🧃|🧉/;
 // Modes: hello, eat, gone.
 // Moves on: hello → eat (after 0.8 s); eat → gone.
-// Its own fields: drink, bites, guest.
+// It gets smaller through left, which drawBig() draws, so a child's bites (see takeBite()) count too.
+// Its own fields: drink, guest.
 act(
   "food",
   "🍇 🍈 🍉 🍊 🍋 🍋~🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍒 🍓 🫐 🥝 🍅 🫒 🥥 🥑 🥔 🥕 🌽 🌶! 🫑 " +
@@ -720,14 +722,12 @@ act(
     voice: "pluck",
     front: true,
     start(emoji) {
-      emoji.drink = /🍼|🥛|☕|🫖|🍵|🫗|🥤|🧋|🧃|🧉/.test(plain(ALL[emoji.index].glyph));
-      emoji.bites = 1;
+      emoji.drink = DRINKS.test(plain(ALL[emoji.index].glyph));
+      emoji.left = 1;
     },
     step(emoji, modeTime, dt, t) {
       let guest = emoji.guest;
       let place;
-      emoji.scaleY = emoji.bites;
-      emoji.scaleX = emoji.scaleY;
       switch (emoji.mode) {
         case "hello": // a bounce, and someone hungry is on the way
           emoji.lift = Math.abs(Math.sin(modeTime * 8)) * emoji.size * 0.08 * Math.max(0, 1 - modeTime);
@@ -755,7 +755,7 @@ act(
             break;
           }
           if (modeTime > 1 && counts(emoji, Math.floor(modeTime / 0.5))) {
-            emoji.bites -= 0.12;
+            emoji.left -= 0.12;
             poke(emoji);
             if (there(guest)) {
               guest.rotation = 0.2 * (emoji.count % 2 ? 1 : -1);
@@ -763,7 +763,7 @@ act(
             say(emoji, emoji.drink ? "slurp" : "crunch", 0.45);
             sparkle(emoji.x, emoji.y, "#fff4d0", 3);
           }
-          if (emoji.bites < 0.3) {
+          if (emoji.left < 0.3) {
             if (there(guest)) {
               puff(guest, pick(["😋", "💕"]), 1);
               poke(guest);
@@ -773,7 +773,7 @@ act(
           }
           break;
         case "gone": // all done
-          emoji.bites = Math.max(0.05, emoji.bites - dt * 0.4);
+          emoji.left = Math.max(0.05, emoji.left - dt * 0.4);
           // off it goes
           if (modeTime > 1) {
             emoji.life = Math.min(emoji.life, t - emoji.born);

@@ -68,6 +68,7 @@ function makeBig(i, x, y, idle, group, now) {
     loud: idle ? IDLE_LEVEL : 1, // how loud its sounds are
     t0: now, // when its move or adjective started
     pitch: 0, // notes added to its sounds
+    left: undefined, // how much of a food is left after bites, from 1 down; it's drawn that much smaller
     adjective: Math.random() < ADJECTIVE_SHARE ? adjectiveFor(i) : null, // its entry in ADJECTIVES, or null
     // How a move in MOVES or a group move is going
     moveScaleX: undefined, // stretch across, from the move

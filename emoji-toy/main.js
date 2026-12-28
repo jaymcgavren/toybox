@@ -836,6 +836,11 @@ function drawBig(emoji, t) {
   }
   // Whatever the others do to it: a wobble, a bump of the ground, a splash.
   scale *= wobble(emoji, t);
+  if (emoji.left !== undefined) {
+    // food with bites out of it is smaller, sitting where it was
+    scale *= emoji.left;
+    y += (1 - emoji.left) * emoji.size * 0.45;
+  }
   const hopTime = t - emoji.hopAt; // a little hop when it's played with
   if (hopTime > 0 && hopTime < 0.4) {
     y -= Math.sin((hopTime / 0.4) * Math.PI) * emoji.size * 0.18;
