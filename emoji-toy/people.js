@@ -331,7 +331,7 @@ act("farmer", "🧑~🌾 👨~🌾 👩~🌾", {
             shortSide * 0.3,
             0.5,
             shortSide * 0.007,
-            "#8fd8ff"
+            BIT.drop
           );
         }
         emoji.row.forEach((plant) => {
@@ -3364,7 +3364,7 @@ act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! �
           emoji.rotation = 0.06 * Math.sin(cycle * TAU);
           if (counts(emoji, Math.floor(modeTime / 0.9))) {
             say(emoji, "splash", 0.3);
-            sparkle(emoji.x, emoji.y + emoji.size * 0.35, "#a8e4ff", 4);
+            sparkle(emoji.x, emoji.y + emoji.size * 0.35, BIT.drop, 4);
           }
         } else {
           // stroke, stroke, splash
@@ -3373,7 +3373,7 @@ act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! �
           emoji.rotation = 0.08 * Math.sin(modeTime * 5);
           if (counts(emoji, Math.floor(modeTime / 0.6))) {
             const sparkleX = emoji.x + emoji.direction * emoji.size * 0.3;
-            sparkle(sparkleX, emoji.y, "#a8e4ff", 5);
+            sparkle(sparkleX, emoji.y, BIT.drop, 5);
             if (emoji.count % 2) {
               say(emoji, "splash", 0.3);
             }
@@ -3400,7 +3400,7 @@ act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! �
         emoji.rotation = -emoji.face * 0.2;
         if (modeTime > 1 && once(emoji, "plop")) {
           if (there(emoji.ball)) {
-            sparkle(emoji.ball.x, emoji.ball.y, "#a8e4ff", 8);
+            sparkle(emoji.ball.x, emoji.ball.y, BIT.drop, 8);
             emoji.ball.left = 0;
           }
           say(emoji, "splash", 0.5);

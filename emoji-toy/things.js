@@ -216,8 +216,8 @@ act("boat", "⛵ 🛶 🚤 🛳! ⛴! 🛥! 🚢", {
         -emoji.direction * shortSide * 0.05,
         rand(-0.02, 0.02) * shortSide,
         1,
-        shortSide * 0.008,
-        "#c8ecff"
+        shortSide * 0.012,
+        BIT.wave
       );
     }
     if (counts(emoji, Math.floor(modeTime / 3.5))) {
@@ -588,7 +588,7 @@ act("weather", "☀! 🌞 🌝 ☁! ⛅ ⛈! 🌤! 🌥! 🌦! 🌧! 🌨! 🌩!
       case "umbrella": // twirls; rain from any cloud opens it
         emoji.rotation = 0.15 * Math.sin(t * 2);
         if (counts(emoji, Math.floor(modeTime / 2.5))) {
-          sparkle(emoji.x, emoji.y - emoji.size * 0.4, "#c8ecff", 4);
+          sparkle(emoji.x, emoji.y - emoji.size * 0.4, BIT.drop, 4);
         }
         break;
       case "warm":
@@ -2166,7 +2166,7 @@ act("splash", "🌊 ⛲ 🫧 🐚 💧 🚿 🛁 🪣 🧼 🧽", {
         emoji.lift = -Math.abs(Math.sin(t * 3)) * emoji.size * 0.05;
         if (counts(emoji, Math.floor(modeTime / 0.8))) {
           say(emoji, "plop", 0.35);
-          sparkle(emoji.x, emoji.y + emoji.size * 0.4, "#8fd8ff", 4);
+          sparkle(emoji.x, emoji.y + emoji.size * 0.4, BIT.drop, 4);
         }
         break;
     }

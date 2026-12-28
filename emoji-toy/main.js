@@ -868,7 +868,7 @@ function drawBig(emoji, t) {
   if (wetTime > 0.2 && wetTime < 1) {
     rotation += 0.3 * Math.sin(wetTime * 45) * (1 - wetTime);
     if (Math.random() < 0.4) {
-      sparkle(x, y, "#8fd8ff", 1);
+      sparkle(x, y, BIT.drop, 1);
     }
   }
   if (emoji.adjective) {
