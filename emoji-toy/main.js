@@ -75,6 +75,9 @@ function play(emoji) {
   } else {
     emoji.pokeAt = t;
   }
+  if (emoji.act && emoji.act.tapped) {
+    emoji.act.tapped(emoji); // a ball bounces off
+  }
   // done saying hello sooner
   if (emoji.act && emoji.mode === "hello") {
     emoji.modeAt -= 0.5;
@@ -1077,16 +1080,20 @@ function down(event) {
     document.getElementById("overlay").className = "hidden";
     initAudio();
   }
-  // a tap on an emoji plays with it and picks it up, a tap on small food takes a bite; anywhere else pops a new one
+  // A tap on an emoji plays with it and picks it up; a tap on small food takes a bite, and on a small
+  // ball bounces it. Anywhere else pops a new one.
   const emoji = bigAt(x, y);
-  const food = emoji ? null : foodAt(x, y);
+  const small = emoji ? null : smallAt(x, y);
   if (emoji) {
     play(emoji);
     grab(touch, emoji);
-  } else if (food) {
-    takeBite(food);
-    food.life = Math.max(food.life, performance.now() / 1000 - food.born + 2);
-    sound(biteVoice(food), stepAt(food.y), BITE_LOUD * 2, panAt(food.x), 0);
+  } else if (small && EDIBLE.has(small.index)) {
+    takeBite(small);
+    small.life = Math.max(small.life, performance.now() / 1000 - small.born + 2);
+    sound(biteVoice(small), stepAt(small.y), BITE_LOUD * 2, panAt(small.x), 0);
+  } else if (small) {
+    bounceAway(small);
+    sound("boing", stepAt(small.y), 0.6, panAt(small.x), 0);
   } else {
     tapAt(x, y, false);
   }

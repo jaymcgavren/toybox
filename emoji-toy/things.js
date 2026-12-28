@@ -940,12 +940,14 @@ function takeBite(thing) {
   }
   puff(thing, "😋", 1);
 }
-// The small food at this spot, if any, the one drawn last first.
-function foodAt(x, y) {
+// The small emoji at this spot that a tap plays with, food or a ball, if any, the one drawn last first.
+function smallAt(x, y) {
   for (let k = smalls.length - 1; k >= 0; k--) {
     const small = smalls[k];
     const reach = small.size * 0.5 * (small.left ?? 1);
-    if (EDIBLE.has(small.index) && !small.show && small.left !== 0 && Math.hypot(small.x - x, small.y - y) < reach) {
+    const playable = EDIBLE.has(small.index) || BALLS.has(small.index);
+    const distance = Math.hypot(small.x - x, small.y - (small.lift || 0) - y); // from where it's drawn
+    if (playable && !small.show && small.left !== 0 && distance < reach) {
       return small;
     }
   }
@@ -1264,10 +1266,32 @@ act("music", "🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉 �
 
 // ---- Balls: bounce over from one emoji to the next; bats and sticks swing at a little ball ----
 // Kinds: ball, bat, goal, pins.
+// A tap on a ball sends it bouncing somewhere new (see bounceAway()), big or small.
 // Its own fields: last.
+const BALLS = new Set("⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎱".split(" ").flatMap((glyph) => versionsOf[bare(glyph)] || []));
+function bounceAway(ball) {
+  // a big ball bounces off as it does from one emoji to the next; a small one is tossed, as a dog's ball is
+  const place = spot(ball, 0.25, 0.5);
+  if (ball.act) {
+    ball.last = null;
+    ball.to = place;
+    does(ball, "bounce");
+  } else if (ball.owner) {
+    toss(ball, place.x, place.y, 0.8, 0.3, 10);
+  } else {
+    ball.vx = (place.x - ball.x) * 1.5;
+    ball.vy = -shortSide * 0.9;
+    ball.life = Math.max(ball.life, clock() - ball.born + 2);
+  }
+}
 act("ball", "⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥅 ⛳ 🎱", {
   voice: "boing",
   front: true,
+  tapped(emoji) {
+    if (emoji.kind === "ball") {
+      bounceAway(emoji);
+    }
+  },
   start(emoji) {
     const glyph = plain(ALL[emoji.index].glyph);
     if (/🏏|🏑|🏒|🥍|🏓|🏸/.test(glyph)) {
