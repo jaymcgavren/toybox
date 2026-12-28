@@ -1630,7 +1630,7 @@ function adjectiveFits(i) {
   return adjectiveOf[i] || [];
 }
 function adjectiveFor(i) {
-  // one adjective that suits it, or none
-  const list = adjectiveFits(i);
+  // one adjective that suits it, or none; a sleeper (see SLEEPERS) just sleeps
+  const list = SLEEPERS.has(i) ? [] : adjectiveFits(i);
   return list.length ? ADJECTIVES[pick(list)] : null;
 }

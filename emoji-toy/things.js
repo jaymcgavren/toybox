@@ -979,7 +979,9 @@ act(
             emoji.rotation = clamp((newest.x - emoji.x) / shortSide, -1, 1) * 0.15;
             emoji.lift = clamp((emoji.y - newest.y) / shortSide, -1, 1) * emoji.size * 0.04;
           }
-          emoji.y -= shortSide * 0.02 * dt;
+          if (!emoji.sleepyFace) {
+            emoji.y -= shortSide * 0.02 * dt; // a sleepy one stays where it is, even awake
+          }
           if (t - hit < 0.2 && t - hit >= 0) {
             does(emoji, "laugh");
           } else if ((quiet && modeTime > 3) || (emoji.sleepyFace && modeTime > 0.6)) {

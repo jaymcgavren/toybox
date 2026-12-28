@@ -639,9 +639,12 @@ function updateBig(emoji, t, dt) {
     }
   }
   if (asleep(emoji) && !emoji.grab && !emoji.held) {
-    // it sleeps where it is
+    // it sleeps where it is, and a bump from before it dozed off stops; only a throw carries it along
     emoji.x = restX;
     emoji.y = restY;
+    if (emoji.glide && !byKid(emoji, t)) {
+      emoji.glide = null;
+    }
   }
   if (emoji.puff > 1 && !(emoji.grab && emoji.grab.blowing)) {
     deflate(emoji, frameDt);
