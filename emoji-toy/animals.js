@@ -226,6 +226,7 @@ act("cat", "🐱 🐈 🐈~⬛", {
           trot(emoji, modeTime, 9, 0.05);
           break;
         }
+        emoji.asleep = true;
         emoji.scaleX = 1.05 + 0.03 * Math.sin(modeTime * 3);
         emoji.scaleY = 0.92 + 0.04 * Math.sin(modeTime * 3);
         if (counts(emoji, Math.floor(modeTime / 1.3))) {
@@ -1577,6 +1578,7 @@ act("sheep", "🐑 🐏", {
         }
         break;
       case "doze":
+        emoji.asleep = true;
         emoji.rotation = -emoji.face * 0.12 * Math.min(1, modeTime);
         emoji.scaleY = 0.96 + 0.03 * Math.sin(modeTime * 3);
         if (modeTime > 2.2) {
@@ -1655,6 +1657,7 @@ act("lion", "🦁", {
         }
         break;
       case "rest":
+        emoji.asleep = true;
         emoji.scaleY = 0.94 + 0.02 * Math.sin(modeTime * 2.5);
         if (modeTime > 1.8) {
           does(emoji, "strut");
@@ -2568,6 +2571,7 @@ act("bigcat", "🐯 🐅 🐆", {
         break;
       }
       case "nap":
+        emoji.asleep = true;
         emoji.scaleX = 1.05 + 0.03 * Math.sin(modeTime * 3);
         emoji.scaleY = 0.9 + 0.03 * Math.sin(modeTime * 3);
         if (counts(emoji, Math.floor(modeTime / 1.4))) {
@@ -2764,6 +2768,7 @@ act("camel", "🐪 🐫", {
         }
         break;
       case "kneel": // folds down, chews, and gets up again
+        emoji.asleep = true;
         fade = Math.min(1, modeTime / 0.6, Math.max(0, (3.4 - modeTime) / 0.6));
         emoji.scaleY = 1 - 0.14 * fade;
         emoji.lift = -emoji.size * 0.04 * fade;
@@ -3109,6 +3114,7 @@ act("hamster", "🐹", {
         }
         break;
       case "doze": // a round, full, sleepy hamster
+        emoji.asleep = true;
         emoji.scaleY = 0.94 + 0.03 * Math.sin(modeTime * 3);
         if (counts(emoji, Math.floor(modeTime / 1.4))) {
           puff(emoji, "💤", 1);
@@ -3421,6 +3427,7 @@ act("bear", "🐻", {
         });
         break;
       case "nap":
+        emoji.asleep = true;
         emoji.scaleY = 0.93 + 0.03 * Math.sin(modeTime * 2.4);
         if (counts(emoji, Math.floor(modeTime / 1.6))) {
           say(emoji, "snore", 0.5);
@@ -3579,6 +3586,7 @@ act("koala", "🐨", {
         }
         break;
       case "doze":
+        emoji.asleep = true;
         emoji.x += (tree.x + side * tree.size * 0.22 - emoji.x) * Math.min(1, dt * 5);
         emoji.rotation = -side * 0.28;
         emoji.scaleY = 0.96 + 0.03 * Math.sin(modeTime * 2);
@@ -3692,6 +3700,7 @@ act("sloth", "🦥", {
         }
         break;
       case "yawn": // a slow blink, a slow yawn, a slow wave
+        emoji.asleep = true;
         swell = Math.sin(clamp(modeTime / 2.4, 0, 1) * Math.PI);
         emoji.scaleY = 1 + 0.1 * swell;
         emoji.rotation = 0.3 * Math.sin(modeTime * 1.5) * swell;

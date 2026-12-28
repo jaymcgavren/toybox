@@ -1146,6 +1146,7 @@ act("feeding", "🧑~🍼 👨~🍼 👩~🍼", {
         }
         break;
       case "hush": // still and quiet now
+        emoji.asleep = true;
         emoji.rotation = 0.04 * Math.sin(modeTime * 1.5);
         if (modeTime > 2.5) {
           does(emoji, "rock");
@@ -2137,6 +2138,7 @@ act("expecting", "🤰 🫃 🫄 🤱", {
         }
         break;
       case "rest": // quiet and cosy
+        emoji.asleep = true;
         if (once(emoji, "z")) {
           puff(emoji, pick(["💤", "🌙", "💕"]), 1);
         }
@@ -3595,6 +3597,7 @@ act("rest", "🧘 🧘~♂! 🧘~♀! 🛀 🛌", {
       }
     } else {
       // snore... snore...
+      emoji.asleep = true;
       emoji.scaleY = 1 + 0.04 * Math.sin(t * 2);
       if (counts(emoji, Math.floor(modeTime / 1.8))) {
         say(emoji, "snore", 0.35);

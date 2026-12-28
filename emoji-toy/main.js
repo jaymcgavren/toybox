@@ -97,12 +97,20 @@ function curious(emoji) {
   ); // not 💐 or 🌱
 }
 
+// ---- Asleep ----
+// Sleepy and sleeping emoji stay where they are. They breathe and nod in place, but don't wander off,
+// get knocked along or get up to look. A child can still pick one up, carry it and throw it.
+const SLEEPERS = new Set(["😴", "😪", "🥱", "🛌", "💤"].flatMap((glyph) => versionsOf[bare(glyph)] || []));
+function asleep(emoji) {
+  return !!emoji.asleep || emoji.adjective === ADJECTIVES.sleepy;
+}
+
 // ---- Looking at a newcomer ----
 // When an emoji pops, the others of its group turn to see it and give
 // a little hop, the nearest first.
 function lookAt(emoji, t) {
   bigs.forEach((other) => {
-    if (other.end || other.group !== emoji.group || other.grab) {
+    if (other.end || other.group !== emoji.group || other.grab || asleep(other)) {
       return;
     }
     const dx = emoji.x - other.x;
@@ -200,8 +208,8 @@ function bump(emoji, other, normalX, normalY, closing, t) {
     const motion = body.glide || { vx: 0, vy: 0, spin: 0 };
     body.pokeAt = t;
     body.bumpAt = t;
-    // a finger holds it still
-    if (body.grab) {
+    // a finger holds it still, and a sleeper stays put unless it was thrown
+    if (body.grab || (asleep(body) && !body.glide)) {
       return;
     }
     motion.vx += normalX * impulse * pair[1];
@@ -511,6 +519,8 @@ function updateBig(emoji, t, dt) {
     }
   }
   const age = t - emoji.born;
+  const restX = emoji.x;
+  const restY = emoji.y;
   if (emoji.grab) {
     // a finger is carrying it
     if (!emoji.end) {
@@ -598,6 +608,7 @@ function updateBig(emoji, t, dt) {
         emoji.scaleX = 1;
         emoji.top = false;
         emoji.under = false;
+        emoji.asleep = false;
         emoji.act.step(emoji, Math.max(0, t - emoji.modeAt), dt, t);
         emoji.turn += (emoji.face - emoji.turn) * Math.min(1, dt * 20);
         emoji.x = insideX(emoji.x, size * 0.45);
@@ -613,6 +624,11 @@ function updateBig(emoji, t, dt) {
         }
       }
     }
+  }
+  if (asleep(emoji) && !emoji.grab && !emoji.held) {
+    // it sleeps where it is
+    emoji.x = restX;
+    emoji.y = restY;
   }
   if (emoji.puff > 1 && !(emoji.grab && emoji.grab.blowing)) {
     deflate(emoji, frameDt);
@@ -635,7 +651,7 @@ function updateBig(emoji, t, dt) {
       if (distance < want) {
         const [shoveDx, shoveDy] = outOfHand(near, Math.min(1, dt * 6));
         shove(emoji, shoveDx, shoveDy);
-      } else if (distance < want + shortSide * 0.45 && curious(emoji) && !emoji.end) {
+      } else if (distance < want + shortSide * 0.45 && curious(emoji) && !asleep(emoji) && !emoji.end) {
         const step = Math.min(distance - want, shortSide * 0.3 * dt);
         shove(emoji, (-dx / distance) * step, (-dy / distance) * step);
         if (emoji.act) {
@@ -710,10 +726,13 @@ function updateSmall(emoji, t, dt) {
     emoji.rotation = 0.2 * Math.sin(t * 2 + emoji.born * 7);
     return emoji.y < H + emoji.size && age < emoji.life;
   }
-  const decay = Math.exp(-emoji.drag * dt);
+  const sleeper = SLEEPERS.has(emoji.index); // a sleepy one soon settles where it is
+  const decay = Math.exp(-emoji.drag * (sleeper ? 4 : 1) * dt);
   emoji.vx *= decay;
   emoji.vy *= decay;
-  emoji.vy -= shortSide * 0.05 * dt; // they drift up a little
+  if (!sleeper) {
+    emoji.vy -= shortSide * 0.05 * dt; // they drift up a little
+  }
   emoji.x += emoji.vx * dt;
   emoji.y += emoji.vy * dt;
   emoji.rotation += emoji.spin * dt;

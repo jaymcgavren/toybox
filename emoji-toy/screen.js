@@ -114,6 +114,7 @@ function makeBig(i, x, y, idle, group, now) {
     scaleY: undefined,
     top: undefined, // drawn over the others, like a hat on a head
     under: undefined, // drawn under the others, like a mouse behind a bigger emoji
+    asleep: undefined, // sleeping, so it stays where it is (see asleep())
     to: undefined, // a place it's heading for
     toAt: undefined, // when wander() picked that place
     // Kept by several acts
@@ -219,6 +220,11 @@ function popBig(x, y, i, idle) {
   }
   if (emoji.move === "zoom") {
     emoji.direction = x < W / 2 ? 1 : -1;
+  }
+  if (SLEEPERS.has(i) && !actOf[i]) {
+    // 💤 just breathes where it is
+    emoji.move = "pulse";
+    emoji.asleep = true;
   }
   emoji.act = actOf[i];
   if (emoji.act) {
