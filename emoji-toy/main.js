@@ -107,7 +107,8 @@ function lookAt(emoji, t) {
     }
     const dx = emoji.x - other.x;
     const distance = Math.hypot(dx, emoji.y - other.y);
-    other.lookAt = other.hopAt = t + 0.1 + (distance / shortSide) * 0.15;
+    other.hopAt = t + 0.1 + (distance / shortSide) * 0.15;
+    other.lookAt = other.hopAt;
     other.lookDir = dx > 0 ? 1 : -1;
     if (other.act && Math.abs(dx) > shortSide * 0.02) {
       other.face = other.lookDir;
@@ -150,7 +151,8 @@ function track(emoji, dt) {
     emoji.smoothedVx += (clamp((emoji.x - emoji.lastX) / dt, -top, top) - emoji.smoothedVx) * blend;
     emoji.smoothedVy += (clamp((emoji.y - emoji.lastY) / dt, -top, top) - emoji.smoothedVy) * blend;
   } else {
-    emoji.smoothedVx = emoji.smoothedVy = 0;
+    emoji.smoothedVy = 0;
+    emoji.smoothedVx = 0;
   }
   emoji.lastX = emoji.x;
   emoji.lastY = emoji.y;
@@ -196,7 +198,8 @@ function bump(emoji, other, normalX, normalY, closing, t) {
   ].forEach((pair) => {
     const body = pair[0];
     const motion = body.glide || { vx: 0, vy: 0, spin: 0 };
-    body.bumpAt = body.pokeAt = t;
+    body.pokeAt = t;
+    body.bumpAt = t;
     // a finger holds it still
     if (body.grab) {
       return;
@@ -238,9 +241,13 @@ function carry(emoji, t, dt) {
   emoji.born += dt; // its clocks wait, so it doesn't age while it's held
   if (emoji.act) {
     emoji.modeAt += dt;
-    emoji.lift = emoji.dx = emoji.rotation = 0;
-    emoji.scaleX = emoji.scaleY = 1;
-    emoji.under = emoji.top = false;
+    emoji.rotation = 0;
+    emoji.dx = 0;
+    emoji.lift = 0;
+    emoji.scaleY = 1;
+    emoji.scaleX = 1;
+    emoji.top = false;
+    emoji.under = false;
   }
   if (emoji.held) {
     emoji.held.at += dt;
@@ -304,7 +311,8 @@ function blowUp(emoji, t) {
   if (emoji.adjective && emoji.adjective.leave) {
     emoji.adjective.leave(emoji, t);
   }
-  emoji.popAt = emoji.end = t;
+  emoji.end = t;
+  emoji.popAt = t;
   if (emoji.grab) {
     emoji.grab.grab = null;
     emoji.grab = null;
@@ -385,7 +393,8 @@ function merge(keeper, joiner, t) {
   // as big as the two together
   keeper.size = Math.min(shortSide * BIG * 2, Math.sqrt(keeper.size * keeper.size + joiner.size * joiner.size));
   keeper.life = Math.max(keeper.life, t - keeper.born + 4);
-  keeper.pokeAt = keeper.bumpAt = t;
+  keeper.bumpAt = t;
+  keeper.pokeAt = t;
   keeper.loud = 1;
   burst("\u2728", x, y, 8, 0.5, 0.05); // ✨
   sound(voiceOf(keeper), stepAt(y) + (keeper.pitch || 0), 0.8, pan, 0);
@@ -483,9 +492,13 @@ function updateBig(emoji, t, dt) {
       emoji.life -= dt;
       if (emoji.act) {
         emoji.modeAt += dt;
-        emoji.lift = emoji.dx = emoji.rotation = 0;
-        emoji.scaleX = emoji.scaleY = 1;
-        emoji.under = emoji.top = false;
+        emoji.rotation = 0;
+        emoji.dx = 0;
+        emoji.lift = 0;
+        emoji.scaleY = 1;
+        emoji.scaleX = 1;
+        emoji.top = false;
+        emoji.under = false;
       }
     } else if (adjective.speed) {
       // faster or slower, by moving its clocks along
@@ -578,9 +591,13 @@ function updateBig(emoji, t, dt) {
         emoji.y -= shortSide * 0.03 * dt;
         break;
       case "act":
-        emoji.lift = emoji.dx = emoji.rotation = 0;
-        emoji.scaleX = emoji.scaleY = 1;
-        emoji.under = emoji.top = false;
+        emoji.rotation = 0;
+        emoji.dx = 0;
+        emoji.lift = 0;
+        emoji.scaleY = 1;
+        emoji.scaleX = 1;
+        emoji.top = false;
+        emoji.under = false;
         emoji.act.step(emoji, Math.max(0, t - emoji.modeAt), dt, t);
         emoji.turn += (emoji.face - emoji.turn) * Math.min(1, dt * 20);
         emoji.x = insideX(emoji.x, size * 0.45);
@@ -589,7 +606,9 @@ function updateBig(emoji, t, dt) {
       default: {
         const move = MOVES[emoji.move];
         if (move) {
-          emoji.moveScaleX = emoji.moveScaleY = emoji.moveSize = 1;
+          emoji.moveSize = 1;
+          emoji.moveScaleY = 1;
+          emoji.moveScaleX = 1;
           move.step(emoji, age, dt, t, size);
         }
       }

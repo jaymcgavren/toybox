@@ -280,7 +280,8 @@ function munch(emoji, food, modeTime, biteEvery, voice, how) {
 function snack(emoji, modeTime, foods, next) {
   // a mode: a snack turns up in hand, and it's eaten with munch
   if (once(emoji, "snack")) {
-    const treat = (emoji.snack = bring(emoji, pick(foods), emoji.x, emoji.y, shortSide * 0.07));
+    const treat = bring(emoji, pick(foods), emoji.x, emoji.y, shortSide * 0.07);
+    emoji.snack = treat;
     if (treat) {
       treat.toss = null;
       treat.heldBy = emoji;

@@ -71,7 +71,8 @@ act("road", "🚗 🚕 🚙 🚌 🚎 🚐 🚑 🚒 🚓 🚚 🚛 🚜 🛻 �
     if (emoji.head) {
       // coming straight at us, then back again
       const cycle = (modeTime % 4) / 4;
-      emoji.scaleX = emoji.scaleY = 0.6 + 0.6 * Math.sin(cycle * Math.PI);
+      emoji.scaleY = 0.6 + 0.6 * Math.sin(cycle * Math.PI);
+      emoji.scaleX = emoji.scaleY;
       emoji.lift = -Math.sin(cycle * Math.PI) * shortSide * 0.06;
       if (counts(emoji, Math.floor(modeTime / 4))) {
         say(emoji, "toot", 0.5);
@@ -92,13 +93,14 @@ act("road", "🚗 🚕 🚙 🚌 🚎 🚐 🚑 🚒 🚓 🚚 🚛 🚜 🛻 �
         if (!emoji.lit && modeTime > 0.8) {
           // a traffic light up ahead
           emoji.lit = true;
-          light = emoji.light = bring(
+          light = bring(
             emoji,
             "🚦",
             insideX(emoji.x + emoji.direction * shortSide * 0.35, shortSide * 0.08),
             emoji.y - emoji.size * 0.25,
             shortSide * 0.09
           );
+          emoji.light = light;
         }
         if (there(light) && !light.passed && (light.x - emoji.x) * emoji.direction < emoji.size * 0.5) {
           light.passed = true;
@@ -491,7 +493,8 @@ act("weather", "☀! 🌞 🌝 ☁! ⛅ ⛈! 🌤! 🌥! 🌦! 🌧! 🌨! 🌩!
     switch (emoji.kind) {
       case "sun": // warm rays all round
         emoji.rotation = 0.1 * Math.sin(t);
-        emoji.scaleX = emoji.scaleY = 1 + 0.04 * Math.sin(t * 2);
+        emoji.scaleY = 1 + 0.04 * Math.sin(t * 2);
+        emoji.scaleX = emoji.scaleY;
         if (Math.random() < 0.4) {
           angle = rand(0, TAU);
           dot(
@@ -723,19 +726,21 @@ act(
     step(emoji, modeTime, dt, t) {
       let guest = emoji.guest;
       let place;
-      emoji.scaleX = emoji.scaleY = emoji.bites;
+      emoji.scaleY = emoji.bites;
+      emoji.scaleX = emoji.scaleY;
       switch (emoji.mode) {
         case "hello": // a bounce, and someone hungry is on the way
           emoji.lift = Math.abs(Math.sin(modeTime * 8)) * emoji.size * 0.08 * Math.max(0, 1 - modeTime);
           if (modeTime > 0.8) {
             place = spot(emoji, 0.35, 0.5);
-            guest = emoji.guest = bring(
+            guest = bring(
               emoji,
               pick(["🐭", "🐰", "🐿️", "🐦", "🐻", "🐹", "🐶", "🐱"]),
               place.x,
               place.y,
               shortSide * 0.08
             );
+            emoji.guest = guest;
             if (guest) {
               guest.x = place.x;
               guest.y = place.y;
@@ -985,7 +990,8 @@ act("heart", "💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣! 💔 ❤!~🔥 �
   },
   step(emoji, modeTime, dt, t) {
     let k;
-    emoji.scaleX = emoji.scaleY = emoji.grow * (1 + 0.08 * Math.max(0, Math.sin(t * 7))); // beating
+    emoji.scaleY = emoji.grow * (1 + 0.08 * Math.max(0, Math.sin(t * 7)));
+    emoji.scaleX = emoji.scaleY; // beating
     switch (emoji.mode) {
       case "hello":
       case "float":
@@ -1365,7 +1371,8 @@ act("toy", "🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎯 🎮 🕹! 🃏 🀄 🎴 �
         break;
       case "puzzle": // a second piece slides in and clicks on
         if (once(emoji, "piece")) {
-          piece = emoji.piece = bring(emoji, "🧩", emoji.x + shortSide * 0.3, emoji.y, emoji.size * 0.95);
+          piece = bring(emoji, "🧩", emoji.x + shortSide * 0.3, emoji.y, emoji.size * 0.95);
+          emoji.piece = piece;
           if (piece) {
             piece.x = insideX(emoji.x + shortSide * 0.3, shortSide * 0.1);
             piece.y = emoji.y;
@@ -1456,7 +1463,8 @@ act("toy", "🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎯 🎮 🕹! 🃏 🀄 🎴 �
         }
         break;
       case "glow": // a magic shimmer
-        emoji.scaleX = emoji.scaleY = 1 + 0.05 * Math.sin(t * 3);
+        emoji.scaleY = 1 + 0.05 * Math.sin(t * 3);
+        emoji.scaleX = emoji.scaleY;
         if (Math.random() < 0.3) {
           sparkle(
             emoji.x + rand(-0.3, 0.3) * emoji.size,
@@ -1556,7 +1564,8 @@ act("sky", "🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 ⭐ 🌟
               star.y = rand(0.05, 0.45) * H;
               star.toss = null;
               star.also = function (thing, now) {
-                thing.scaleX = thing.scaleY = 0.7 + 0.3 * Math.sin(now * 4 + thing.born * 9);
+                thing.scaleY = 0.7 + 0.3 * Math.sin(now * 4 + thing.born * 9);
+                thing.scaleX = thing.scaleY;
               };
               sound("glass", 5 + emoji.stars, 0.3 * emoji.loud, panAt(star.x), 0, true);
             }
@@ -1567,7 +1576,8 @@ act("sky", "🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 ⭐ 🌟
         }
         break;
       case "star": // twinkle, twinkle
-        emoji.scaleX = emoji.scaleY = 1 + 0.12 * Math.sin(t * 5 + emoji.born);
+        emoji.scaleY = 1 + 0.12 * Math.sin(t * 5 + emoji.born);
+        emoji.scaleX = emoji.scaleY;
         emoji.rotation = 0.1 * Math.sin(t * 2);
         if (Math.random() < 0.2) {
           sparkle(emoji.x + rand(-0.4, 0.4) * emoji.size, emoji.y + rand(-0.4, 0.4) * emoji.size, "#fff6b0", 1);
@@ -1653,13 +1663,8 @@ act("tool", "🔨 ⛏! ⚒! 🛠! 🪚 🔧 🪛 🔩 ⚙! 🗜! 🪝 🧰 🧲 
     switch (emoji.kind) {
       case "hammer": // tap, tap, tap, and the box gets built
         if (once(emoji, "box")) {
-          box = emoji.box = bring(
-            emoji,
-            "📦",
-            emoji.x + emoji.size * 0.5,
-            emoji.y + emoji.size * 0.3,
-            shortSide * 0.12
-          );
+          box = bring(emoji, "📦", emoji.x + emoji.size * 0.5, emoji.y + emoji.size * 0.3, shortSide * 0.12);
+          emoji.box = box;
           if (box) {
             box.x = insideX(emoji.x + emoji.size * 0.5, shortSide * 0.07);
             box.y = emoji.y + emoji.size * 0.3;
@@ -1734,7 +1739,8 @@ act("tool", "🔨 ⛏! ⚒! 🛠! 🪚 🔧 🪛 🔩 ⚙! 🗜! 🪝 🧰 🧲 
           if (distance < shortSide * 0.5 && distance > emoji.size * 0.4) {
             small.x += (emoji.x - small.x) * dt * 1.5;
             small.y += (emoji.y - small.y) * dt * 1.5;
-            small.vx = small.vy = 0;
+            small.vy = 0;
+            small.vx = 0;
           }
         });
         if (counts(emoji, Math.floor(modeTime / 1.2))) {
@@ -1862,7 +1868,8 @@ act("light", "🕯! 💡 🔦 🏮 🪔 🎆 🎇 🧨 ✨", {
         break;
       default: // a shimmer that drifts about
         emoji.rotation = 0.2 * Math.sin(t * 2);
-        emoji.scaleX = emoji.scaleY = 1 + 0.1 * Math.sin(t * 4);
+        emoji.scaleY = 1 + 0.1 * Math.sin(t * 4);
+        emoji.scaleX = emoji.scaleY;
         if (Math.random() < 0.3) {
           sparkle(emoji.x, emoji.y, "#fff6b0", 1);
         }
@@ -1920,11 +1927,12 @@ act("party", "🎉 🎊 🎁 🎀 🎃 🎄 🎋 🎍 🎎 🎏 🎐 🎑 🧧 �
         // hops over to someone and sits on them, gleaming
         winner = emoji.winner;
         if (!winner || winner.end || winner.gone) {
-          winner = emoji.winner = pick(
+          winner = pick(
             others(emoji).filter((x) => {
               return x.act && x.act.name !== "party";
             })
           );
+          emoji.winner = winner;
           emoji.at = clock();
         }
         if (Math.random() < 0.2) {
@@ -1934,7 +1942,8 @@ act("party", "🎉 🎊 🎁 🎀 🎃 🎄 🎋 🎍 🎎 🎏 🎐 🎑 🧧 �
           emoji.rotation = 0.1 * Math.sin(t * 3);
           break;
         }
-        emoji.scaleX = emoji.scaleY = 0.6;
+        emoji.scaleY = 0.6;
+        emoji.scaleX = 0.6;
         const targetY = winner.y - winner.size * 0.6 - (winner.lift || 0);
         go(emoji, winner.x, targetY, 0.8, dt);
         if (once(emoji, "won")) {
@@ -2131,8 +2140,10 @@ act(
         case "glasses": // hop, hop, and on it goes
           if (wearer && (wearer.end || wearer.gone)) {
             wearer.wearing = null;
-            wearer = emoji.on = null;
-            emoji.scaleX = emoji.scaleY = 1;
+            emoji.on = null;
+            wearer = null;
+            emoji.scaleY = 1;
+            emoji.scaleX = 1;
           }
           if (!wearer) {
             emoji.rotation = 0.1 * Math.sin(t * 5);
@@ -2185,7 +2196,8 @@ act(
           wander(emoji, dt, 0.1, 0.1, 0.25);
           break;
         case "shine": // a twinkle and a gleam
-          emoji.scaleX = emoji.scaleY = 1 + 0.06 * Math.sin(t * 4);
+          emoji.scaleY = 1 + 0.06 * Math.sin(t * 4);
+          emoji.scaleX = emoji.scaleY;
           if (Math.random() < 0.3) {
             sparkle(emoji.x + rand(-0.3, 0.3) * emoji.size, emoji.y + rand(-0.3, 0.3) * emoji.size, "#ffffff", 1);
           }

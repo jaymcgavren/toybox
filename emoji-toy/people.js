@@ -145,7 +145,8 @@ act("student", "🧑~🎓 👨~🎓 👩~🎓", {
         break;
       case "read": // nose in a book, turning the pages
         if (once(emoji, "book") && !there(book)) {
-          book = emoji.book = bring(emoji, pick(["📖", "📚", "📕"]), emoji.x, emoji.y, shortSide * 0.08);
+          book = bring(emoji, pick(["📖", "📚", "📕"]), emoji.x, emoji.y, shortSide * 0.08);
+          emoji.book = book;
           if (book) {
             book.heldBy = emoji;
             book.toss = null;
@@ -246,8 +247,8 @@ act("judge", "🧑~⚖! 👨~⚖! 👩~⚖!", {
       case "hello":
       case "watch": // a thoughtful look, chin up
         if (once(emoji, "pick")) {
-          emoji.watch = watched =
-            lastActor !== emoji && lastActor && !lastActor.end ? lastActor : nearest(emoji, others(emoji));
+          watched = lastActor !== emoji && lastActor && !lastActor.end ? lastActor : nearest(emoji, others(emoji));
+          emoji.watch = watched;
         }
         emoji.rotation = 0.06 * Math.sin(modeTime * 1.5);
         if (watched && !watched.gone) {
@@ -392,7 +393,8 @@ act("cook", "🧑~🍳 👨~🍳 👩~🍳", {
       case "hello":
       case "cook":
         if (!there(cake)) {
-          cake = emoji.cake = bring(emoji, "🥞", emoji.x, emoji.y, shortSide * 0.075);
+          cake = bring(emoji, "🥞", emoji.x, emoji.y, shortSide * 0.075);
+          emoji.cake = cake;
           emoji.flips = 0;
         }
         if (!there(cake) || !there(pan)) {
@@ -469,7 +471,8 @@ act("mechanic", "🧑~🔧 👨~🔧 👩~🔧", {
         stroll(emoji, modeTime, dt);
         if (modeTime > 1) {
           const place = spot(emoji, 0.25, 0.4);
-          car = emoji.car = bring(emoji, pick(["🚗", "🚙", "🚕", "🛻"]), place.x, place.y, shortSide * 0.13);
+          car = bring(emoji, pick(["🚗", "🚙", "🚕", "🛻"]), place.x, place.y, shortSide * 0.13);
+          emoji.car = car;
           if (car) {
             does(emoji, "go");
           }
@@ -537,13 +540,14 @@ act("factory", "🧑~🏭 👨~🏭 👩~🏭", {
       case "next": // a toy slides in
         if (once(emoji, "toy")) {
           toyX = emoji.x + emoji.face * emoji.size * 0.55;
-          item = emoji.item = bring(
+          item = bring(
             emoji,
             pick(["🧸", "🪀", "🚂", "🪁", "🎈", "🧩"]),
             toyX - emoji.face * shortSide * 0.3,
             emoji.y + emoji.size * 0.3,
             shortSide * 0.08
           );
+          emoji.item = item;
           if (item) {
             item.x = toyX - emoji.face * shortSide * 0.3;
             item.y = emoji.y + emoji.size * 0.3;
@@ -1057,10 +1061,10 @@ act("firefighter", "🧑~🚒 👨~🚒 👩~🚒", {
         }
         if (modeTime > 2.4) {
           place = spot(emoji, 0.3, 0.45);
-          tree = emoji.tree = bring(emoji, "🌳", place.x, Math.min(place.y, H * 0.45), shortSide * 0.22);
-          cat = emoji.kitten = tree
-            ? bring(emoji, pick(["🐱", "🐈"]), tree.x, tree.y - tree.size * 0.3, shortSide * 0.07)
-            : null;
+          tree = bring(emoji, "🌳", place.x, Math.min(place.y, H * 0.45), shortSide * 0.22);
+          emoji.tree = tree;
+          cat = tree ? bring(emoji, pick(["🐱", "🐈"]), tree.x, tree.y - tree.size * 0.3, shortSide * 0.07) : null;
+          emoji.kitten = cat;
           if (cat) {
             cat.also = function (thing, t) {
               if (!thing.toss && !thing.safe) {
@@ -1176,7 +1180,8 @@ act("police", "👮 👮~♂! 👮~♀!", {
       case "stop": // a car comes along, and stops for the whistle
         if (once(emoji, "car")) {
           emoji.direction = emoji.x < W / 2 ? 1 : -1;
-          car = emoji.car = bring(emoji, pick(["🚗", "🚕", "🚙", "🚌"]), emoji.x, emoji.y, shortSide * 0.12);
+          car = bring(emoji, pick(["🚗", "🚕", "🚙", "🚌"]), emoji.x, emoji.y, shortSide * 0.12);
+          emoji.car = car;
           if (car) {
             car.x = emoji.direction > 0 ? W - car.size : car.size;
             car.y = emoji.y + emoji.size * 0.1;
@@ -1406,7 +1411,8 @@ act("ninja", "🥷", {
         break;
       case "vanish": // poof, and over there now
         if (modeTime < 0.4) {
-          emoji.scaleX = emoji.scaleY = Math.max(0.05, 1 - modeTime / 0.4);
+          emoji.scaleY = Math.max(0.05, 1 - modeTime / 0.4);
+          emoji.scaleX = emoji.scaleY;
           break;
         }
         if (once(emoji, "poof")) {
@@ -1417,7 +1423,8 @@ act("ninja", "🥷", {
           emoji.y = place.y;
           sparkle(emoji.x, emoji.y, "#d0d0e0", 16);
         }
-        emoji.scaleX = emoji.scaleY = Math.min(1, (modeTime - 0.4) / 0.3);
+        emoji.scaleY = Math.min(1, (modeTime - 0.4) / 0.3);
+        emoji.scaleX = emoji.scaleY;
         if (modeTime > 1) {
           does(emoji, "tiptoe");
         }
@@ -1617,7 +1624,8 @@ act("kid", "🧒 👦 👧", {
         break;
       case "ball": // bounce, bounce, catch
         if (once(emoji, "ball")) {
-          ball = emoji.ball = bring(emoji, pick(["🏐", "⚽", "🏀", "🎾"]), emoji.x, emoji.y, shortSide * 0.07);
+          ball = bring(emoji, pick(["🏐", "⚽", "🏀", "🎾"]), emoji.x, emoji.y, shortSide * 0.07);
+          emoji.ball = ball;
         }
         if (there(ball) && !ball.toss) {
           const landX = emoji.x + emoji.face * emoji.size * 0.42;
@@ -2391,12 +2399,13 @@ act("fairy", "🧚 🧚~♂! 🧚~♀!", {
     switch (emoji.mode) {
       case "hello":
       case "flit":
-        bud = emoji.bud = nearest(
+        bud = nearest(
           emoji,
           emoji.buds.filter((sprout) => {
             return there(sprout) && !sprout.grown;
           })
         );
+        emoji.bud = bud;
         if (!bud) {
           wander(emoji, dt, 0.2, 0.2, 0.4);
           if (modeTime > 3) {
@@ -2563,7 +2572,8 @@ act("genie", "🧞 🧞~♂! 🧞~♀!", {
     switch (emoji.mode) {
       case "hello": // out of the lamp in a swirl
         grow = clamp(modeTime / 1.2, 0, 1);
-        emoji.scaleX = emoji.scaleY = Math.max(0.05, grow);
+        emoji.scaleY = Math.max(0.05, grow);
+        emoji.scaleX = emoji.scaleY;
         emoji.rotation = (1 - grow) * 4;
         if (counts(emoji, Math.floor(modeTime / 0.05)) && modeTime < 1.2) {
           dot(
@@ -2605,7 +2615,8 @@ act("genie", "🧞 🧞~♂! 🧞~♀!", {
         break;
       case "back": // and back into the lamp
         shrink = clamp(1 - modeTime / 1, 0, 1);
-        emoji.scaleX = emoji.scaleY = Math.max(0.05, shrink);
+        emoji.scaleY = Math.max(0.05, shrink);
+        emoji.scaleX = emoji.scaleY;
         emoji.rotation = (1 - shrink) * 4;
         if (modeTime > 1.2) {
           sparkle(emoji.x, emoji.y + emoji.size * 0.4, "#b8a0ff", 10);
@@ -2613,7 +2624,8 @@ act("genie", "🧞 🧞~♂! 🧞~♀!", {
         }
         break;
       case "wait":
-        emoji.scaleX = emoji.scaleY = 0.05;
+        emoji.scaleY = 0.05;
+        emoji.scaleX = 0.05;
         if (modeTime > 1.5) {
           does(emoji, "hello");
         }
@@ -2656,7 +2668,8 @@ act("spa", "💆 💆~♂! 💆~♀! 💇 💇~♂! 💇~♀! 🧖 🧖~♂! �
         break;
       case "comb": // swish, swish through the hair, then a look in the mirror
         if (once(emoji, "comb")) {
-          comb = emoji.comb = bring(emoji, "🪮", emoji.x, emoji.y - emoji.size * 0.5, shortSide * 0.06);
+          comb = bring(emoji, "🪮", emoji.x, emoji.y - emoji.size * 0.5, shortSide * 0.06);
+          emoji.comb = comb;
         }
         if (there(comb)) {
           comb.toss = null;
@@ -2724,7 +2737,8 @@ act("walker", "🚶 🚶~♂! 🚶~♀! 🚶~➡! 🚶~♀!~➡! 🚶~♂!~➡! 
         trot(emoji, modeTime, 9, 0.04);
         if (!there(flower)) {
           const place = spot(emoji, 0.3, 0.5);
-          flower = emoji.flower = bring(emoji, pick(["🌷", "🌼", "🌸", "🌻"]), place.x, place.y, shortSide * 0.08);
+          flower = bring(emoji, pick(["🌷", "🌼", "🌸", "🌻"]), place.x, place.y, shortSide * 0.08);
+          emoji.flower = flower;
         }
         if (!flower || reach(emoji, flower, 0.15, dt)) {
           does(emoji, "smell");
@@ -2837,13 +2851,14 @@ act("kneel", "🧎 🧎~♂! 🧎~♀! 🧎~➡! 🧎~♀!~➡! 🧎~♂!~➡!",
         break;
       case "plant": // a seed, a pat, and a flower comes up
         if (once(emoji, "seed")) {
-          thing = emoji.thing = bring(
+          thing = bring(
             emoji,
             "🌱",
             emoji.x - emoji.face * emoji.size * 0.5,
             emoji.y + emoji.size * 0.35,
             shortSide * 0.07
           );
+          emoji.thing = thing;
           if (thing) {
             thing.toss = null;
             thing.x = emoji.x - emoji.face * emoji.size * 0.5;
@@ -2866,7 +2881,8 @@ act("kneel", "🧎 🧎~♂! 🧎~♀! 🧎~➡! 🧎~♀!~➡! 🧎~♂!~➡!",
       case "pet": // a kitten comes trotting over for a stroke
         if (once(emoji, "kitty")) {
           const place = spot(emoji, 0.3, 0.4);
-          thing = emoji.thing = bring(emoji, pick(["🐱", "🐶", "🐰"]), place.x, place.y, shortSide * 0.08);
+          thing = bring(emoji, pick(["🐱", "🐶", "🐰"]), place.x, place.y, shortSide * 0.08);
+          emoji.thing = thing;
           if (thing) {
             thing.x = place.x;
             thing.y = place.y;
@@ -3243,20 +3259,22 @@ act("golf", "🏌! 🏌!~♂! 🏌!~♀!", {
         if (once(emoji, "set")) {
           emoji.direction = emoji.x < W / 2 ? 1 : -1;
           emoji.face = emoji.direction;
-          hole = emoji.hole = bring(
+          hole = bring(
             emoji,
             "⛳",
             insideX(emoji.x + emoji.direction * shortSide * 0.5, shortSide * 0.1),
             emoji.y + emoji.size * 0.3,
             shortSide * 0.1
           );
-          ball = emoji.ball = bring(
+          emoji.hole = hole;
+          ball = bring(
             emoji,
             "⚪",
             emoji.x + emoji.direction * emoji.size * 0.3,
             emoji.y + emoji.size * 0.42,
             shortSide * 0.035
           );
+          emoji.ball = ball;
           if (ball) {
             ball.toss = null;
             ball.x = emoji.x + emoji.direction * emoji.size * 0.3;

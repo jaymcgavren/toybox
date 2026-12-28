@@ -1722,7 +1722,8 @@ act("bird", "🐦 🐦~⬛ 🕊!", {
       case "perch": // on top of the biggest one there is, or on the ground
         perch = emoji.perch;
         if (perch && (perch.end || perch.gone)) {
-          perch = emoji.perch = null;
+          emoji.perch = null;
+          perch = null;
         }
         // little hops
         if (perch) {
@@ -1937,7 +1938,8 @@ act("fish", "🐟 🐠 🐡", {
         break;
       case "puff": // a blowfish blows itself up, then lets it out
         swell = Math.sin(clamp(modeTime / 1.6, 0, 1) * Math.PI);
-        emoji.scaleX = emoji.scaleY = 1 + 0.35 * swell;
+        emoji.scaleY = 1 + 0.35 * swell;
+        emoji.scaleX = emoji.scaleY;
         if (counts(emoji, 0)) {
           say(emoji, "boing", 0.5);
         }
@@ -2007,7 +2009,8 @@ act("dolphin", "🐬", {
         emoji.y += (sea - shortSide * 0.1 - emoji.y) * Math.min(1, dt * 3);
         emoji.rotation = -emoji.face * 0.35;
         if (!there(ball)) {
-          ball = emoji.ball = bring(emoji, pick(["🏐", "⚽", "🏀", "🎾"]), emoji.x, emoji.y - shortSide * 0.2);
+          ball = bring(emoji, pick(["🏐", "⚽", "🏀", "🎾"]), emoji.x, emoji.y - shortSide * 0.2);
+          emoji.ball = ball;
           if (!ball) {
             does(emoji, "dive");
             break;
@@ -2041,7 +2044,8 @@ act("turtle", "🐢", {
   voice: "hum",
   start(emoji) {
     const place = spot(emoji, 0.25, 0.4);
-    const rider = (emoji.rider = bring(emoji, pick(["🐌", "🐥", "🐤"]), place.x, place.y, shortSide * 0.085));
+    const rider = bring(emoji, pick(["🐌", "🐥", "🐤"]), place.x, place.y, shortSide * 0.085);
+    emoji.rider = rider;
     if (!rider) {
       return;
     }
@@ -2593,7 +2597,8 @@ addVoice("heehaw", 1, (output, frequency, t) => {
 act("donkey", "🫏", {
   voice: "heehaw",
   start(emoji) {
-    const basket = (emoji.basket = bring(emoji, "🧺", emoji.x, emoji.y - emoji.size * 0.4, shortSide * 0.09));
+    const basket = bring(emoji, "🧺", emoji.x, emoji.y - emoji.size * 0.4, shortSide * 0.09);
+    emoji.basket = basket;
     if (basket) {
       basket.also = function (thing, t, dt) {
         // rides on its back
@@ -2623,7 +2628,8 @@ act("donkey", "🫏", {
         if (counts(emoji, 0)) {
           say(emoji, "heehaw", 0.7);
           if (there(emoji.basket)) {
-            apple = emoji.apple = bring(emoji, pick(["🍎", "🍏", "🥕"]), emoji.x, emoji.y, shortSide * 0.08);
+            apple = bring(emoji, pick(["🍎", "🍏", "🥕"]), emoji.x, emoji.y, shortSide * 0.08);
+            emoji.apple = apple;
             if (apple) {
               apple.x = emoji.basket.x;
               apple.y = emoji.basket.y;
@@ -2912,7 +2918,8 @@ act("rhino", "🦏", {
   voice: "snort",
   start(emoji) {
     emoji.size *= 1.2;
-    const bird = (emoji.bird = bring(emoji, "🐦", emoji.x, emoji.y - emoji.size * 0.5, shortSide * 0.07));
+    const bird = bring(emoji, "🐦", emoji.x, emoji.y - emoji.size * 0.5, shortSide * 0.07);
+    emoji.bird = bird;
     if (bird) {
       bird.also = function (thing, t, dt) {
         thing.toss = null;
@@ -3218,7 +3225,8 @@ act("beaver", "🦫", {
         trot(emoji, modeTime, 10, 0.04);
         if (!there(log)) {
           const place = spot(emoji, 0.25, 0.4);
-          log = emoji.log = bring(emoji, "🪵", place.x, place.y, shortSide * 0.11);
+          log = bring(emoji, "🪵", place.x, place.y, shortSide * 0.11);
+          emoji.log = log;
           if (!log) {
             does(emoji, "slap");
             break;
@@ -3320,7 +3328,8 @@ act("hedgehog", "🦔", {
         break;
       case "curl": // a prickly ball that rolls
         progress = Math.min(1, modeTime / 0.3);
-        emoji.scaleX = emoji.scaleY = 1 - 0.18 * progress;
+        emoji.scaleY = 1 - 0.18 * progress;
+        emoji.scaleX = emoji.scaleY;
         if (modeTime > 0.3) {
           emoji.rotation = (modeTime - 0.3) * 12 * emoji.face;
           if (counts(emoji, Math.floor((modeTime - 0.3) / 0.5))) {
@@ -3611,7 +3620,8 @@ act("panda", "🐼", {
         trot(emoji, modeTime, 8, 0.04);
         if (!there(bamboo)) {
           place = spot(emoji, 0.2, 0.35);
-          bamboo = emoji.bamboo = bring(emoji, "🎋", place.x, place.y, shortSide * 0.1);
+          bamboo = bring(emoji, "🎋", place.x, place.y, shortSide * 0.1);
+          emoji.bamboo = bamboo;
           if (!bamboo) {
             does(emoji, "roll");
             break;
@@ -3798,12 +3808,13 @@ act("skunk", "🦨", {
         }
         break;
       case "tiptoe": // quick, light steps
-        flower = emoji.flower = aimAt(
+        flower = aimAt(
           emoji,
           emoji.flowers.filter((bloom) => {
             return !bloom.sniffed;
           })
         );
+        emoji.flower = flower;
         if (!flower) {
           bringFlowers(emoji, 3);
           break;
@@ -4686,7 +4697,8 @@ addVoice("clap", 0.4, (output, frequency, t) => {
 act("seal", "🦭", {
   voice: "arf",
   start(emoji) {
-    const ball = (emoji.ball = bring(emoji, pick(["🏐", "⚽", "🏀"]), emoji.x, emoji.y - emoji.size, shortSide * 0.08));
+    const ball = bring(emoji, pick(["🏐", "⚽", "🏀"]), emoji.x, emoji.y - emoji.size, shortSide * 0.08);
+    emoji.ball = ball;
     if (ball) {
       ball.also = function (thing, t, dt) {
         if (!thing.onNose) {
@@ -5009,7 +5021,8 @@ act("snail", "🐌", {
         }
         break;
       case "tuck": // in, quick, and slowly out again
-        emoji.scaleX = emoji.scaleY = 1 - 0.15 * Math.sin(clamp(modeTime / 1.6, 0, 1) * Math.PI);
+        emoji.scaleY = 1 - 0.15 * Math.sin(clamp(modeTime / 1.6, 0, 1) * Math.PI);
+        emoji.scaleX = emoji.scaleY;
         if (counts(emoji, 0)) {
           say(emoji, "plop", 0.4);
         }
@@ -5041,7 +5054,8 @@ act("caterpillar", "🐛", {
       case "inch": // stretch, scrunch, stretch, scrunch
         if (!there(leaf)) {
           place = spot(emoji, 0.2, 0.3);
-          leaf = emoji.leaf = bring(emoji, pick(["🍃", "🌿"]), place.x, place.y, shortSide * 0.08);
+          leaf = bring(emoji, pick(["🍃", "🌿"]), place.x, place.y, shortSide * 0.08);
+          emoji.leaf = leaf;
         }
         cycle = (modeTime % 0.8) / 0.8;
         emoji.scaleX = 1 + 0.2 * Math.sin(cycle * Math.PI);
@@ -5063,7 +5077,8 @@ act("caterpillar", "🐛", {
         break;
       case "wrap": // curls up, wiggles, and out comes a butterfly
         progress = clamp(modeTime / 1.8, 0, 1);
-        emoji.scaleX = emoji.scaleY = 1 - 0.3 * Math.sin(progress * Math.PI);
+        emoji.scaleY = 1 - 0.3 * Math.sin(progress * Math.PI);
+        emoji.scaleX = emoji.scaleY;
         emoji.rotation = 0.25 * Math.sin(modeTime * 20) * progress;
         if (counts(emoji, Math.floor(modeTime / 0.3))) {
           sparkle(emoji.x, emoji.y, pick(["#ffd0f0", "#fff6b0", "#c8f0ff"]), 3);

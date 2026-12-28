@@ -476,7 +476,8 @@ const MOVES = {
   magnet: {
     // drifts toward the nearest emoji of its group and nudges it
     start(emoji) {
-      emoji.vx = emoji.vy = 0;
+      emoji.vy = 0;
+      emoji.vx = 0;
       emoji.rest = 0.5;
     },
     step(emoji, age, dt, t, size) {
@@ -785,8 +786,11 @@ function letGo(emoji) {
     emoji.count = held.count;
     emoji.lift = 0;
   }
-  emoji.under = emoji.top = false;
-  emoji.adjectiveX = emoji.adjectiveY = emoji.adjectiveRotation = 0;
+  emoji.top = false;
+  emoji.under = false;
+  emoji.adjectiveRotation = 0;
+  emoji.adjectiveY = 0;
+  emoji.adjectiveX = 0;
 }
 function tune(emoji, notes, gap, loud) {
   const voiceName = emoji.group.voice === "block" ? "bell" : emoji.group.voice;
@@ -820,7 +824,8 @@ function foodFor(emoji) {
     best.left = 1;
     best.lift = 0;
     best.toss = null;
-    best.vx = best.vy = 0;
+    best.vy = 0;
+    best.vx = 0;
     best.spin = 0;
     best.life = clock() - best.born + 8;
     return best;

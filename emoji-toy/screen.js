@@ -201,8 +201,11 @@ function popBig(x, y, i, idle) {
   if (emoji.adjective) {
     emoji.size *= emoji.adjective.size || 1;
     emoji.pitch = emoji.adjective.pitch || 0;
-    emoji.adjectiveX = emoji.adjectiveY = emoji.adjectiveRotation = 0;
-    emoji.adjectiveScale = emoji.adjectiveAlpha = 1;
+    emoji.adjectiveRotation = 0;
+    emoji.adjectiveY = 0;
+    emoji.adjectiveX = 0;
+    emoji.adjectiveAlpha = 1;
+    emoji.adjectiveScale = 1;
   }
   if (emoji.move === "hop") {
     emoji.direction = x < W / 2 ? 1 : -1;
@@ -226,7 +229,8 @@ function popBig(x, y, i, idle) {
     emoji.turn = emoji.face;
     emoji.lift = 0;
     emoji.dx = 0;
-    emoji.scaleX = emoji.scaleY = 1;
+    emoji.scaleY = 1;
+    emoji.scaleX = 1;
     emoji.wait = 0.8;
     emoji.head =
       "🐶🐱🐰🐸".indexOf(ALL[i].glyph) >= 0 ||
@@ -239,7 +243,9 @@ function popBig(x, y, i, idle) {
       lastActor = emoji;
     }
   } else if (MOVES[emoji.move]) {
-    emoji.moveScaleX = emoji.moveScaleY = emoji.moveSize = 1;
+    emoji.moveSize = 1;
+    emoji.moveScaleY = 1;
+    emoji.moveScaleX = 1;
     emoji.tick = 0;
     emoji.loud = idle ? IDLE_LEVEL : 1;
     if (MOVES[emoji.move].start) {

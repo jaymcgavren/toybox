@@ -322,7 +322,8 @@ function groupOf(i) {
 // emoji the device doesn't know comes out as its parts side by side.
 const probe = document.createElement("canvas");
 const probeCtx = probe.getContext("2d", { willReadFrequently: true });
-probe.width = probe.height = 40;
+probe.height = 40;
+probe.width = 40;
 let referenceWidth = 0;
 const drawableMemo = new Map();
 let skipped = 0;
@@ -468,7 +469,8 @@ function sprite(i, pixels) {
     return picture;
   }
   picture = document.createElement("canvas");
-  picture.width = picture.height = Math.ceil(pixels * 1.25);
+  picture.height = Math.ceil(pixels * 1.25);
+  picture.width = picture.height;
   const pictureCtx = picture.getContext("2d");
   pictureCtx.font = `${pixels}px ${FONT}`;
   pictureCtx.textAlign = "center";
