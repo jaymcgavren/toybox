@@ -2440,6 +2440,33 @@ const SHAPES = [
   ["🔸", "🔶", "🟠", "🟧"],
   ["🔹", "🔷", "🔵", "🟦"],
 ];
+// Simple sums: every number, the answer too, is 0 to 9. Nothing goes below 0, and division only comes
+// out whole, never by 0.
+const DIGITS = ["0️⃣", "1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"];
+const SIGNS = ["➕", "➖", "✖️", "➗"];
+function mathProblem(sign) {
+  let first;
+  let second;
+  let answer;
+  if (sign === "➕") {
+    first = randInt(0, 9);
+    second = randInt(0, 9 - first);
+    answer = first + second;
+  } else if (sign === "➖") {
+    first = randInt(0, 9);
+    second = randInt(0, first);
+    answer = first - second;
+  } else if (sign === "✖️") {
+    first = randInt(0, 9);
+    second = first ? randInt(0, Math.floor(9 / first)) : randInt(0, 9);
+    answer = first * second;
+  } else {
+    second = randInt(1, 9);
+    answer = randInt(0, Math.floor(9 / second));
+    first = second * answer;
+  }
+  return [DIGITS[first], sign, DIGITS[second], "🟰", DIGITS[answer]];
+}
 function tile(emoji, i, x, y, size) {
   // a letter, number or shape that stays as long as emoji does
   if (i === undefined || i < 0 || !drawable(i)) {
@@ -2447,14 +2474,15 @@ function tile(emoji, i, x, y, size) {
   }
   return ownedThing(emoji, i, x, y, size);
 }
-// Kinds: word, count, default.
+// Kinds: word, count, math, default.
+// ➕ ➖ ✖️ and ➗ show a sum of their own kind, one tile at a time, and 🟰 shows any kind.
 // A number counts up to itself: 4️⃣ counts 1 2 3 4, 🔟 counts to ten, 🔢 to four (it shows 1234), 0️⃣ has nothing
 // to count, and #️⃣ and *️⃣ count to any number.
-// Its own fields: tiles, word, letters, spellable, upTo.
+// Its own fields: tiles, word, letters, spellable, upTo, sign, problem.
 act(
   "signs",
   "🔠 🔡 🔤 🅰! 🆎 🅱! 🆑 🆒 🆓 ℹ! 🆔 Ⓜ! 🆕 🆖 🅾! 🆗 🅿! 🆙 🆚 #!⃣ *!⃣ 0!⃣ 1!⃣ " +
-    "2!⃣ 3!⃣ 4!⃣ 5!⃣ 6!⃣ 7!⃣ 8!⃣ 9!⃣ 🔟 🔢 🔣 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 " +
+    "2!⃣ 3!⃣ 4!⃣ 5!⃣ 6!⃣ 7!⃣ 8!⃣ 9!⃣ 🔟 🔢 ➕ ➖ ✖! ➗ 🟰 🔣 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 " +
     "🟦 🟪 🟫 ⬛ ⬜ ◼! ◻! ◾ ◽ ▪! ▫! 🔶 🔷 🔸 🔹 💠 🔘 🔳 🔲",
   {
     voice: "bell",
@@ -2463,6 +2491,9 @@ act(
       const glyph = plain(ALL[emoji.index].glyph);
       if (/🔠|🔡|🔤|🅰|🆎|🅱|🆑|🆒|🆓|ℹ|🆔|Ⓜ|🆕|🆖|🅾|🆗|🅿|🆙|🆚/.test(glyph)) {
         emoji.kind = "word";
+      } else if (/➕|➖|✖|➗|🟰/.test(glyph)) {
+        emoji.kind = "math";
+        emoji.sign = { "➕": "➕", "➖": "➖", "✖": "✖️", "➗": "➗" }[glyph]; // 🟰 has none: any kind
       } else if (/\u20E3|🔟|🔢/.test(glyph)) {
         emoji.kind = "count";
         if (/[0-9]/.test(glyph[0])) {
@@ -2534,6 +2565,46 @@ act(
           if (modeTime > 4.5 + emoji.letters.length * 0.6) {
             emoji.tiles.forEach((letterTile) => {
               letterTile.left = 0;
+            });
+            emoji.tiles = [];
+            emoji.done = {};
+            emoji.modeAt = clock();
+            emoji.count = 0;
+          }
+          break;
+        case "math": // 2 ✖️ 3 🟰 6, one at a time, and a cheer
+          if (once(emoji, "pick")) {
+            emoji.problem = mathProblem(emoji.sign || pick(SIGNS));
+            emoji.y = clamp(emoji.y, shortSide * 0.25, H - shortSide * 0.35);
+          }
+          gap = Math.min(shortSide * 0.11, (W * 0.92) / 5);
+          x0 = clamp(emoji.x - 2 * gap, gap / 2, W - gap * 4.5);
+          step = Math.floor((modeTime - 0.6) / 0.6);
+          if (modeTime > 0.6 && step < 5 && counts(emoji, step)) {
+            const mathTile = tile(
+              emoji,
+              emojiIndex(emoji.problem[step]),
+              x0 + step * gap,
+              emoji.y + emoji.size * 0.7,
+              Math.min(shortSide * 0.1, gap * 0.95)
+            );
+            if (mathTile) {
+              poke(mathTile);
+              emoji.tiles.push(mathTile);
+            }
+            sound(step === 4 ? "glass" : "bell", 2 + step, 0.5 * emoji.loud, panAt(x0 + step * gap), 0, true);
+          }
+          if (modeTime > 0.9 + 5 * 0.6 && once(emoji, "cheer")) {
+            // that's right!
+            sound("fanfare", 5, 0.4 * emoji.loud, panAt(emoji.x), 0, true);
+            sparkle(emoji.x, emoji.y + emoji.size * 0.9, "#ffe07a", 10);
+            emoji.tiles.forEach((mathTile, k) => {
+              mathTile.pokeAt = t + k * 0.1;
+            });
+          }
+          if (modeTime > 7.5) {
+            emoji.tiles.forEach((mathTile) => {
+              mathTile.left = 0;
             });
             emoji.tiles = [];
             emoji.done = {};
