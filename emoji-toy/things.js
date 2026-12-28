@@ -986,6 +986,51 @@ act(
   }
 );
 
+// ---- A hole: little animals pop up out of it, peek about and pop back in ----
+// The hole stays where it is. Each one comes up from behind it (small emoji are drawn behind big ones),
+// looks one way and the other, and drops back down; then the next one comes up.
+const BURROWERS = ["🐰", "🐹", "🐿️", "🐭", "🦔", "🦫"];
+const PEEK_TIME = 2.2; // seconds one is out, from popping up to dropping back in
+function stepPeeker(peeker, t) {
+  const hole = peeker.owner;
+  const age = t - peeker.born;
+  const up = Math.min(1, age / 0.3, Math.max(0, (PEEK_TIME - age) / 0.3)); // 0 down in the hole, 1 right up
+  peeker.x = hole.x;
+  peeker.y = hole.y + hole.size * 0.12;
+  peeker.lift = up * hole.size * 0.32;
+  peeker.scaleY = 0.6 + 0.4 * up;
+  peeker.scaleX = 1;
+  if (age > 0.6 && age < 1.6 && Math.floor((age - 0.6) / 0.5) % 2 === 0) {
+    peeker.scaleX = -1; // this way, then that way
+  }
+  peeker.rotation = 0.12 * Math.sin(age * 9) * up;
+  return age < PEEK_TIME && !hole.end && !hole.gone;
+}
+// Modes: hello, wait (a new one starts as each animal pops up).
+// Its own fields: peeker.
+act("hole", "🕳!", {
+  voice: "pop",
+  front: true,
+  step(emoji, modeTime) {
+    // a moment after it pops, then a moment after each one has gone back in
+    if (modeTime < (emoji.mode === "hello" ? 0.6 : PEEK_TIME + 0.7)) {
+      return;
+    }
+    // the next one pops up
+    const i = emojiIndex(pick(BURROWERS));
+    if (i < 0) {
+      return;
+    }
+    emoji.peeker = ownedThing(emoji, i, emoji.x, emoji.y, emoji.size * 0.6);
+    emoji.peeker.step = stepPeeker;
+    emoji.peeker.life = PEEK_TIME;
+    say(emoji, "pop", 0.4);
+    sound(actOf[i] ? actOf[i].voice : "squeak", stepAt(emoji.y) + 2, 0.35 * emoji.loud, panAt(emoji.x), 0.25, true);
+    poke(emoji);
+    does(emoji, "wait");
+  },
+});
+
 // ---- Hearts: float up, pull the other hearts in to make one big heart, then burst ----
 // Modes: hello, float, burst.
 // Moves on: hello/float → burst.
