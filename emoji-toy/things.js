@@ -735,7 +735,7 @@ act(
             place = spot(emoji, 0.35, 0.5);
             guest = bring(
               emoji,
-              pick(["🐭", "🐰", "🐿️", "🐦", "🐻", "🐹", "🐶", "🐱"]),
+              pick(["🐭", "🐰", "🐿️", "🐦", "🐻", "🐹"]), // not a dog or a cat: some food is bad for them
               place.x,
               place.y,
               shortSide * 0.08

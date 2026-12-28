@@ -806,9 +806,10 @@ const HUNGRY_FOOD = { meat: ["🍖", "🍗"], fish: ["🍤", "🍣"], plants: ["
 function foodFor(emoji) {
   let best = null;
   let bestDistance = shortSide * 0.7;
+  const meatEater = ADJECTIVE_MEAT.has(emoji.index); // brings its own, so a dog never eats a 🍫
   smalls.forEach((small) => {
     // a bit of food floating nearby
-    if (small.gone || small.step || small.show || small.heldBy || !ADJECTIVE_FOOD.has(small.index)) {
+    if (meatEater || small.gone || small.step || small.show || small.heldBy || !ADJECTIVE_FOOD.has(small.index)) {
       return;
     }
     const distance = Math.hypot(small.x - emoji.x, small.y - emoji.y);
