@@ -1587,6 +1587,16 @@
   }
 
   // ---- The things animals bring ----
+  // A small emoji that belongs to emoji and stays as long as it does, put down at x, y.
+  function ownedThing(emoji, i, x, y, size) {
+    const small = popSmall(x, y, i, 0, 0, 60, size);
+    small.rotation = 0;
+    small.lift = 0;
+    small.left = 1;
+    small.owner = emoji;
+    small.step = stepThing;
+    return small;
+  }
   // They're small emoji that stay as long as the animal does. They can be
   // tossed somewhere, carried (heldBy) or eaten (left goes from 1 to 0).
   function bring(emoji, glyph, x, y, size) {
@@ -1596,12 +1606,7 @@
     }
     size = size || shortSide * 0.1;
     size = Math.max(size, Math.min(size * PROPS, shortSide * 0.16)); // big ones, like trees, are big enough
-    const small = popSmall(emoji.x, emoji.y, i, 0, 0, 60, size);
-    small.rotation = 0;
-    small.lift = 0;
-    small.left = 1;
-    small.owner = emoji;
-    small.step = stepThing;
+    const small = ownedThing(emoji, i, emoji.x, emoji.y, size);
     toss(small, x, y, 0.5, 0.15);
     return small;
   }
@@ -5115,11 +5120,15 @@
   });
 
   // ---- Polar bear: catches falling snowflakes, then slides along on its belly ----
+  // Falls (x shortSide a second) and sways side to side, turning as it goes: a snowflake or a petal.
+  function swayDown(small, t, dt, fall, rate, phase, sway, turn) {
+    small.y += shortSide * fall * dt;
+    small.x += Math.sin(t * rate + small.born * phase) * shortSide * sway * dt;
+    small.rotation += dt * turn;
+  }
   function stepFlake(flake, t, dt) {
     // drifts down, side to side
-    flake.y += shortSide * 0.12 * dt;
-    flake.x += Math.sin(t * 2 + flake.born * 5) * shortSide * 0.05 * dt;
-    flake.rotation += dt;
+    swayDown(flake, t, dt, 0.12, 2, 5, 0.05, 1);
     if (flake.owner.end || flake.owner.gone) {
       flake.life = Math.min(flake.life, t - flake.born + 0.4);
     }
@@ -11060,9 +11069,7 @@
   // ---- Plants: grow up from the ground, sway, and drop their leaves or petals ----
   function stepPetal(petal, t, dt) {
     // flutters down, side to side
-    petal.y += shortSide * 0.1 * dt;
-    petal.x += Math.sin(t * 3 + petal.born * 7) * shortSide * 0.08 * dt;
-    petal.rotation += dt * 1.5;
+    swayDown(petal, t, dt, 0.1, 3, 7, 0.08, 1.5);
     return t - petal.born < petal.life && petal.y < H + petal.size;
   }
   act("plant", "🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘! 🍀 🍁 🍂 🍃 🪹 🪺 🍄 🪾 💐 🌸 💮 🪷 🏵! 🌹 🥀 🌺 🌻 🌼 🌷 🪻", {
@@ -12785,13 +12792,7 @@
     if (i === undefined || i < 0 || !drawable(i)) {
       return null;
     }
-    const small = popSmall(x, y, i, 0, 0, 60, size);
-    small.rotation = 0;
-    small.lift = 0;
-    small.left = 1;
-    small.owner = emoji;
-    small.step = stepThing;
-    return small;
+    return ownedThing(emoji, i, x, y, size);
   }
   act(
     "signs",
