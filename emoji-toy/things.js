@@ -1293,17 +1293,17 @@ act("ball", "⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍
   },
 });
 
-// ---- Toys: a yo-yo, a kite, dice, stacking blocks, nesting dolls, a teddy and more ----
-// Kinds: yoyo, kite, dice, puzzle, teddy, pinata, dolls, blocks, disco, game, glow, default.
+// ---- Toys: a kite, dice, stacking blocks, nesting dolls, a teddy and more ----
+// A yo-yo has no act: it spins about like the other games (people can still bring one out).
+// Kinds: kite, dice, puzzle, teddy, pinata, dolls, blocks, disco, game, glow, default.
 // Its own fields: piece.
-act("toy", "🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎯 🎮 🕹! 🃏 🀄 🎴 ♠! ♥! ♦! ♣! ♟! 🔮 🪄 🧱 🪩", {
+act("toy", "🪁 🎲 🧩 🧸 🪅 🪆 🎯 🎮 🕹! 🃏 🀄 🎴 ♠! ♥! ♦! ♣! ♟! 🔮 🪄 🧱 🪩", {
   voice: "pop",
   front: true,
   start(emoji) {
     const glyph = plain(ALL[emoji.index].glyph);
     emoji.kind =
       {
-        "🪀": "yoyo",
         "🪁": "kite",
         "🎲": "dice",
         "🧩": "puzzle",
@@ -1321,30 +1321,10 @@ act("toy", "🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎯 🎮 🕹! 🃏 🀄 🎴 �
     emoji.y0 = emoji.y;
   },
   step(emoji, modeTime, dt, t) {
-    let cycle;
     let cycleTime;
     let angle;
     let piece;
     switch (emoji.kind) {
-      case "yoyo": // down on its string, and back up
-        cycle = (modeTime % 1.4) / 1.4;
-        emoji.lift = -Math.sin(cycle * Math.PI) * shortSide * 0.3;
-        emoji.rotation = modeTime * 12;
-        for (let n = 0; n < 4; n++) {
-          dot(
-            emoji.x,
-            emoji.y - emoji.size * 0.5 + (-emoji.lift * n) / 4 - shortSide * 0.1,
-            0,
-            0,
-            0.05,
-            shortSide * 0.004,
-            "#ffffff"
-          );
-        }
-        if (counts(emoji, Math.floor(modeTime / 1.4))) {
-          say(emoji, "whee", 0.3);
-        }
-        break;
       case "kite": // high up, tugging and swooping on its string
         emoji.y += (shortSide * 0.25 - emoji.y) * Math.min(1, dt);
         emoji.dx = Math.sin(t * 1.3) * shortSide * 0.1;
