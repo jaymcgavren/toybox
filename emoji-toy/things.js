@@ -906,6 +906,44 @@ act("cooking", "🥚 🍳 🥘 🍲 🫕 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇
   },
 });
 
+// ---- A child takes a bite ----
+// A tap on food that people eat, big or small, takes one bite, as munch() does: it gets smaller with a
+// crunch (a slurp for a drink) and a few crumbs, until it's gone. An animal can still eat the rest.
+const EDIBLE = new Set(
+  ACTS.food.items.concat(ACTS.cooking.items).filter((i) => {
+    return plain(ALL[i].glyph) !== "🧂";
+  })
+);
+function biteVoice(thing) {
+  return DRINKS.test(plain(ALL[thing.index].glyph)) ? "slurp" : "crunch";
+}
+function takeBite(thing) {
+  const t = clock();
+  thing.left = (thing.left ?? 1) - BITE_SIZE;
+  sparkle(thing.x, thing.y, "#fff4d0", 3);
+  if (thing.left >= 0.15) {
+    return;
+  }
+  // all gone
+  thing.left = 0;
+  if (bigs.indexOf(thing) >= 0) {
+    thing.left = 0.05;
+    thing.life = Math.min(thing.life, t - thing.born);
+  }
+  puff(thing, "😋", 1);
+}
+// The small food at this spot, if any, the one drawn last first.
+function foodAt(x, y) {
+  for (let k = smalls.length - 1; k >= 0; k--) {
+    const small = smalls[k];
+    const reach = small.size * 0.5 * (small.left ?? 1);
+    if (EDIBLE.has(small.index) && !small.show && small.left !== 0 && Math.hypot(small.x - x, small.y - y) < reach) {
+      return small;
+    }
+  }
+  return null;
+}
+
 // ---- Faces: watch whatever's newest, laugh when bumped, and doze off when it's quiet ----
 // Modes: hello, watch, laugh, doze.
 // Moves on: hello/watch → laugh, doze; laugh → watch (after 1.4 s); doze → watch.

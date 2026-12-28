@@ -59,21 +59,31 @@ function bigAt(x, y) {
   return null;
 }
 // A tap on it: it wobbles, hops, says its sound and gets on with what
-// it's doing. Playing with it keeps it about a little longer.
+// it's doing. Playing with it keeps it about a little longer. Food takes a
+// bite instead of wobbling (see takeBite()).
 function play(emoji) {
   const t = clock();
   const step = stepAt(emoji.y) + (emoji.pitch || 0);
   const pan = panAt(emoji.x);
-  emoji.pokeAt = t;
+  const food = EDIBLE.has(emoji.index);
   emoji.hopAt = t;
   emoji.loud = 1;
   emoji.life = Math.max(emoji.life, t - emoji.born + 3);
   renew(emoji);
+  if (food) {
+    takeBite(emoji);
+  } else {
+    emoji.pokeAt = t;
+  }
   // done saying hello sooner
   if (emoji.act && emoji.mode === "hello") {
     emoji.modeAt -= 0.5;
   }
   function hear() {
+    if (food) {
+      sound(biteVoice(emoji), step, BITE_LOUD * 2, pan, 0);
+      return;
+    }
     sound(voiceOf(emoji), step, 1, pan, 0);
     sound("twinkle", randInt(4, 9), FRIEND_LEVEL, pan, 0.06, true);
   }
@@ -361,7 +371,9 @@ function release(hand, fling) {
   }
   const distance = Math.hypot(vx, vy);
   const top = shortSide * 3.5;
-  grabbed.pokeAt = clock();
+  if (!EDIBLE.has(grabbed.index)) {
+    grabbed.pokeAt = clock(); // food took a bite instead
+  }
   // put down
   if (!fling || distance < shortSide * 0.6) {
     return;
@@ -745,7 +757,7 @@ function updateSmall(emoji, t, dt) {
       emoji.y += outY;
     }
   });
-  return age < emoji.life;
+  return age < emoji.life && emoji.left !== 0; // all eaten
 }
 
 // ---- Drawing ----
@@ -1062,10 +1074,16 @@ function down(event) {
     document.getElementById("overlay").className = "hidden";
     initAudio();
   }
-  const emoji = bigAt(x, y); // a tap on an emoji plays with it and picks it up; anywhere else pops a new one
+  // a tap on an emoji plays with it and picks it up, a tap on small food takes a bite; anywhere else pops a new one
+  const emoji = bigAt(x, y);
+  const food = emoji ? null : foodAt(x, y);
   if (emoji) {
     play(emoji);
     grab(touch, emoji);
+  } else if (food) {
+    takeBite(food);
+    food.life = Math.max(food.life, performance.now() / 1000 - food.born + 2);
+    sound(biteVoice(food), stepAt(food.y), BITE_LOUD * 2, panAt(food.x), 0);
   } else {
     tapAt(x, y, false);
   }
