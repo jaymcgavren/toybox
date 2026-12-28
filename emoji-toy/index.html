@@ -48,9 +48,13 @@
   // Emoji jumble. Every tap pops out an emoji, with a burst of its
   // neighbors from the same family (fruit with fruit, clocks with clocks).
   // Each kind moves its own way: faces float, animals hop, food bounces,
-  // vehicles zoom, flags wave. Every few taps a parade, a shower or a ring
-  // goes by. The emoji come from a deck, so every one of the thousands of
-  // designs turns up before any comes round again.
+  // vehicles zoom, flags wave. Now and then one wobbles like jelly, blasts
+  // off like a rocket, swirls down a drain or moves one of 17 other ways
+  // instead (see MOVES). Every few taps a parade, a shower or a ring
+  // goes by. A few are sparkling, sleepy, hungry or one of 17 other
+  // things, if it suits them (see ADJ). The emoji come from a deck, so
+  // every one of the thousands of designs turns up before any comes
+  // round again.
   // Some animals act like themselves instead: they bring their favorite
   // things, make their own sounds and play with the others.
   //
@@ -58,17 +62,22 @@
   // carries only their code points. Any the device can't draw are skipped.
 
   // ---- Tunables ----
-  var BIG          = 0.25;   // size of a tapped emoji (x the short side of the screen)
-  var SMALL        = 0.1;    // size of its neighbors
-  var FRIENDS      = [4, 7]; // neighbors that burst out with each tap
+  var BIG          = 0.36;   // size of a tapped emoji (x the short side of the screen)
+  var MAX_PX       = 512;    // but no more screen pixels than this: the font's pictures are small (160 on Apple's) and would blur
+  var SMALL        = 0.16;   // size of its neighbors
+  var PROPS        = 1.3;    // the little things they bring are drawn this much larger
+  var FRIENDS      = [2, 4]; // neighbors that burst out with each tap
   var LIFE         = [5, 7]; // seconds a tapped emoji stays
   var ACT_LIFE     = [10, 12]; // the same, for animals that act like themselves
   var ACT_SHARE    = 0.3;    // how much of the time a tap brings one of those
-  var MAX_BIG      = 10;     // tapped emoji at once; the oldest makes way
+  var OLD_GROUPS   = 1;      // groups (an emoji and all it brought) that stay when a new one pops; older ones leave
+  var LEAVE        = 0.4;    // seconds they take to fade away
   var MAX_SMALL    = 90;     // small emoji at once
   var SHOW_EVERY   = 12;     // every this many taps, a parade, shower or ring
   var VOLUME       = 0.75;   // overall loudness, 0 to 1
   var FRIEND_LEVEL = 0.35;   // the twinkle of the neighbors, compared with a tap
+  var OLD_MOVE     = 0.4;    // how often a tapped emoji moves its group's own way, not one of its others
+  var ADJ_SHARE    = 0.04;   // how often a tapped emoji is sparkling, sleepy, hungry... (see ADJ)
   var IDLE_LEVEL   = 0.6;    // emoji that pop by themselves are a little quieter
   var MAX_VOICES   = 14;     // sounds at once
   var IDLE_MS      = 4000;   // after this long without a tap, emoji pop by themselves
@@ -137,17 +146,19 @@
   }
   load(KEPT);
 
-  // Each group has a color, a way of moving and a voice.
+  // Each group has a color, a way of moving and a voice. Now and then an
+  // emoji moves one of its group's "more" ways instead (see MOVES); flags
+  // always parade.
   var GROUPS = {
-    "smileys-emotion": { bg: [58, 30, 92],  dot: "#ffd84a", move: "float",  voice: "boing" },
-    "people-body":     { bg: [28, 56, 96],  dot: "#ffb38a", move: "dance",  voice: "kalimba" },
-    "component":       { bg: [60, 44, 36],  dot: "#f0c090", move: "float",  voice: "kalimba" },
-    "animals-nature":  { bg: [24, 74, 44],  dot: "#9be86b", move: "hop",    voice: "chirp" },
-    "food-drink":      { bg: [92, 44, 26],  dot: "#ff8f5a", move: "bounce", voice: "pluck" },
-    "travel-places":   { bg: [26, 44, 100], dot: "#7ac8ff", move: "zoom",   voice: "toot" },
-    "activities":      { bg: [80, 26, 80],  dot: "#ff7ad9", move: "spin",   voice: "bell" },
-    "objects":         { bg: [66, 62, 28],  dot: "#ffe07a", move: "swing",  voice: "block" },
-    "symbols":         { bg: [22, 74, 80],  dot: "#7affef", move: "pulse",  voice: "glass" },
+    "smileys-emotion": { bg: [58, 30, 92],  dot: "#ffd84a", move: "float",  voice: "boing",   more: ["jelly", "shiver", "peek", "teleport", "bubble"] },
+    "people-body":     { bg: [28, 56, 96],  dot: "#ffb38a", move: "dance",  voice: "kalimba", more: ["spring", "flip", "tumble", "peek"] },
+    "component":       { bg: [60, 44, 36],  dot: "#f0c090", move: "float",  voice: "kalimba", more: ["jelly", "teleport"] },
+    "animals-nature":  { bg: [24, 74, 44],  dot: "#9be86b", move: "hop",    voice: "chirp",   more: ["leaf", "worm", "magnet"] },
+    "food-drink":      { bg: [92, 44, 26],  dot: "#ff8f5a", move: "bounce", voice: "pluck",   more: ["jelly", "tumble", "skip", "drain"] },
+    "travel-places":   { bg: [26, 44, 100], dot: "#7ac8ff", move: "zoom",   voice: "toot",    more: ["rocket", "orbit", "balloon", "eight"] },
+    "activities":      { bg: [80, 26, 80],  dot: "#ff7ad9", move: "spin",   voice: "bell",    more: ["boomerang", "balloon", "skip", "flip", "zigzag"] },
+    "objects":         { bg: [66, 62, 28],  dot: "#ffe07a", move: "swing",  voice: "block",   more: ["pendulum", "magnet", "spring", "teleport"] },
+    "symbols":         { bg: [22, 74, 80],  dot: "#7affef", move: "pulse",  voice: "glass",   more: ["bubble", "orbit", "eight", "drain", "zigzag", "teleport"] },
     "flags":           { bg: [84, 28, 34],  dot: "#ffffff", move: "wave",   voice: "fanfare" }
   };
   function groupOf(i) { return GROUPS[FAMILIES[ALL[i].fam].group] || GROUPS["smileys-emotion"]; }
@@ -190,11 +201,14 @@
   // Every emoji turns up once before any comes round again. A family with
   // more still to show is picked more often, but not in full proportion,
   // so the families with skin tones don't crowd out the rest.
+  // Count only what the families hold: ALL also holds the letter tiles,
+  // which no family deals, so counting them would never start a new round.
+  var DECK = FAMILIES.reduce(function (n, f) { return n + f.items.length; }, 0);
   var unseen = FAMILIES.map(function (f) { return shuffle(f.items); });
-  var left = ALL.length, rounds = 0, shown = new Set();
+  var left = DECK, rounds = 0, shown = new Set();
   function newRound() {
     unseen = FAMILIES.map(function (f) { return shuffle(f.items); });
-    left = ALL.length;
+    left = DECK;
     rounds++;
   }
   var lastGroup = "";
@@ -234,7 +248,7 @@
   // ---- Pictures of the emoji, drawn once and kept ----
   var sprites = new Map();
   function sprite(i, px) {
-    px = Math.max(16, Math.min(360, Math.round(px / 8) * 8));
+    px = Math.max(16, Math.min(MAX_PX, Math.round(px / 8) * 8));
     var key = i + "|" + px, s = sprites.get(key);
     if (s) { sprites.delete(key); sprites.set(key, s); return s; }  // most recent last
     s = document.createElement("canvas");
@@ -246,7 +260,7 @@
     c.fillStyle = "#000000";
     c.fillText(ALL[i].e, s.width / 2, s.height / 2 + px * 0.04);
     sprites.set(key, s);
-    if (sprites.size > 260) sprites.delete(sprites.keys().next().value);  // forget the oldest
+    if (sprites.size > 120) sprites.delete(sprites.keys().next().value);  // forget the oldest
     return s;
   }
 
@@ -396,15 +410,19 @@
   resize();
 
   var bigs = [], smalls = [], bits = [];
+  var newest = 0;    // the number of the latest group
+  var maker = null;  // whichever emoji is moving now: what it makes joins its group
   var bg = [20, 20, 40], bgTo = [40, 24, 70];
 
   function spring(t) { return t <= 0 ? 0 : 1 - Math.exp(-t * 7) * Math.cos(t * 16); }
 
   function popBig(x, y, i, idle) {
     var g = groupOf(i), now = performance.now() / 1000;
-    var o = { i: i, x: x, y: y, x0: x, y0: y, vx: 0, vy: 0, size: S * BIG * rand(0.9, 1.1),
-              born: now, life: rand(LIFE[0], LIFE[1]), rot: 0, move: g.move, g: g,
-              phase: rand(0, TAU), dir: Math.random() < 0.5 ? -1 : 1, ground: 0, end: 0 };
+    var o = { i: i, x: x, y: y, x0: x, y0: y, vx: 0, vy: 0, size: Math.min(S * BIG, MAX_PX / DPR) * rand(0.9, 1),
+              born: now, life: rand(LIFE[0], LIFE[1]), rot: 0, move: moveOf(g), g: g,
+              phase: rand(0, TAU), dir: Math.random() < 0.5 ? -1 : 1, ground: 0, end: 0, group: newest,
+              loud: idle ? IDLE_LEVEL : 1, t0: now, pitch: 0, adj: Math.random() < ADJ_SHARE ? adjFor(i) : null };
+    if (o.adj) { o.size *= o.adj.size || 1; o.pitch = o.adj.pitch || 0; o.ax = o.ay = o.ar = 0; o.as = o.aa = 1; }
     if (o.move === "hop") { o.dir = x < W / 2 ? 1 : -1; o.ground = y; o.vy = -S * 1.4; o.vx = o.dir * S * 0.28; }
     if (o.move === "bounce") { o.vy = -S * 0.9; o.vx = rand(-0.2, 0.2) * S; }
     if (o.move === "zoom") o.dir = x < W / 2 ? 1 : -1;
@@ -417,16 +435,20 @@
       does(o, "hello");
       o.act.start(o);
       if (o.act.name !== "monkey") lastActor = o;
+    } else if (MOVES[o.move]) {
+      o.mx = o.my = o.ms = 1; o.tick = 0; o.loud = idle ? IDLE_LEVEL : 1;
+      if (MOVES[o.move].start) MOVES[o.move].start(o, o.size);
     }
+    if (o.adj) { o.life *= o.adj.speed || 1; if (o.adj.start) o.adj.start(o); }
     bigs.push(o);
-    while (bigs.length > MAX_BIG) bigs.shift().end = now;  // drops off at once
     bgTo = g.bg;
     return o;
   }
   function popSmall(x, y, i, vx, vy, life, size) {
     var o = { i: i, x: x, y: y, vx: vx, vy: vy, size: size || S * SMALL * rand(0.8, 1.15),
               born: performance.now() / 1000, life: life, rot: rand(-0.3, 0.3), spin: rand(-1.5, 1.5),
-              drag: 1.6, fall: 0, show: null };
+              drag: 1.6, fall: 0, show: null, group: maker ? maker.group : newest };
+    if (o.group < newest - OLD_GROUPS) o.leaveAt = o.born + LEAVE;  // made by one that's already leaving
     smalls.push(o);
     while (smalls.length > MAX_SMALL) smalls.shift().gone = true;
     return o;
@@ -438,12 +460,46 @@
     }
     if (bits.length > 400) bits.splice(0, bits.length - 400);
   }
+  // A sparkle, a puff or a drop is drawn as a small emoji: the colored
+  // circle nearest its color, or ✨ for white and pale colors.
+  var CIRCLES = { red: "\uD83D\uDD34", orange: "\uD83D\uDFE0", yellow: "\uD83D\uDFE1", green: "\uD83D\uDFE2",
+                  blue: "\uD83D\uDD35", purple: "\uD83D\uDFE3", brown: "\uD83D\uDFE4", black: "\u26AB" };  // 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫
+  var bitMemo = {};
+  function bitEmoji(c) {  // [index in ALL, size compared with the dot]; index -1 if none can be drawn
+    if (bitMemo[c]) return bitMemo[c];
+    var m = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(c || ""), e = "\u2728", h;
+    if (m) {
+      h = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1];
+      var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+      var lo = Math.min(r, g, b), hi = Math.max(r, g, b), span = hi - lo;
+      if (span < 40 || lo >= 160) e = hi < 110 ? CIRCLES.black : "\u2728";  // grey, white or pale
+      else {
+        var hue = (hi === r ? (g - b) / span : hi === g ? 2 + (b - r) / span : 4 + (r - g) / span) * 60;
+        if (hue < 0) hue += 360;
+        e = hue < 15 || hue >= 330 ? CIRCLES.red : hue < 42 ? (hi < 215 ? CIRCLES.brown : CIRCLES.orange)
+          : hue < 70 ? (hi < 170 ? CIRCLES.brown : CIRCLES.yellow) : hue < 165 ? CIRCLES.green
+          : hue < 250 ? CIRCLES.blue : CIRCLES.purple;
+      }
+    }
+    var i = emojiIndex(e);
+    if (i < 0 && e !== "\u2728") { e = "\u2728"; i = emojiIndex(e); }
+    return (bitMemo[c] = [i, e === "\u2728" ? 2.8 : 2.2]);
+  }
+
+  // Only the newest groups stay, so the screen is easy to follow.
+  function clearOld() {
+    var now = clock();
+    bigs.forEach(function (o) { if (o.group < newest - OLD_GROUPS && !o.end) o.end = now; });
+    smalls.forEach(function (o) { if (o.group < newest - OLD_GROUPS && !o.leaveAt) o.leaveAt = now + LEAVE; });
+  }
 
   // ---- A tap ----
   var taps = 0, showTurn = 0;
   function tapAt(x, y, idle) {
+    newest++;
+    clearOld();
     var i = Math.random() < ACT_SHARE ? nextActor() : next(), f = ALL[i].fam, g = groupOf(i);
-    popBig(x, y, i, idle);
+    var big = popBig(x, y, i, idle);
     var n = randInt(FRIENDS[0], FRIENDS[1]), a0 = rand(0, TAU);
     for (var k = 0; k < n; k++) {
       var j = draw(f, false);
@@ -454,7 +510,7 @@
     sparkle(x, y, g.dot, 12);
     var loud = idle ? IDLE_LEVEL : 1, step = stepAt(y), pan = panAt(x);
     function hear() {
-      sound(actOf[i] ? actOf[i].voice : g.voice, step, loud, pan, 0);
+      sound(actOf[i] ? actOf[i].voice : g.voice, step + big.pitch, loud, pan, 0);
       for (var k = 0; k < 3; k++) sound("twinkle", randInt(3, 9), FRIEND_LEVEL * loud, pan, 0.06 + k * 0.05, true);
     }
     if (!idle && audioCtx && !audioOn()) { waiting = { go: hear, at: performance.now() }; wakeAudio(); }
@@ -478,26 +534,26 @@
   }
   var SHOWS = [
     function parade() {  // a line of one family marching across
-      var list = familyRun(randInt(8, 12)), dir = Math.random() < 0.5 ? 1 : -1;
-      var y = rand(0.3, 0.7) * H, gap = S * 0.13, sp = S * 0.32;
+      var list = familyRun(randInt(5, 7)), dir = Math.random() < 0.5 ? 1 : -1;
+      var y = rand(0.3, 0.7) * H, gap = S * 0.2, sp = S * 0.32;
       list.forEach(function (j, k) {
-        var o = popSmall(dir > 0 ? -gap * (k + 1) : W + gap * (k + 1), y, j, dir * sp, 0, 60, S * 0.12);
+        var o = popSmall(dir > 0 ? -gap * (k + 1) : W + gap * (k + 1), y, j, dir * sp, 0, 60, S * 0.19);
         o.drag = 0; o.spin = 0; o.rot = 0; o.show = { kind: "parade", k: k, y: y };
       });
       for (var k = 0; k < 6; k++) sound(groupOf(list[0]).voice, [0, 2, 4, 5, 7, 9][k], 0.5, -dir * 0.5, k * 0.16, true);
     },
     function shower() {  // a family rains down from the top
-      var list = familyRun(randInt(14, 20));
+      var list = familyRun(randInt(8, 11));
       list.forEach(function (j, k) {
-        var o = popSmall(rand(0.05, 0.95) * W, -S * 0.1 - k * S * 0.06, j, 0, S * rand(0.25, 0.45), 9, S * rand(0.08, 0.12));
+        var o = popSmall(rand(0.05, 0.95) * W, -S * 0.15 - k * S * 0.11, j, 0, S * rand(0.25, 0.45), 9, S * rand(0.13, 0.18));
         o.drag = 0; o.show = { kind: "shower" };
       });
       for (var k = 0; k < 8; k++) sound("twinkle", 9 - k, 0.5, rand(-0.6, 0.6), k * 0.09, true);
     },
     function ring(x, y) {  // a family whirls out in a ring from the tap
-      var list = familyRun(12), cx = clamp(x, S * 0.3, W - S * 0.3), cy = clamp(y, S * 0.3, H - S * 0.3);
+      var list = familyRun(8), cx = clamp(x, S * 0.3, W - S * 0.3), cy = clamp(y, S * 0.3, H - S * 0.3);
       list.forEach(function (j, k) {
-        var o = popSmall(cx, cy, j, 0, 0, 4.5, S * 0.1);
+        var o = popSmall(cx, cy, j, 0, 0, 4.5, S * 0.16);
         o.drag = 0; o.show = { kind: "ring", a: k / list.length * TAU, cx: cx, cy: cy };
       });
       for (var k = 0; k < 5; k++) sound(groupOf(list[0]).voice, [9, 7, 4, 2, 0][k], 0.45, 0, k * 0.12, true);
@@ -546,9 +602,12 @@
   // True each time n goes up, for things that happen once per step or hop.
   function counts(o, n) { if (n < o.count) return false; o.count = n + 1; return true; }
   function say(o, name, loud, delay) {
-    sound(name, stepAt(o.y), loud * o.loud, panAt(o.x), delay || 0, true);
+    sound(name, stepAt(o.y) + (o.pitch || 0), loud * o.loud, panAt(o.x), delay || 0, true);
     if (o.act && o.act.name !== "parrot") lastSaid = { name: name, at: clock() + (delay || 0), by: o };
   }
+  // At a side of the screen and heading off it. One heading back in isn't,
+  // or it would turn round again every frame.
+  function atEdge(o, dir) { return dir < 0 ? o.x < o.size * 0.6 : o.x > W - o.size * 0.6; }
   function insideX(x, r) { return clamp(x, r, W - r); }
   function insideY(y, r) { return clamp(y, r, H - r); }
   // A place on the screen between near and far (x S) from o.
@@ -597,7 +656,9 @@
   function bring(o, e, x, y, size) {
     var i = placeOf[plain(e)];
     if (i === undefined || !drawable(i)) return null;
-    var p = popSmall(o.x, o.y, i, 0, 0, 60, size || S * 0.1);
+    size = size || S * 0.1;
+    size = Math.max(size, Math.min(size * PROPS, S * 0.16));  // big ones, like trees, are big enough
+    var p = popSmall(o.x, o.y, i, 0, 0, 60, size);
     p.rot = 0; p.lift = 0; p.left = 1; p.owner = o; p.step = stepThing;
     toss(p, x, y, 0.5, 0.15);
     return p;
@@ -817,10 +878,7 @@
           if (go(o, c.x + (o.head ? 0 : (o.x < c.x ? -1 : 1) * o.size * 0.45), c.y - (o.head ? o.size * 0.35 : 0), 0.55, dt)) { o.face = o.x < c.x ? 1 : -1; o.meal = c; does(o, "nibble"); }
           break;
         case "nibble":
-          c = o.meal;
-          if (!there(c)) { does(o, "hops"); break; }
-          o.lift = -Math.abs(Math.sin(u * 14)) * o.size * 0.04;
-          if (u > 0.2 && counts(o, Math.floor((u - 0.2) / 0.24))) { c.left -= 0.21; say(o, "crunch", 0.6); sparkle(c.x, c.y, "#ff9a3a", 3); }
+          if (munch(o, o.meal, u, 0.24, "crunch", { bite: 0.21, loud: 0.6, bob: 14, dip: 0.04, each: function (c) { sparkle(c.x, c.y, "#ff9a3a", 3); } })) does(o, "hops");
           break;
         case "joy":  // all gone: a big happy leap with a twist
           k = clamp(u / 0.7, 0, 1);
@@ -1178,11 +1236,10 @@
           break;
         case "nibble":
           if (!there(c) || Math.hypot(c.x - o.x, c.y - o.y) > o.size * 0.9) { does(o, "scurry"); break; }
-          o.lift = -Math.abs(Math.sin(u * 18)) * o.size * 0.04;
-          if (u > 0.15 && counts(o, Math.floor((u - 0.15) / 0.22))) {
-            c.left -= 0.17; say(o, "crunch", 0.35); sparkle(c.x, c.y, "#ffd84a", 2);
+          munch(o, c, u, 0.22, "crunch", { bite: 0.17, loud: 0.35, wait: 0.15, bob: 18, dip: 0.04, each: function (c) {
+            sparkle(c.x, c.y, "#ffd84a", 2);
             if (o.count % 3 === 0) say(o, "squeak", 0.4);
-          }
+          } });
           break;
         case "hide":  // tucked in behind, peeking out now and then
           b = o.cover;
@@ -1227,7 +1284,7 @@
           o.face = o.dir;
           o.x += o.dir * S * 0.22 * dt;
           o.y += (o.size * 0.6 - o.y) * Math.min(1, dt * 4);
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dir = -o.dir;
+          if (atEdge(o, o.dir)) o.dir = -o.dir;
           if (u > 1 && !there(b)) { m = spot(o, 0.35, 0.6); o.banana = bring(o, "🍌", m.x, Math.max(m.y, H * 0.45)); }
           if (u > 2.6 && there(b)) { o.to = { x: b.x, y: b.y - o.size * 0.2 }; say(o, "boing", 0.5); does(o, "drop"); }
           break;
@@ -1237,9 +1294,7 @@
           does(o, "eat");
           break;
         case "eat":  // a happy bounce at each bite
-          if (!there(b)) { does(o, "copy"); break; }
-          o.lift = Math.abs(Math.sin(u * 7)) * o.size * 0.06;
-          if (u > 0.3 && counts(o, Math.floor((u - 0.3) / 0.45))) { b.left -= 0.2; say(o, "crunch", 0.45); }
+          if (munch(o, b, u, 0.45, "crunch", { bite: 0.2, loud: 0.45, wait: 0.3, bob: 7, dip: -0.06 })) does(o, "copy");
           break;
         case "copy":  // does whatever the last animal does, right beside it
           m = lastActor;
@@ -1339,10 +1394,8 @@
           if (go(o, c.x + (o.head ? 0 : (o.x < c.x ? -1 : 1) * o.size * 0.45), c.y - (o.head ? o.size * 0.3 : 0), 0.12, dt)) { o.face = o.x < c.x ? 1 : -1; o.meal = c; does(o, "munch"); }
           break;
         case "munch":
-          c = o.meal;
-          if (!there(c)) { does(o, "moo"); break; }
-          o.rot = o.face * 0.12; o.lift = -Math.abs(Math.sin(u * 9)) * o.size * 0.03;
-          if (u > 0.3 && counts(o, Math.floor((u - 0.3) / 0.4))) { c.left -= 0.2; say(o, "crunch", 0.35); }
+          o.rot = o.face * 0.12;
+          if (munch(o, o.meal, u, 0.4, "crunch", { bite: 0.2, loud: 0.35, wait: 0.3, bob: 9 })) { o.rot = 0; does(o, "moo"); }
           break;
         case "moo":  // a big moo, and every other cow answers in turn
           o.rot = -o.face * 0.12 * Math.sin(clamp(u / 1.2, 0, 1) * Math.PI);
@@ -1413,9 +1466,7 @@
         case "eat":
           k = o.meal;
           if (there(k) && Math.hypot(k.x - o.x, k.y - o.y) > o.size) { does(o, "snuffle"); break; }
-          o.lift = -Math.abs(Math.sin(u * 12)) * o.size * 0.03;
-          if (there(k) && u > 0.2 && counts(o, Math.floor((u - 0.2) / 0.3))) { k.left -= 0.25; say(o, "crunch", 0.45); }
-          if (!there(k)) { say(o, "oink", 0.6); does(o, there(m) ? "trot" : "snuffle"); }
+          if (munch(o, k, u, 0.3, "crunch", { bite: 0.25, loud: 0.45 })) { say(o, "oink", 0.6); does(o, there(m) ? "trot" : "snuffle"); }
           break;
       }
     }
@@ -1850,10 +1901,20 @@
     return ok;
   }
   // Eats a thing bit by bit, one bite every few moments. True once it's gone.
-  function munch(o, p, u, every, voice) {
+  // how, all optional: bite (how much each bite takes), loud, wait (before
+  // the first bite), bob and dip (how fast and how deep the head dips; a
+  // dip below 0 bounces up instead), and each (called after every bite).
+  // A voice of false bites without a sound.
+  function munch(o, p, u, every, voice, how) {
     if (!there(p)) return true;
-    o.lift = -Math.abs(Math.sin(u * 12)) * o.size * 0.03;
-    if (u > 0.2 && counts(o, Math.floor((u - 0.2) / every))) { p.left -= 0.22; say(o, voice || "crunch", 0.4); }
+    how = how || {};
+    var wait = how.wait === undefined ? 0.2 : how.wait;
+    o.lift = -Math.abs(Math.sin(u * (how.bob || 12))) * o.size * (how.dip === undefined ? 0.03 : how.dip);
+    if (u >= wait && counts(o, Math.floor((u - wait) / every))) {
+      p.left -= how.bite || 0.22;
+      if (voice !== false) say(o, voice || "crunch", how.loud || 0.4);
+      if (how.each) how.each(p);
+    }
     return false;
   }
   // Leans in beside a friend, with a heart. True when the hug is over.
@@ -2091,8 +2152,7 @@
           c = nearest(o, (o.leaves || []).filter(there));
           if (!c) { o.to = spot(o, 0.2, 0.35); does(o, "bound"); break; }
           if (Math.hypot(c.x - o.x, c.y - o.y) > o.size * 0.6) { trot(o, u, 8, 0.04); reach(o, c, 0.25, dt); break; }
-          o.lift = -Math.abs(Math.sin(u * 12)) * o.size * 0.03;
-          if (counts(o, Math.floor(u / 0.4))) { c.left -= 0.25; say(o, "crunch", 0.35); if (o.count % 4 === 0) o.sx = 1.06; }
+          munch(o, c, u, 0.4, "crunch", { bite: 0.25, loud: 0.35, wait: 0, each: function () { if (o.count % 4 === 0) o.sx = 1.06; } });
           break;
       }
     }
@@ -2452,8 +2512,7 @@
         case "honey":  // dip and taste, dip and taste
           if (!there(hn)) { does(o, "nap"); break; }
           if (Math.hypot(hn.x - o.x, hn.y - o.y) > o.size * 0.7) { trot(o, u, 7, 0.04); reach(o, hn, 0.25, dt); break; }
-          o.lift = -Math.abs(Math.sin(u * 6)) * o.size * 0.04;
-          if (counts(o, Math.floor(u / 0.6))) { hn.left -= 0.18; say(o, "glass", 0.35); sparkle(hn.x, hn.y - hn.size * 0.4, "#ffc83a", 4); }
+          munch(o, hn, u, 0.6, "glass", { bite: 0.18, loud: 0.35, wait: 0, bob: 6, dip: 0.04, each: function (hn) { sparkle(hn.x, hn.y - hn.size * 0.4, "#ffc83a", 4); } });
           break;
         case "nap":
           o.sy = 0.93 + 0.03 * Math.sin(u * 2.4);
@@ -2591,7 +2650,7 @@
           o.x += o.dir * S * 0.035 * dt;
           o.rot = 0.12 * Math.sin(u * 1.2);
           o.lift = -Math.abs(Math.sin(u * 1.2)) * S * 0.015;
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dir = -o.dir;
+          if (atEdge(o, o.dir)) o.dir = -o.dir;
           if (u > 4) does(o, "yawn");
           break;
         case "yawn":  // a slow blink, a slow yawn, a slow wave
@@ -2770,7 +2829,7 @@
           if (!there(k)) { does(o, "look"); break; }
           if (Math.hypot(k.x - o.x, k.y - o.y) > o.size * 0.6) { o.lift = Math.abs(Math.sin(u * 16)) * o.size * 0.1; reach(o, k, 0.4, dt); break; }
           o.rot = (o.head ? 0.15 : o.face * 0.4) * Math.abs(Math.sin(u * 10));
-          if (counts(o, Math.floor(u / 0.3))) { k.left -= 0.12; if (o.count % 2) say(o, "peep", 0.35); }
+          munch(o, k, u, 0.3, false, { bite: 0.12, wait: 0, dip: 0, each: function () { if (o.count % 2) say(o, "peep", 0.35); } });  // pecks instead of dipping
           break;
       }
     }
@@ -2895,7 +2954,7 @@
           o.rot = 0.08 * Math.sin(t * 6);
           o.x += o.dir * S * 0.12 * dt;
           if (counts(o, Math.floor(t * 6 / Math.PI))) say(o, "clop", 0.3);
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6 || u > 3.5) { say(o, "squawk", 0.4); does(o, "balance"); }
+          if (atEdge(o, o.dir) || u > 3.5) { say(o, "squawk", 0.4); does(o, "balance"); }
           break;
       }
     }
@@ -2988,7 +3047,7 @@
           o.face = o.dir;
           o.x += o.dir * S * 0.35 * dt;
           if (counts(o, Math.floor(u / 1.2))) say(o, "honk", 0.4);
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { o.line.forEach(function (b) { b.leader = null; }); o.line = []; does(o, "waddle"); }
+          if (atEdge(o, o.dir)) { o.line.forEach(function (b) { b.leader = null; }); o.line = []; does(o, "waddle"); }
           break;
       }
     }
@@ -3248,7 +3307,7 @@
           k = u % 0.6;
           if (k < 0.15) { o.x -= o.face * S * 1.2 * dt; o.sy = 0.85; o.rot = o.face * 0.2; }
           if (counts(o, Math.floor(u / 0.6))) { say(o, "plop", 0.35); bubbles(o, 1); }
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.face = -o.face;
+          if (atEdge(o, o.face)) o.face = -o.face;
           if (u > 2.4) does(o, "wave");
           break;
         case "wave":  // a wave of the feelers
@@ -3584,7 +3643,7 @@
             p = bring(o, "🌱", o.x, o.y + o.size * 0.4, S * 0.07);
             if (p) { p.x = o.x; p.y = o.y + o.size * 0.42; p.toss = null; poke(p); o.row.push(p); say(o, "pluck", 0.4); }
           }
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dir = -o.dir;
+          if (atEdge(o, o.dir)) o.dir = -o.dir;
           if (u > 3.2) { o.dir = -o.dir; does(o, "water"); }
           break;
         case "water":  // back along the row with the water
@@ -3597,7 +3656,7 @@
               sparkle(p.x, p.y, "#9be86b", 8); sound("kalimba", 4 + o.row.indexOf(p), 0.4 * o.loud, panAt(p.x), 0, true);
             }
           });
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dir = -o.dir;
+          if (atEdge(o, o.dir)) o.dir = -o.dir;
           if (u > 3.4) { o.row = []; does(o, "rest"); }
           break;
         case "rest":  // wipes the brow, happy with the work
@@ -4091,7 +4150,7 @@
           o.lift = Math.abs(Math.sin(u * Math.PI * 2)) * o.size * 0.04;
           o.x += o.dir * S * 0.12 * dt;
           if (counts(o, Math.floor(u * 2))) say(o, "drum", 0.45);
-          if (u > 3 || o.x < o.size * 0.6 || o.x > W - o.size * 0.6) does(o, "turn");
+          if (u > 3 || atEdge(o, o.dir)) does(o, "turn");
           break;
         case "turn":  // stop, a smart turn, and off the other way
           o.sx = Math.cos(clamp(u / 0.4, 0, 1) * Math.PI);
@@ -4197,6 +4256,22 @@
     if (Math.random() < 0.5) bits.push({ x: o.x + (p.x - o.x) * Math.random(), y: o.y - o.size * 0.2 + (p.y - o.y + o.size * 0.2) * Math.random(), vx: 0, vy: 0, life: 0.15, age: 0, r: S * 0.004, c: "#ffffff" });
     return true;
   }
+
+  // ---- People get hungry too: something to eat, bite by bite, like the animals ----
+  var PEOPLE_FOOD = {
+    kid: ["🍦", "🍪", "🧁", "🍩", "🍭", "🍉"],
+    grownup: ["🍕", "🍔", "🥪", "🌮", "🍝", "🥗"],
+    elder: ["🥧", "🍰", "🍪", "🍲", "🥐", "🍞"]
+  };
+  function snack(o, u, foods, next) {  // a mode: a snack turns up in hand, and it's eaten with munch
+    if (once(o, "snack")) {
+      var f = o.snack = bring(o, pick(foods), o.x, o.y, S * 0.07);
+      if (f) { f.toss = null; f.heldBy = o; }
+    }
+    var soft = there(o.snack) && /🍦|🍭|🍲|🍝/.test(plain(ALL[o.snack.i].e));
+    if (munch(o, o.snack, u, 0.5, soft ? "slurp" : "crunch", { bite: 0.2, loud: 0.35, wait: 0.6 })) { puff(o, "😋", 1); does(o, next); }
+  }
+
   act("kid", "🧒 👦 👧", {
     voice: "giggle",
     front: true,
@@ -4207,7 +4282,10 @@
         case "hello": case "skip":  // skipping along
           o.lift = Math.abs(Math.sin(u * 6)) * o.size * 0.1;
           wander(o, dt, 0.2, 0.2, 0.4);
-          if (u > 1.5) does(o, pick(["bubbles", "ball", "kite"]));
+          if (u > 1.5) does(o, pick(["bubbles", "ball", "kite", "snack"]));
+          break;
+        case "snack":
+          snack(o, u, PEOPLE_FOOD.kid, "skip");
           break;
         case "bubbles":
           o.rot = 0.06 * Math.sin(u * 3);
@@ -4236,7 +4314,7 @@
     }
   });
 
-  // ---- Grown-up: waves hello to someone, plays catch with another person, and dances ----
+  // ---- Grown-up: waves hello to someone, plays catch with another person, dances, and has a bite ----
   act("grownup", "🧑 👱 👨 🧔 🧔~♂! 🧔~♀! 👨~🦰 👨~🦱 👨~🦳 👨~🦲 👩 👩~🦰 🧑~🦰 👩~🦱 🧑~🦱 👩~🦳 🧑~🦳 👩~🦲 🧑~🦲 👱~♀! 👱~♂! 👳 👳~♂! 👳~♀! 👲 🧕", {
     voice: "kalimba",
     front: true,
@@ -4267,13 +4345,16 @@
           o.lift = Math.abs(Math.sin(u * 8)) * o.size * 0.06;
           o.sx = Math.sin(u * 2) > 0 ? 1 : -1;
           if (counts(o, Math.floor(u / 0.4))) sound("kalimba", [4, 6, 5, 7, 4, 2][o.count % 6], 0.35 * o.loud, panAt(o.x), 0, true);
-          if (u > 2.5) does(o, "wave");
+          if (u > 2.5) does(o, Math.random() < 0.4 ? "snack" : "wave");
+          break;
+        case "snack":
+          snack(o, u, PEOPLE_FOOD.grownup, "wave");
           break;
       }
     }
   });
 
-  // ---- Grandparent: hands round cookies, and scatters crumbs for the birds ----
+  // ---- Grandparent: hands round cookies, scatters crumbs for the birds, and has a slice of pie ----
   act("elder", "🧓 👴 👵", {
     voice: "bell",
     front: true,
@@ -4283,7 +4364,10 @@
         case "hello": case "amble":  // slow and steady
           o.rot = 0.05 * Math.sin(u * 4);
           wander(o, dt, 0.08, 0.15, 0.3);
-          if (u > 2) does(o, Math.random() < 0.5 ? "cookies" : "birds");
+          if (u > 2) does(o, pick(["cookies", "birds", "snack"]));
+          break;
+        case "snack":
+          snack(o, u, PEOPLE_FOOD.elder, "amble");
           break;
         case "cookies":  // one for everyone
           if (once(o, "list")) o.list = others(o).slice(0, 5);
@@ -4530,7 +4614,7 @@
           o.lift = Math.sin(u * 3) * S * 0.08;
           if (once(o, "off")) say(o, "whoosh", 0.6);
           if (Math.random() < 0.5) bits.push({ x: o.x - o.dir * o.size * 0.5, y: o.y - o.lift, vx: -o.dir * S * 0.1, vy: 0, life: 0.5, age: 0, r: S * 0.01, c: pick(RAINBOW) });
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6 || u > 2.5) { poke(o); does(o, "land"); }
+          if (atEdge(o, o.dir) || u > 2.5) { poke(o); does(o, "land"); }
           break;
         case "land":
           o.rot = o.dir * Math.PI / 2 * Math.max(0, 1 - u / 0.3);
@@ -4762,14 +4846,14 @@
       var b;
       switch (o.mode) {
         case "hello": case "run":
-          if (o.mode === "hello" || !o.dir) o.dir = o.x < W / 2 ? 1 : -1;
+          if (o.mode === "hello" && once(o, "way")) o.dir = o.x < W / 2 ? 1 : -1;
           trot(o, u, 18, 0.08);
           o.face = o.dir;
           o.x += o.dir * S * 0.55 * dt;
           if (counts(o, Math.floor(u / 0.06))) bits.push({ x: o.x - o.dir * o.size * 0.3, y: o.y + o.size * 0.4, vx: -o.dir * S * 0.1, vy: -S * 0.04, life: 0.4, age: 0, r: S * 0.008, c: "#e8d2a6" });
           b = others(o).filter(function (x) { return (x.x - o.x) * o.dir > 0 && (x.x - o.x) * o.dir < S * 0.25 && Math.abs(x.y - o.y) < S * 0.12; })[0];
           if (b) { o.to = { x: insideX(o.x + o.dir * S * 0.4, o.size * 0.5), y: o.y }; o.over = b; does(o, "jump"); break; }
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { o.dir = -o.dir; say(o, "boing", 0.4); }
+          if (atEdge(o, o.dir)) { o.dir = -o.dir; say(o, "boing", 0.4); }
           break;
         case "jump":
           if (u > 0.2 && once(o, "poke") && o.over) poke(o.over);
@@ -4813,12 +4897,12 @@
     step: function (o, u, dt, t) {
       switch (o.mode) {
         case "hello": case "walk":  // tap, step, tap, step
-          if (o.mode === "hello") o.dir = o.x < W / 2 ? 1 : -1;
+          if (o.mode === "hello" && once(o, "way")) o.dir = o.x < W / 2 ? 1 : -1;
           o.face = o.dir;
           o.lift = Math.abs(Math.sin(u * 6)) * o.size * 0.025;
           o.x += o.dir * S * 0.1 * dt;
           if (counts(o, Math.floor(u / 0.52))) { say(o, "tap", 0.4); sparkle(o.x + o.dir * o.size * 0.45, o.y + o.size * 0.45, "#ffffff", 2); }
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6 || u > 5) does(o, "pause");
+          if (atEdge(o, o.dir) || u > 5) does(o, "pause");
           break;
         case "pause":  // a stop, a listen, and on the other way
           o.rot = 0.04 * Math.sin(u * 3);
@@ -4834,12 +4918,12 @@
     step: function (o, u, dt, t) {
       switch (o.mode) {
         case "hello": case "roll":  // smooth and quick
-          if (o.mode === "hello") o.dir = o.x < W / 2 ? 1 : -1;
+          if (o.mode === "hello" && once(o, "way")) o.dir = o.x < W / 2 ? 1 : -1;
           o.face = o.dir;
           o.x += o.dir * S * 0.3 * dt;
           o.rot = 0.02 * Math.sin(u * 10);
           if (counts(o, Math.floor(u / 0.15))) bits.push({ x: o.x - o.dir * o.size * 0.35, y: o.y + o.size * 0.42, vx: -o.dir * S * 0.05, vy: 0, life: 0.4, age: 0, r: S * 0.006, c: "#ffffff" });
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6 || u > 3.5) does(o, "spin");
+          if (atEdge(o, o.dir) || u > 3.5) does(o, "spin");
           break;
         case "spin":  // round we go, wheee
           o.sx = Math.cos(u * 7);
@@ -4921,12 +5005,12 @@
     step: function (o, u, dt, t) {
       switch (o.mode) {
         case "hello": case "ride":
-          if (o.mode === "hello") o.dir = o.x < W / 2 ? 1 : -1;
+          if (o.mode === "hello" && once(o, "way")) o.dir = o.x < W / 2 ? 1 : -1;
           o.face = o.dir;
           if (o.horse) { o.lift = Math.abs(Math.sin(u * 9)) * o.size * 0.12; o.rot = 0.08 * Math.sin(u * 9); if (counts(o, Math.floor(u * 9 / Math.PI))) say(o, "clop", 0.35); }
           else { o.lift = Math.abs(Math.sin(u * 4)) * o.size * 0.02; if (counts(o, Math.floor(u / 1.6))) say(o, "ding", 0.4); }
           o.x += o.dir * S * (o.horse ? 0.5 : 0.4) * dt;
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) does(o, "turn");
+          if (atEdge(o, o.dir)) does(o, "turn");
           break;
         case "turn":  // a wheelie or a rear, and back the other way
           o.rot = -o.face * 0.3 * Math.sin(clamp(u / 0.7, 0, 1) * Math.PI);
@@ -5001,7 +5085,7 @@
       var k;
       switch (o.mode) {
         case "hello": case "go":
-          if (o.mode === "hello") o.dir = o.x < W / 2 ? 1 : -1;
+          if (o.mode === "hello" && once(o, "way")) o.dir = o.x < W / 2 ? 1 : -1;
           o.face = o.dir;
           if (o.kind === "surf") {  // up and down the waves
             o.lift = Math.sin(u * 2.5) * S * 0.06; o.rot = -o.dir * 0.25 * Math.cos(u * 2.5);
@@ -5018,7 +5102,7 @@
             if (counts(o, Math.floor(u / 0.6))) { sparkle(o.x + o.dir * o.size * 0.3, o.y, "#a8e4ff", 5); if (o.count % 2) say(o, "splash", 0.3); }
             if (o.kind === "polo" && u > 2) does(o, "throw");
           }
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { o.dir = -o.dir; say(o, "whee", 0.4); }
+          if (atEdge(o, o.dir)) { o.dir = -o.dir; say(o, "whee", 0.4); }
           break;
         case "throw":  // up goes the ball, and back down with a splash
           if (once(o, "ball")) { var b = bring(o, "🏐", o.x, o.y - o.size * 0.4, S * 0.07); if (b) { var s = spot(o, 0.2, 0.4); toss(b, s.x, s.y, 1, 0.35, 6); o.ball = b; } say(o, "boing", 0.4); }
@@ -5089,7 +5173,7 @@
             o.lift = Math.abs(Math.sin(u * 3)) * o.size * 0.15;
             o.x += o.dir * S * 0.25 * dt;
             if (counts(o, Math.floor(u * 3 / Math.PI))) say(o, "hop", 0.35);
-            if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { o.dir = -o.dir; does(o, "rest"); }
+            if (atEdge(o, o.dir)) { o.dir = -o.dir; does(o, "rest"); }
           }
           break;
         case "rest":  // ta-da
@@ -5212,7 +5296,7 @@
             L = o.light = bring(o, "🚦", insideX(o.x + o.dir * S * 0.35, S * 0.08), o.y - o.size * 0.25, S * 0.09);
           }
           if (there(L) && !L.passed && (L.x - o.x) * o.dir < o.size * 0.5) { L.passed = true; does(o, "stop"); break; }
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { turnBack(o); o.lit = false; if (there(L)) L.left = 0; say(o, "toot", 0.5); }
+          if (atEdge(o, o.dir)) { turnBack(o); o.lit = false; if (there(L)) L.left = 0; say(o, "toot", 0.5); }
           break;
         case "stop":  // red, red, ... green, go!
           if (there(L)) sparkle(L.x, L.y - L.size * (u < 1.3 ? 0.25 : -0.25), u < 1.3 ? "#ff5a5a" : "#5aff7a", 1);
@@ -5246,7 +5330,7 @@
       o.x += o.dir * S * 0.22 * dt;
       if (counts(o, Math.floor(u / 0.1))) roadMark(o, true);
       if (Math.floor(u / 1.6) !== o.chuff) { o.chuff = Math.floor(u / 1.6); say(o, "choo", 0.5); if (ALL[o.i].e === "🚂") puff(o, "💨", 1); }
-      if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) turnBack(o);
+      if (atEdge(o, o.dir)) turnBack(o);
     }
   });
   act("boat", "⛵ 🛶 🚤 🛳! ⛴! 🛥! 🚢", {
@@ -5259,7 +5343,7 @@
       o.x += o.dir * S * 0.15 * o.fast * dt;
       if (Math.random() < 0.3 * o.fast) bits.push({ x: o.x - o.dir * o.size * 0.4, y: o.y + o.size * 0.4, vx: -o.dir * S * 0.05, vy: rand(-0.02, 0.02) * S, life: 1, age: 0, r: S * 0.008, c: "#c8ecff" });
       if (counts(o, Math.floor(u / 3.5))) say(o, o.fast > 1.2 ? "toot" : "horn", 0.4);
-      if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) turnBack(o);
+      if (atEdge(o, o.dir)) turnBack(o);
     }
   });
 
@@ -5289,7 +5373,7 @@
           o.sx = o.dir > 0 ? 1 : -1;
           if (Math.random() < 0.5) bits.push({ x: o.x - o.dir * o.size * 0.3, y: o.y, vx: 0, vy: 0, life: 1.2, age: 0, r: S * 0.012, c: "#ffffff" });
           if (counts(o, Math.floor(u / 2.5))) say(o, "whoosh", 0.4);
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dir = -o.dir;
+          if (atEdge(o, o.dir)) o.dir = -o.dir;
           break;
         case "rocket":  // up and up, then a slow drift back down
           o.rot = o.diag ? -Math.PI / 4 : 0;
@@ -5374,7 +5458,7 @@
         case "cloud":  // floating slowly by
           o.x += o.dirX * S * 0.05 * dt;
           o.lift = Math.sin(t * 0.8 + o.born) * S * 0.015;
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dirX = -o.dirX;
+          if (atEdge(o, o.dirX)) o.dirX = -o.dirX;
           break;
         case "wind":  // whoosh: everything leans and slides along
           o.dx = Math.sin(t * 3) * S * 0.02;
@@ -5806,7 +5890,7 @@
           if (!o.dir) o.dir = o.x < W / 2 ? 1 : -1;
           o.x += o.dir * S * 0.4 * dt; o.y += S * 0.08 * dt;
           if (Math.random() < 0.8) bits.push({ x: o.x - o.dir * o.size * 0.3, y: o.y - o.size * 0.1, vx: 0, vy: 0, life: 0.8, age: 0, r: S * 0.01, c: "#fff6b0" });
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { o.dir = -o.dir; o.y = rand(0.1, 0.4) * H; }
+          if (atEdge(o, o.dir)) { o.dir = -o.dir; o.y = rand(0.1, 0.4) * H; }
           break;
         default:  // a planet turning slowly, with a little moon going round
           o.rot += dt * 0.3;
@@ -5844,7 +5928,7 @@
           o.rot = o.dir * 0.4 + 0.1 * Math.sin(u * 10);
           if (counts(o, Math.floor(u / 0.03))) for (k = 0; k < 2; k++) bits.push({ x: o.x - o.dir * o.size * 0.3, y: o.y + o.size * 0.35 + (k - 0.5) * S * 0.015, vx: 0, vy: 0, life: 3, age: 0, r: S * 0.012, c: o.color });
           if (!(t - o.swishAt < 0.6)) { o.swishAt = t; say(o, "swish", 0.3); }
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { o.dir = -o.dir; o.color = pick(RAINBOW); o.y = insideY(o.y + S * 0.08, o.size * 0.5); }
+          if (atEdge(o, o.dir)) { o.dir = -o.dir; o.color = pick(RAINBOW); o.y = insideY(o.y + S * 0.08, o.size * 0.5); }
           break;
         case "gear":  // turning, and any gear next to it turns the other way
           k = others(o, "tool").filter(function (b) { return b.kind === "gear" && b.born < o.born && Math.hypot(b.x - o.x, b.y - o.y) < S * 0.4; })[0];
@@ -5973,7 +6057,7 @@
           others(o).forEach(function (b) { if (Math.abs(b.x - o.x) < (b.size + o.size) * 0.4 && Math.abs(b.y - o.y) < S * 0.2) { b.x += o.dir * S * 0.2 * dt; if (!(t - b.wetAt < 2)) b.wetAt = t; } });
           if (Math.random() < 0.4) bits.push({ x: o.x + o.dir * o.size * 0.3, y: o.y - o.size * 0.2, vx: o.dir * S * 0.1, vy: -S * 0.15, life: 0.5, age: 0, r: S * 0.009, c: "#e0f4ff" });
           if (counts(o, Math.floor(u / 1.5))) { say(o, "whoo", 0.3); var s = bring(o, pick(["🐚", "🐚", "⭐", "🦀"]), o.x, o.y + o.size * 0.3, S * 0.05); if (s) { s.x = o.x; s.y = o.y + o.size * 0.35; s.toss = null; } }
-          if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) o.dir = -o.dir;
+          if (atEdge(o, o.dir)) o.dir = -o.dir;
           break;
         case "fountain":  // splashing up and pattering down
           if (counts(o, Math.floor(u / 0.08))) { var i = placeOf["💧"]; if (i !== undefined && drawable(i)) { var d = popSmall(o.x, o.y - o.size * 0.35, i, rand(-0.25, 0.25) * S, -S * rand(0.6, 0.9), 2, S * 0.03); d.owner = o; d.step = stepDrop; d.rot = 0; } }
@@ -6186,15 +6270,868 @@
       o.lift = Math.abs(Math.sin(t * 6)) * o.size * 0.04;
       o.x += o.dir * S * 0.12 * dt;
       if (counts(o, Math.floor(u / 0.6))) sound("drum", 3, 0.3 * o.loud, panAt(o.x), 0, true);
-      if (o.x < o.size * 0.6 || o.x > W - o.size * 0.6) { o.dir = -o.dir; sound("fanfare", 5, 0.35 * o.loud, panAt(o.x), 0, true); }
+      if (atEdge(o, o.dir)) { o.dir = -o.dir; sound("fanfare", 5, 0.35 * o.loud, panAt(o.x), 0, true); }
     }
   });
   FAMILIES.forEach(function (f) { if (f.group === "flags") f.items.forEach(function (i) { actOf[i] = ACTS.flag; ACTS.flag.items.push(i); }); });
 
+  // ---- More ways to move ----
+  // Besides its group's own way of moving, a tapped emoji may move one of
+  // these ways instead (each group's "more" list says which suit it).
+  // Everything they leave behind, a puff, a splash or a twinkle, is an
+  // emoji too.
+  var BY_E = null;
+  function emojiIndex(e) {  // where an emoji is in ALL, or -1 if the device can't draw it
+    if (!BY_E) { BY_E = {}; ALL.forEach(function (a, i) { BY_E[a.e] = i; }); }
+    var i = BY_E[e];
+    return i !== undefined && drawable(i) ? i : -1;
+  }
+  // A little emoji that drifts and slows, grows or shrinks, then fades.
+  function drift(e, x, y, vx, vy, life, size, fall, grow) {
+    var i = emojiIndex(e);
+    if (i < 0) return null;
+    var p = popSmall(x, y, i, vx, vy, life, S * (size || 0.05));
+    p.step = function (p, t, dt) {
+      var age = t - p.born, k = Math.exp(-2 * dt);
+      p.vx *= k; p.vy = p.vy * k + S * (fall || 0) * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.rot += p.spin * dt;
+      p.left = Math.max(0, 1 + (grow === undefined ? -0.5 : grow) * age / p.life);
+      return age < p.life;
+    };
+    return p;
+  }
+  function burst(e, x, y, n, speed, size) {
+    for (var k = 0; k < n; k++) {
+      var a = k / n * TAU + rand(-0.3, 0.3), v = S * speed * rand(0.7, 1.2);
+      drift(e, x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.5, 0.8), size);
+    }
+  }
+  function twinkleOut(o) { burst("\u2728", o.x, o.y, 5, 0.45, 0.045); }  // a few ✨ as it pops
+  function ticks(o, n) { if (n === o.tick) return false; o.tick = n; return true; }  // true once each time n changes
+  function ease(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
+  function floorY(o) { return H - o.size * 0.45; }
+  function kinOf(o) {  // the nearest other emoji from the same group
+    var best = null, bd = Infinity;
+    bigs.forEach(function (b) {
+      if (b === o || b.end || b.g !== o.g) return;
+      var d = Math.hypot(b.x - o.x, b.y - o.y);
+      if (d < bd) { bd = d; best = b; }
+    });
+    smalls.forEach(function (b) {
+      if (b.gone || b.step || b.show || b.heldBy || groupOf(b.i) !== o.g) return;
+      var d = Math.hypot(b.x - o.x, b.y - o.y);
+      if (d < bd) { bd = d; best = b; }
+    });
+    return best;
+  }
+
+  var MOVES = {
+    jelly: {  // squashes and stretches like gelatin, settling slowly, then again
+      step: function (o, age, dt) {
+        o.y -= S * 0.015 * dt;
+        var u = age % 2.4, a = 0.24 * Math.exp(-u * 1.4) * Math.sin(u * 11);
+        o.mx = 1 + a; o.my = 1 - a;
+        if (ticks(o, Math.floor(age / 2.4)) && age > 1) sound(o.g.voice, 2, 0.2 * o.loud, panAt(o.x), 0, true);
+      }
+    },
+    orbit: {  // circles the spot where it was tapped, then spirals outward
+      start: function (o) { o.ang = rand(0, TAU); },
+      step: function (o, age, dt) {
+        var r = S * (0.08 * Math.min(1, age * 1.5) + 0.035 * Math.max(0, age - 1.5));
+        o.ang += o.dir * dt * 2.6 / (1 + 0.25 * Math.max(0, age - 1.5));
+        o.x = o.x0 + Math.cos(o.ang) * r;
+        o.y = o.y0 + Math.sin(o.ang) * r;
+        o.rot = 0.25 * Math.sin(o.ang);
+      }
+    },
+    pendulum: {  // hangs from an invisible string at the top and swings, slowing down
+      start: function (o, s) {
+        o.len = Math.max(o.y0, S * 0.2);
+        var room = Math.max(0, Math.min(o.x0, W - o.x0) - s * 0.5);  // swings no wider than the screen
+        o.swing = Math.min(0.55, Math.asin(Math.min(1, room / o.len)));
+      },
+      step: function (o, age) {
+        var L = o.len, w = 2.2 * Math.sqrt(S * 0.5 / L), th = o.dir * o.swing * Math.exp(-age * 0.3) * Math.sin(age * w);
+        o.x = o.x0 + Math.sin(th) * L;
+        o.y = o.y0 - L + Math.cos(th) * L;
+        o.rot = -th;
+        if (ticks(o, Math.floor(age * w / Math.PI + 0.5)) && age < 3) sound(o.g.voice, 4, 0.12 * o.loud, panAt(o.x), 0, true);
+      }
+    },
+    zigzag: {  // darts diagonally, bouncing off the screen edges
+      start: function (o) { o.vx = o.dir * S * 0.45; o.vy = (Math.random() < 0.5 ? -1 : 1) * S * 0.45; },
+      step: function (o, age, dt, t, s) {
+        o.x += o.vx * dt; o.y += o.vy * dt;
+        var r = s * 0.45, hit = false;
+        if (o.x < r || o.x > W - r) { o.vx = -o.vx; o.x = clamp(o.x, r, W - r); hit = true; }
+        if (o.y < r || o.y > H - r) { o.vy = -o.vy; o.y = clamp(o.y, r, H - r); hit = true; }
+        if (hit) { sound(o.g.voice, 3, 0.15 * o.loud, panAt(o.x), 0, true); o.pokeAt = t; }
+        o.rot += (0.3 * Math.sign(o.vx) - o.rot) * Math.min(1, dt * 10);
+      }
+    },
+    boomerang: {  // flies out in an arc, spinning, and comes back to the tap point
+      start: function (o, s) {
+        o.dir = o.x < W / 2 ? 1 : -1;
+        o.reach = clamp(o.dir > 0 ? W - o.x - s * 0.5 : o.x - s * 0.5, S * 0.2, S * 0.6);
+      },
+      step: function (o, age, dt) {
+        var f = Math.min(1, (age % 2.6) / 2);
+        o.x = o.x0 + o.dir * o.reach * 0.5 * (1 - Math.cos(TAU * f));
+        o.y = o.y0 - o.reach * 0.3 * Math.sin(TAU * f);
+        if (f < 1) { o.rot += o.dir * dt * 14; o.caught = false; }
+        else {
+          o.rot = Math.atan2(Math.sin(o.rot), Math.cos(o.rot)) * Math.exp(-dt * 12);
+          if (!o.caught) { o.caught = true; sound(o.g.voice, 5, 0.25 * o.loud, panAt(o.x), 0, true); }
+        }
+      }
+    },
+    balloon: {  // rises with a gentle bob, drifting with a little wind, then pops
+      start: function (o, s) { o.rise = clamp((o.y0 - s * 0.6) / 3, S * 0.03, S * 0.11); },  // takes a few seconds to reach the top
+      pop: function (o) { drift("\uD83D\uDCA5", o.x, o.y, 0, 0, 0.45, 0.12, 0, 0.4); twinkleOut(o); },  // 💥
+      step: function (o, age, dt, t, s) {
+        var b = Math.sin(age * 1.6 + o.phase) - Math.sin(o.phase);
+        o.y -= o.rise * dt;
+        o.x = o.x0 + o.dir * S * 0.035 * age + b * S * 0.025;
+        o.rot = 0.1 * Math.sin(age * 1.6 + o.phase) + o.dir * 0.06;
+        o.my = 1 + 0.03 * Math.sin(age * 3);
+        if (o.y < s * 0.6 && age > 2) o.life = Math.min(o.life, age);  // pops at the top
+      }
+    },
+    leaf: {  // drifts down side to side, rocking like a falling leaf
+      step: function (o, age, dt, t, s) {
+        var a = age * 1.7 + o.phase;
+        if (o.y < floorY(o)) {
+          o.y += S * 0.09 * (0.5 + 0.8 * Math.abs(Math.cos(a))) * dt;
+          o.x = o.x0 + (Math.sin(a) - Math.sin(o.phase)) * S * 0.1;
+          o.rot = 0.45 * Math.cos(a);
+        } else {
+          o.y = floorY(o);
+          o.rot *= Math.exp(-dt * 3);
+          if (ticks(o, 1)) sound(o.g.voice, 0, 0.15 * o.loud, panAt(o.x), 0, true);
+        }
+      }
+    },
+    skip: {  // skims along the bottom in shrinking hops, splashing
+      start: function (o) { o.vx = o.dir * S * 0.55; o.vy = -S * 0.4; o.hop = S * 0.8; },
+      step: function (o, age, dt, t, s) {
+        var fl = floorY(o);
+        o.vy += S * 3.2 * dt;
+        o.x += o.vx * dt; o.y += o.vy * dt;
+        if (o.y > fl) {
+          o.y = fl;
+          if (o.hop > S * 0.15) {
+            o.vy = -o.hop; o.hop *= 0.7; o.vx *= 0.9;
+            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA7", o.x + k * s * 0.25, fl + s * 0.3, k * S * 0.2, -S * 0.5, 0.6, 0.04, 2.5);  // 💧
+            sound(o.g.voice, 2, 0.2 * o.loud, panAt(o.x), 0, true);
+          } else { o.vy = 0; o.vx *= Math.exp(-dt * 2.5); }
+        }
+        if (o.x < s * 0.5 || o.x > W - s * 0.5) { o.vx = -o.vx; o.x = clamp(o.x, s * 0.5, W - s * 0.5); }
+        o.rot = clamp(o.vy / S, -1, 1) * 0.3 * Math.sign(o.vx || 1);
+      }
+    },
+    spring: {  // squashes down, then launches straight up and boings back down
+      start: function (o, s) { o.high = clamp(o.y0 - s * 0.6, S * 0.1, S * 0.35); },
+      step: function (o, age, dt, t, s) {
+        var u = age % 2, n = Math.floor(age / 2), h = 0;
+        if (u < 0.4) { var e = Math.sin(Math.PI / 2 * u / 0.4); o.my = 1 - 0.3 * e; o.mx = 1 + 0.2 * e; }
+        else if (u < 1.4) {
+          var tau = u - 0.4;
+          h = o.high * 4 * tau * (1 - tau);
+          o.my = 1 + 0.15 * Math.max(0, 1 - tau * 2); o.mx = 1 / o.my;
+          if (o.jn !== n) { o.jn = n; drift("\uD83D\uDCA8", o.x, o.y0 + s * 0.4, 0, S * 0.05, 0.5, 0.06); }  // 💨
+        } else {
+          var v = u - 1.4, a = 0.25 * Math.exp(-v * 5) * Math.cos(v * 20);
+          o.my = 1 - a; o.mx = 1 + a * 0.8;
+          if (o.ln !== n) { o.ln = n; sound("boing", 3, 0.25 * o.loud, panAt(o.x), 0, true); }
+        }
+        o.x = o.x0;
+        o.y = o.y0 - h + (1 - o.my) * s * 0.45;
+      }
+    },
+    rocket: {  // shakes, then shoots up with a trail of cloud puffs
+      start: function (o) { o.vy = 0; o.smoke = 0; },
+      step: function (o, age, dt, t, s) {
+        var going = age > 1;
+        if (!going) { o.x = o.x0 + Math.sin(age * 70) * S * 0.008 * age; o.y = o.y0; }
+        else {
+          if (o.vy === 0) sound(o.g.voice, 0, 0.3 * o.loud, panAt(o.x), 0, true);
+          o.vy -= S * 2.6 * dt; o.y += o.vy * dt; o.x = o.x0;
+        }
+        o.smoke += dt * (going ? 14 : 4);
+        while (o.smoke > 1) {
+          o.smoke -= 1;
+          drift("\u2601\uFE0F", o.x + rand(-0.15, 0.15) * s, o.y + s * 0.45, rand(-0.08, 0.08) * S, S * (going ? 0.15 : 0.05), rand(0.7, 1.1), 0.06, 0, 0.8);  // ☁️
+        }
+      }
+    },
+    tumble: {  // drops to the floor and rolls along it
+      start: function (o) { o.vx = o.dir * S * 0.3; o.vy = 0; o.dust = 0; },
+      step: function (o, age, dt, t, s) {
+        var fl = floorY(o);
+        if (o.y < fl - 1) { o.vy += S * 3 * dt; o.y = Math.min(fl, o.y + o.vy * dt); }
+        else {
+          if (ticks(o, 1)) { sound(o.g.voice, 0, 0.2 * o.loud, panAt(o.x), 0, true); o.pokeAt = t; }
+          o.y = fl - Math.abs(Math.sin(o.rot * 2)) * s * 0.05;
+          o.dust += dt * 1.5;
+          if (o.dust > 1) { o.dust -= 1; drift("\uD83D\uDCA8", o.x - Math.sign(o.vx) * s * 0.4, fl + s * 0.35, -o.vx * 0.3, 0, 0.6, 0.04); }  // 💨
+        }
+        o.x += o.vx * dt;
+        if (o.x < s * 0.5 || o.x > W - s * 0.5) { o.vx = -o.vx; o.x = clamp(o.x, s * 0.5, W - s * 0.5); }
+        o.rot += o.vx / (s * 0.45) * dt;
+      }
+    },
+    teleport: {  // shrinks to a dot, then pops up somewhere else
+      step: function (o, age, dt, t, s) {
+        var u = age % 2, n = Math.floor(age / 2);
+        o.rot = 0.08 * Math.sin(age * 3);
+        if (u > 1 && u < 1.35) { o.ms = 1 - ease((u - 1) / 0.35) * 0.95; o.rot = ease((u - 1) / 0.35) * 6; }
+        else if (u >= 1.35) {
+          if (o.jn !== n) {
+            o.jn = n;
+            burst("\u2728", o.x, o.y, 3, 0.3, 0.04);  // ✨ where it was
+            o.x0 = rand(s * 0.6, W - s * 0.6); o.y0 = rand(s * 0.6, H - s * 0.6);
+            burst("\u2728", o.x0, o.y0, 4, 0.4, 0.045);  // and where it lands
+            sound("twinkle", stepAt(o.y0), 0.3 * o.loud, panAt(o.x0), 0, true);
+          }
+          o.ms = Math.max(0.05, spring((u - 1.35) * 1.6));
+        }
+        o.x = o.x0;
+        o.y = o.y0 + Math.sin(age * 3) * S * 0.008;
+      }
+    },
+    peek: {  // slides to the nearest edge, hides, then peeks back out
+      start: function (o, s) {
+        var x = o.x, y = o.y, e = [x, W - x, y, H - y], k = e.indexOf(Math.min.apply(null, e));
+        var cy = clamp(y, s * 0.6, H - s * 0.6), cx = clamp(x, s * 0.6, W - s * 0.6);
+        o.edge = k;
+        o.px = [s * 0.15, W - s * 0.15, cx, cx][k]; o.py = [cy, cy, s * 0.15, H - s * 0.15][k];
+        o.hx = [-s * 0.6, W + s * 0.6, cx, cx][k]; o.hy = [cy, cy, -s * 0.6, H + s * 0.6][k];
+        o.lean = [0.25, -0.25, 0, 0][k];
+      },
+      pop: function (o) { burst("\u2728", clamp(o.x, 0, W), clamp(o.y, 0, H), 5, 0.45, 0.045); },
+      step: function (o, age, dt, t) {
+        var f;  // 1 = peeking out, 0 = hidden
+        if (age < 1) {
+          var e = ease(age);
+          o.x = o.x0 + (o.px - o.x0) * e; o.y = o.y0 + (o.py - o.y0) * e;
+          o.rot = o.lean * e;
+          return;
+        }
+        var v = (age - 1) % 2.6, n = Math.floor((age - 1) / 2.6);
+        if (v < 0.4) f = 1;
+        else if (v < 0.7) f = 1 - ease((v - 0.4) / 0.3);
+        else if (v < 1.6) f = 0;
+        else if (v < 2) { f = spring((v - 1.6) * 2.2); if (ticks(o, n + 1)) sound(o.g.voice, 6, 0.18 * o.loud, panAt(o.px), 0, true); }
+        else f = 1;
+        o.x = o.hx + (o.px - o.hx) * f; o.y = o.hy + (o.py - o.hy) * f;
+        o.rot = o.lean * f + (f >= 1 ? 0.06 * Math.sin(t * 3) : 0);
+      }
+    },
+    eight: {  // traces a slow figure eight
+      step: function (o, age, dt, t, s) {
+        var a = S * 0.17 * Math.min(1, age), w = 1.4 * age;
+        o.x0 += (clamp(o.x0, a + s * 0.5, W - a - s * 0.5) - o.x0) * Math.min(1, dt * 2);  // keeps the loop on the screen
+        o.y0 += (clamp(o.y0, a * 0.45 + s * 0.5, H - a * 0.45 - s * 0.5) - o.y0) * Math.min(1, dt * 2);
+        o.x = o.x0 + o.dir * a * Math.sin(w);
+        o.y = o.y0 + a * 0.9 * Math.sin(2 * w) / 2;
+        o.rot = 0.3 * o.dir * Math.cos(w);
+      }
+    },
+    shiver: {  // stays put and trembles, then gives a big shake
+      step: function (o, age, dt, t, s) {
+        var u = age % 2.6, n = Math.floor(age / 2.6);
+        o.x = o.x0 + Math.sin(age * 73) * S * 0.003 + Math.sin(age * 51) * S * 0.002;
+        o.y = o.y0;
+        o.rot = 0.03 * Math.sin(age * 61);
+        if (u > 1.9) {
+          var v = u - 1.9, e = Math.sin(Math.PI * v / 0.7);
+          o.x = o.x0 + Math.sin(v * 28) * S * 0.03 * e;
+          o.rot = 0.3 * Math.sin(v * 24) * e;
+          o.mx = 1 + 0.08 * e;
+          if (o.jn !== n) {
+            o.jn = n;
+            sound(o.g.voice, 1, 0.25 * o.loud, panAt(o.x), 0, true);
+            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA8", o.x + k * s * 0.5, o.y, k * S * 0.3, 0, 0.5, 0.04);  // 💨
+          }
+        }
+      }
+    },
+    magnet: {  // drifts toward the nearest emoji of its group and nudges it
+      start: function (o) { o.vx = o.vy = 0; o.rest = 0.5; },
+      step: function (o, age, dt, t, s) {
+        var b = kinOf(o), k = Math.exp(-1.5 * dt);
+        o.vx *= k; o.vy *= k;
+        if (b) {
+          var dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy) || 1, reach = (o.size + b.size) * 0.42;
+          if (age > o.rest) {
+            if (d > reach) { o.vx += dx / d * S * 0.9 * dt; o.vy += dy / d * S * 0.9 * dt; }
+            else {
+              var px = dx / d * S * 0.03, py = dy / d * S * 0.03;
+              if (bigs.indexOf(b) >= 0) { b.x += px; b.y += py; if (b.x0 !== undefined) b.x0 += px; if (b.y0 !== undefined) b.y0 += py; }
+              else { b.vx += dx / d * S * 0.6; b.vy += dy / d * S * 0.6; }
+              b.pokeAt = t; o.pokeAt = t;
+              o.vx = -dx / d * S * 0.25; o.vy = -dy / d * S * 0.25;
+              o.rest = age + 1;
+              drift("\u2728", o.x + dx / 2, o.y + dy / 2, 0, -S * 0.1, 0.5, 0.04);  // ✨
+              sound(o.g.voice, 4, 0.22 * o.loud, panAt(o.x), 0, true);
+            }
+          }
+        } else o.vy -= S * 0.12 * dt;  // nobody like it here yet: drifts up
+        var v = Math.hypot(o.vx, o.vy), top = S * 0.35;
+        if (v > top) { o.vx *= top / v; o.vy *= top / v; }
+        o.x = insideX(o.x + o.vx * dt, s * 0.45); o.y = o.y + o.vy * dt;
+        o.rot = 0.2 * clamp(o.vx / (S * 0.3), -1, 1);
+      }
+    },
+    flip: {  // a quick somersault on the spot, landing with a bump
+      step: function (o, age, dt, t, s) {
+        var u = age % 1.8, n = Math.floor(age / 1.8), h = 0;
+        o.rot = 0;
+        if (u < 0.25) { var e = Math.sin(Math.PI / 2 * u / 0.25); o.my = 1 - 0.18 * e; o.mx = 1 + 0.12 * e; }
+        else if (u < 0.85) { var tau = (u - 0.25) / 0.6; h = S * 0.13 * 4 * tau * (1 - tau); o.rot = o.dir * TAU * ease(tau); }
+        else if (u < 1.25) {
+          var v = u - 0.85, a = 0.22 * Math.exp(-v * 6) * Math.cos(v * 18);
+          o.my = 1 - a; o.mx = 1 + a * 0.7;
+          if (o.jn !== n) {
+            o.jn = n; o.pokeAt = t;
+            sound(o.g.voice, 1, 0.22 * o.loud, panAt(o.x), 0, true);
+            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA8", o.x + k * s * 0.35, o.y0 + s * 0.35, k * S * 0.2, 0, 0.45, 0.04);  // 💨
+          }
+        }
+        o.x = o.x0;
+        o.y = o.y0 - h + (1 - o.my) * s * 0.45;
+      }
+    },
+    bubble: {  // rises wobbling inside a bubble that pops at the top
+      start: function (o, s) { o.rise = clamp((o.y0 - s * 0.7) / 3, S * 0.03, S * 0.1); },
+      pop: function (o) { burst("\uD83E\uDEE7", o.x, o.y, 6, 0.5, 0.05); },  // 🫧
+      step: function (o, age, dt, t, s) {
+        var w = 0.06 * Math.sin(age * 5);
+        o.y -= o.rise * dt;
+        o.x = o.x0 + (Math.sin(age * 2.2 + o.phase) - Math.sin(o.phase)) * S * 0.03;
+        o.mx = 1 + w; o.my = 1 - w;
+        o.rot = 0.12 * Math.sin(age * 1.7);
+        if (o.y < s * 0.7 && age > 2) o.life = Math.min(o.life, age);  // pops at the top
+      },
+      draw: function (o, x, y, sc, alpha) {  // the bubble itself is 🫧, big and see-through
+        var i = emojiIndex("\uD83E\uDEE7");
+        if (i >= 0) drawEmoji(i, x, y, o.size * 1.7, sc, 0, alpha * 0.45, o.my, o.mx);
+      }
+    },
+    worm: {  // inches along by stretching out and bunching up
+      step: function (o, age, dt, t, s) {
+        var u = age % 1, st = Math.sin(TAU * u);
+        o.mx = (1 + 0.3 * st) * (o.dir > 0 ? -1 : 1);  // the emoji face left, so flipped to go right
+        o.my = 1 - 0.2 * st;
+        o.x += o.dir * s * 0.35 * (1 - Math.cos(TAU * u)) * dt;
+        if (o.x < s * 0.5 || o.x > W - s * 0.5) { o.dir = -o.dir; o.x = clamp(o.x, s * 0.5, W - s * 0.5); }
+        o.y = o.y0 + (1 - o.my) * s * 0.45;
+      }
+    },
+    drain: {  // swirls inward to the middle and shrinks away, as down a drain
+      start: function (o) {
+        o.cx = W / 2; o.cy = H / 2;
+        if (Math.hypot(o.x - o.cx, o.y - o.cy) < S * 0.15) o.cx += o.dir * S * 0.25;
+        o.r0 = Math.hypot(o.x - o.cx, o.y - o.cy); o.ang = Math.atan2(o.y - o.cy, o.x - o.cx);
+        var i = emojiIndex("\uD83C\uDF00");  // 🌀 where it drains
+        if (i >= 0) {
+          var p = popSmall(o.cx, o.cy, i, 0, 0, 4.6, S * 0.1);
+          p.step = function (p, t, dt) { p.rot += dt * 5; return t - p.born < p.life; };
+        }
+      },
+      step: function (o, age, dt, t) {
+        var p = Math.min(1, age / 4.2), r = o.r0 * Math.pow(1 - p, 1.2);
+        o.ang += o.dir * dt * (1.2 + 7 * p * p);
+        o.x = o.cx + Math.cos(o.ang) * r; o.y = o.cy + Math.sin(o.ang) * r;
+        o.rot += o.dir * dt * (1 + 6 * p);
+        o.ms = 1 - p * p * p;
+        if (p >= 1 && !o.end) { o.end = t; sound(o.g.voice, 0, 0.2 * o.loud, panAt(o.x), 0, true); }  // gone, with no pop
+      }
+    }
+  };
+  function moveOf(g) {  // its group's own way of moving, or now and then one of its others
+    return g.more && g.more.length && Math.random() >= OLD_MOVE ? pick(g.more) : g.move;
+  }
+
+
+  // ==================================================================
+  //  ADJECTIVES
+  //  Now and then (ADJ_SHARE) a tapped emoji is sparkling, sleepy,
+  //  hungry or one of 17 other things, on top of however it moves or
+  //  acts. Each adjective lists the emoji it suits, so a car is never
+  //  hungry and a crown is never stinky. All it shows is emoji.
+  //  An adjective has: fits (the emoji it suits), and optionally size,
+  //  pitch (notes up or down), speed (how fast it moves and acts),
+  //  start, step (each frame, after it moves) and leave (as it goes).
+  //  hold() lets an adjective take over from its own moves for a while.
+  // ==================================================================
+  var adjMissing = [];  // emoji named below that the deck doesn't have
+  function some(list) {  // these emoji, with their skin tones
+    var out = [];
+    list.split(" ").forEach(function (e) {
+      var v = versionsOf[bare(e)];
+      if (v) out = out.concat(v); else adjMissing.push(e);
+    });
+    return out;
+  }
+  function fams(list) {  // the whole families of these emoji
+    var out = [];
+    some(list).forEach(function (i) { if (out.indexOf(FAMILIES[ALL[i].fam].items[0]) < 0) out = out.concat(FAMILIES[ALL[i].fam].items); });
+    return out;
+  }
+  function but(list, not) { var no = new Set(some(not)); return list.filter(function (i) { return !no.has(i); }); }
+  function kinds() {
+    var K = {};
+    K.faces = fams("😀 🥰 😋 🤗 🤐 😌 😷 🤠 😎 😕 😤 💩 😺 🙈");
+    K.people = fams("👶 🙍 🧑‍⚕️ 👼 💆 🏇 🧘 🧑‍🤝‍🧑").concat(some("🫂 👪 🧑‍🧑‍🧒 🧑‍🧑‍🧒‍🧒 🧑‍🧒 🧑‍🧒‍🧒"));
+    K.animals = but(fams("🐵 🦃 🐸 🐢 🐳 🐌"), "🐾 🪶 🪽 🐚 🪸 🦪");
+    K.flyers = some("🐦 🕊️ 🦅 🦆 🦢 🦉 🦩 🦚 🦜 🐦‍⬛ 🪿 🐦‍🔥 🦋 🐝 🪲 🐞 🦗");
+    K.birds = but(fams("🦃"), "🪶 🪽");
+    K.small = some("🐭 🐁 🐀 🐹 🐰 🐇 🐿️ 🦔 🐣 🐤 🐥 🐸 🦎 🐟 🐠 🐡 🦀 🦐 🐌 🐛 🐜 🐝 🐞 🦗 🦋 🪲");
+    K.huge = some("🐘 🦣 🦏 🦛 🦒 🐳 🐋 🦍 🦧 🐻 🐻‍❄️ 🐼 🐪 🐫 🦬 🐂 🐃 🐄 🐮 🐴 🐎 🫎 🦕 🦖 🦁 🐯 🐅 🦓");
+    K.food = fams("🍇 🥑 🍞 🍱 🍦");
+    K.drinks = fams("🍼");
+    K.cars = but(fams("🚂"), "🚉 🚏 🛣️ 🛤️ 🛢️ ⛽ 🛞 🚥 🚦 🛑 🦽 🦼");
+    K.boats = some("⛵ 🛶 🚤 🛳️ ⛴️ 🛥️ 🚢");
+    K.planes = some("✈️ 🛩️ 🛫 🛬 🚁 🚟 🚠 🚡 🛰️ 🚀 🛸");
+    K.buildings = but(fams("🏟️ ⛪"), "🧱 🪨 🪵");
+    K.balls = some("⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏓 🎱");
+    K.toys = some("🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎮 🎈 🎁 🛷");
+    K.things = some("👟 🧦 🧢 🎩 👒 🎒 🧳 📦 📚 🛋️ 🪑 🛏️ 🧺 ☂️ 🌂 👓 🕶️");
+    K.plants = fams("💐 🌱");
+    K.music = fams("🎷").concat(some("🎼 🎵 🎶 🎙️ 🎤 🎧 📻 🔔 📯"));
+    K.metal = some("🔨 ⛏️ ⚒️ 🛠️ 🪚 🔧 🪛 🔩 ⚙️ 🗜️ 🔗 ⛓️ 🪝 🧰 🧲 🔑 🗝️ 🔒 🔓 🪙 ⚓ 🛡️ ✂️ 📎 🖇️ 🤖 🦾 🦿 🛰️ 🔔 🥄 🍴");
+    K.hot = some("☕ 🫖 🍵 🍲 🍜 🫕 🥘 🍳 🍛 🌶️ 🍕 🍝 🥟 🍠 🌭 🍔 🍟 ☀️ 🌞 🔥 🥵 ♨️ 🏜️");
+    return K;
+  }
+  function all() { var out = []; for (var k = 0; k < arguments.length; k++) out = out.concat(arguments[k]); return out; }
+  function sizeOf(o) { return o.size / (S * BIG); }  // effects grow and shrink with it
+  function beats(o, n) { if (n === o.adjTick) return false; o.adjTick = n; return true; }  // true once each time n changes
+  function every(o, gap, t, first) {  // true once every gap seconds
+    if (o.adjNext === undefined) o.adjNext = t + (first || 0);
+    if (t < o.adjNext) return false;
+    o.adjNext = t + gap;
+    return true;
+  }
+  function within(o, b, far) { return b !== o && !b.end && Math.hypot(b.x - o.x, b.y - o.y) < far; }
+  // A small emoji that goes along with o, put in place each frame, until o goes.
+  function tag(o, e, size, place) {
+    var i = emojiIndex(e);
+    if (i < 0) return null;
+    var p = popSmall(o.x, o.y, i, 0, 0, 60, size);
+    p.rot = 0; p.spin = 0;
+    p.step = function (p, t, dt) {
+      if (o.end || o.gone) p.life = Math.min(p.life, t - p.born + 0.3);
+      else place(p, o, t, dt);
+      return t - p.born < p.life;
+    };
+    return p;
+  }
+  function hold(o, t, step) {  // the adjective takes over from its moves until step says it's done
+    o.held = { at: t, x: o.x, y: o.y, count: o.count, step: step };
+    o.count = 0;
+  }
+  function letGo(o) {  // back to its own moves, from where it is now
+    var h = o.held, dx = o.x - h.x, dy = o.y - h.y;
+    o.held = null;
+    o.x0 += dx; o.y0 += dy; o.ground += dy;
+    if (o.x1 !== undefined) { o.x1 += dx; o.y1 += dy; }
+    if (o.act) { o.count = h.count; o.lift = 0; }
+    o.under = o.top = false; o.ax = o.ay = o.ar = 0;
+  }
+  function walkTo(o, x, y, speed, dt) {  // true once there
+    var dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy), far = speed * S * dt;
+    if (Math.abs(dx) > S * 0.02) o.face = dx > 0 ? 1 : -1;
+    if (d <= far) { o.x = x; o.y = y; return true; }
+    o.x += dx / d * far; o.y += dy / d * far;
+    return false;
+  }
+  function tune(o, notes, gap, loud) {
+    var v = o.g.voice === "block" ? "bell" : o.g.voice;
+    notes.forEach(function (n, k) { sound(v, n + o.pitch, loud * o.loud, panAt(o.x), k * gap, true); });
+  }
+
+  // What a hungry animal or person goes looking for, if there's nothing to eat nearby.
+  var MEAT = "🦁 🐯 🐅 🐆 🦊 🐶 🐕 🐩 🦮 🐕‍🦺 🐱 🐈 🐈‍⬛ 🦖 🦡 🦝";
+  var FISHERS = "🐧 🦭 🐻‍❄️ 🦦 🦩 🐳 🐋 🐬 🦢 🦆";
+  var HUNGRY_FOOD = { meat: ["🍖", "🍗"], fish: ["🍤", "🍣"], plants: ["🍎", "🥕", "🌽", "🍌", "🥜", "🍉", "🍓"] };
+  function foodFor(o) {
+    var best = null, bd = S * 0.7;
+    smalls.forEach(function (p) {  // a bit of food floating nearby
+      if (p.gone || p.step || p.show || p.heldBy || !ADJ_FOOD.has(p.i)) return;
+      var d = Math.hypot(p.x - o.x, p.y - o.y);
+      if (d < bd) { bd = d; best = p; }
+    });
+    if (best) {  // it's ours now, and stays put
+      best.owner = o; best.step = stepThing; best.left = 1; best.lift = 0; best.toss = null;
+      best.vx = best.vy = 0; best.spin = 0; best.life = (clock() - best.born) + 8;
+      return best;
+    }
+    var list = ADJ_MEAT.has(o.i) ? HUNGRY_FOOD.meat : ADJ_FISH.has(o.i) ? HUNGRY_FOOD.fish
+      : ADJ_PEOPLE.has(o.i) ? PEOPLE_FOOD.grownup : HUNGRY_FOOD.plants;
+    var at = spot(o, 0.22, 0.35);
+    return bring(o, pick(list), at.x, at.y, S * 0.08 * sizeOf(o));
+  }
+  function eat(o, u, dt, t) {  // to the food, then bite by bite
+    var h = o.held, p = h.food;
+    if (!there(p)) { if (h.there) puff(o, "\uD83D\uDE0B", 1); return true; }  // 😋 all gone
+    if (u > 8) return true;
+    if (!h.there) {
+      var side = o.x < p.x ? -1 : 1;
+      o.ar = 0.08 * Math.sin(u * 12);
+      if (walkTo(o, p.x + side * o.size * 0.45, p.y - o.size * 0.05, 0.5, dt) || u > 4) { h.there = true; h.eatAt = u; o.ar = 0; }
+      return false;
+    }
+    o.face = o.x < p.x ? 1 : -1;
+    munch(o, p, u - h.eatAt, 0.45);
+    if (!o.act) o.ay = -o.lift;
+    return false;
+  }
+  function hideFrom(o) {  // the nearest emoji bigger than it, or the nearest of any size
+    var big = null, any = null, db = Infinity, da = Infinity;
+    bigs.forEach(function (b) {
+      if (b === o || b.end || b.held) return;
+      var d = Math.hypot(b.x - o.x, b.y - o.y);
+      if (d < da) { da = d; any = b; }
+      if (b.size >= o.size * 0.95 && d < db) { db = d; big = b; }
+    });
+    return big || any;
+  }
+  function hide(o, u, dt, t) {  // behind someone, peeking out now and then; or off at the edge
+    var h = o.held, b = h.b, s = o.size;
+    if (b && (b.end || b.gone)) return true;
+    var side = h.side, tx, ty, out;
+    if (b) { tx = b.x + side * b.size * 0.08; ty = b.y + b.size * 0.04; out = b.size * 0.42; }
+    else { tx = side < 0 ? s * 0.08 : W - s * 0.08; ty = o.y; out = -side * s * 0.4; side = 1; }
+    o.under = true;
+    if (!h.there) {
+      if (walkTo(o, tx, ty, 0.8, dt) || u > 2) { h.there = true; h.hidAt = u; }
+      return false;
+    }
+    var k = Math.pow(Math.max(0, Math.sin((u - h.hidAt) * 1.9 - 1)), 2);
+    o.x = tx + side * out * k; o.y = ty;
+    o.ar = (b ? side : -h.side) * 0.3 * k;
+    if (k > 0.9 && !h.peeked) { h.peeked = true; sound("twinkle", 7 + o.pitch, 0.25 * o.loud, panAt(o.x), 0, true); }
+    if (k < 0.1) h.peeked = false;
+    return u - h.hidAt > 4.2;
+  }
+  function fly(o, u, dt, t) {  // flutters up and away, never to come back
+    o.y -= S * (0.1 + 0.22 * u) * dt;
+    o.x += Math.cos(u * 2.6) * S * 0.14 * dt;
+    o.ar = 0.12 * Math.sin(u * 8);
+    return false;
+  }
+  function froze(o, u, dt, t) {  // stays still in the ice, then shakes itself free
+    var h = o.held, k = sizeOf(o);
+    if (o.thawAt && !h.thaw) h.thaw = Math.min(2.6, t - h.at + 0.6);
+    var len = h.thaw || 2.6;
+    if (u < len - 0.6) {
+      if (every(o, 0.22, t)) {
+        var a = rand(0, TAU), r = o.size * 0.5;
+        drift("\u2744\uFE0F", o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, Math.cos(a) * S * 0.03, Math.sin(a) * S * 0.03, 0.9, 0.035 * k, 0, -0.5);  // ❄️
+      }
+      o.ax = 0;
+      return false;
+    }
+    o.ax = Math.sin(u * 60) * o.size * 0.04;
+    if (u < len) return false;
+    burst("\u2744\uFE0F", o.x, o.y, 7, 0.5, 0.04 * k);
+    sound("glass", 8 + o.pitch, 0.4 * o.loud, panAt(o.x), 0, true);
+    o.thawAt = 0;
+    return true;
+  }
+
+  var ADJ = {
+    sparkling: {  // a trail of ✨
+      fits: function (K) { return some("💎 💍 👑 ⭐ 🌟 🌠 💫 ✨ 🔮 🪄 🦄 🪩 🏆 🥇 🏅 🎖️ 💖 💗 💝 🎁 🌈 🪐 🎇 🎆 🫅 🤴 👸 🧚 🧚‍♂️ 🧚‍♀️ 🧜‍♀️ 🧞 🐠 🦚"); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o);
+        if (every(o, 0.08, t)) drift("\u2728", o.x + rand(-0.35, 0.35) * o.size, o.y + rand(-0.35, 0.35) * o.size, 0, S * 0.03, rand(0.5, 0.8), 0.035 * k, 0, -0.9);
+        if (beats(o, Math.floor(u / 1.4))) sound("twinkle", randInt(6, 9) + o.pitch, 0.2 * o.loud, panAt(o.x), 0, true);
+      }
+    },
+    flying: {  // sprouts a pair of 🪽 and flutters up and away
+      fits: function (K) {
+        return but(all(K.animals, K.food, K.cars, K.boats, K.toys, K.balls, K.things).filter(function (i) { return K.flyers.indexOf(i) < 0; }),
+          "🐦 🕊️ 🦅 🦆 🦢 🦉 🦩 🦚 🦜 🐦‍⬛ 🪿 🐦‍🔥 🪁 🎈");
+      },
+      start: function (o) {
+        [-1, 1].forEach(function (side) {
+          tag(o, "\uD83E\uDEBD", o.size * 0.38, function (p, o, t) {  // 🪽
+            var flap = o.held ? Math.abs(Math.sin(t * 14)) : 0.5 + 0.2 * Math.sin(t * 4);
+            p.x = o.x + side * o.size * 0.42; p.y = o.y - o.size * 0.12 + (o.ay || 0);
+            p.sx = side * (0.55 + 0.45 * flap); p.sy = 1; p.rot = side * (0.3 - 0.5 * flap);
+          });
+        });
+      },
+      step: function (o, u, dt, t) {
+        if (u > 1.1 && !o.flew) { o.flew = true; hold(o, t, fly); sound("boing", 6 + o.pitch, 0.3 * o.loud, panAt(o.x), 0, true); }
+      }
+    },
+    energetic: {  // twice as fast, with little 💥 popping off
+      speed: 2,
+      fits: function (K) { return but(all(K.animals, K.people, K.balls), "🐢 🐌 🦥 🐨 🛌 🛀 🧘 🧘‍♂️ 🧘‍♀️"); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o), a = rand(0, TAU);
+        o.ax = Math.sin(u * 40) * S * 0.003;
+        if (every(o, 0.4, t)) drift("\uD83D\uDCA5", o.x + Math.cos(a) * o.size * 0.5, o.y + Math.sin(a) * o.size * 0.5, Math.cos(a) * S * 0.2, Math.sin(a) * S * 0.2, 0.35, 0.03 * k, 0, 0.3);  // 💥
+      }
+    },
+    sleepy: {  // half as fast, nodding off, with 💤 floating up
+      speed: 0.5, pitch: -2,
+      fits: function (K) { return but(all(K.animals, K.people, K.faces), "😴 🛌 💩"); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o), nod = Math.sin(u * 1.4);
+        o.ar = 0.2 * nod; o.ay = Math.max(0, nod) * o.size * 0.04;
+        if (every(o, 1.1, t, 0.5)) drift("\uD83D\uDCA4", o.x + o.size * 0.35, o.y - o.size * 0.4, S * 0.05, -S * 0.12, 1.6, 0.04 * k, 0, 0.6);  // 💤
+      }
+    },
+    hungry: {  // goes for the nearest food, or one it finds, and munches it
+      fits: function (K) { return but(all(K.animals, K.people), "🫂 👼 🛌"); },
+      step: function (o, u, dt, t) {
+        if (u > 0.8 && !o.ate) {
+          o.ate = true;
+          var p = foodFor(o);
+          if (p) { hold(o, t, eat); o.held.food = p; }
+        }
+      }
+    },
+    spicy: {  // shakes, flips over and puffs 🔥
+      fits: function (K) { return all(but(K.food, "🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯 🍇 🍈 🍉 🍊 🍋 🍋‍🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍒 🍓 🫐 🥝 🥥 🍞 🥐 🥖 🥯 🥞 🧇 🧈 🧂 🍚 🍙 🥚"), some("🦖 🦕")); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o), ph = u % 2.4;
+        o.ax = 0; o.ar = 0;
+        if (ph < 0.9) {
+          o.ax = Math.sin(u * 60) * o.size * 0.04;
+          if (every(o, 0.12, t)) drift("\uD83D\uDD25", o.x + rand(-0.3, 0.3) * o.size, o.y - o.size * 0.3, rand(-0.05, 0.05) * S, -S * 0.25, 0.6, 0.035 * k, 0, -0.6);  // 🔥
+          if (beats(o, Math.floor(u / 2.4))) sound("pop", 0, 0.3 * o.loud, panAt(o.x), 0, true);
+        } else if (ph < 1.5) o.ar = o.dir * TAU * ease((ph - 0.9) / 0.6);
+      }
+    },
+    frozen: {  // stays still with ❄️ about it, then shakes itself free
+      fits: function (K) { return but(all(K.food, K.drinks, K.animals, some("💧 🌊 🥶")), "☕ 🫖 🍵 🍲 🍜 🫕 🥘 🍳 🍛 🌶️"); },
+      step: function (o, u, dt, t) { if (u > 0.45 && !o.froze) { o.froze = true; hold(o, t, froze); } }
+    },
+    bouncy: {  // bounces higher and higher, with 💫 on each landing
+      fits: function (K) { return all(K.balls, K.toys, K.animals); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o), w = 5.5, top = Math.max(0, Math.min(S * 0.25, o.size * (0.12 + 0.1 * u), o.y - o.size * 0.55));
+        o.ay = -top * Math.abs(Math.sin(u * w));
+        var n = Math.floor(u * w / Math.PI);
+        if (n !== o.landed) {
+          o.landed = n;
+          if (n > 0) {
+            for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCAB", o.x + s * o.size * 0.3, o.y + o.size * 0.4, s * S * 0.12, -S * 0.04, 0.5, 0.035 * k);  // 💫
+            sound("boing", 3 + o.pitch, 0.15 * o.loud, panAt(o.x), 0, true);
+          }
+        }
+      }
+    },
+    shy: {  // hides behind someone bigger and peeks out
+      fits: function (K) { return all(K.animals, K.faces, K.people); },
+      step: function (o, u, dt, t) {
+        if (u > 0.9 && !o.hid) {
+          o.hid = true;
+          var b = hideFrom(o);
+          hold(o, t, hide);
+          o.held.b = b;
+          o.held.side = b ? (o.x < b.x ? -1 : 1) : (o.x < W / 2 ? -1 : 1);
+        }
+      }
+    },
+    musical: {  // 🎵 notes float up while it plays a little tune
+      fits: function (K) { return all(K.music, K.birds, K.people, some("🦗")); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o);
+        o.ar = 0.12 * Math.sin(u * 4.4);
+        if (beats(o, u < 0.4 ? 0 : u < 3.6 ? 1 : 2) && u > 0.4) tune(o, [4, 5, 7, 5, 4, 2, 4], 0.22, 0.3);
+        if (every(o, 0.45, t, 0.4)) drift(pick(["\uD83C\uDFB5", "\uD83C\uDFB6"]), o.x + rand(-0.3, 0.3) * o.size, o.y - o.size * 0.4, rand(-0.06, 0.06) * S, -S * 0.18, 1.3, 0.04 * k, 0, 0);  // 🎵 🎶
+      }
+    },
+    lucky: {  // a trail of 🍀, and a 🪙 left behind as it goes
+      fits: function (K) { return all(K.animals, K.people, K.toys, some("🎩 👑 🧢 🎒 🔑 🗝️ 🧦 👟")); },
+      step: function (o, u, dt, t) {
+        if (every(o, 0.18, t)) drift("\uD83C\uDF40", o.x + rand(-0.2, 0.2) * o.size, o.y + o.size * 0.3, 0, S * 0.03, 0.9, 0.03 * sizeOf(o), 0, -0.8);  // 🍀
+      },
+      leave: function (o, t) {
+        var i = emojiIndex("\uD83E\uDE99");  // 🪙
+        if (i < 0) return;
+        var p = popSmall(clamp(o.x, S * 0.05, W - S * 0.05), clamp(o.y, S * 0.05, H - S * 0.05), i, rand(-0.1, 0.1) * S, -S * 0.5, 3.5, S * 0.07);
+        p.rot = 0;
+        p.step = function (p, t, dt) {
+          var floor = H - p.size * 0.5;
+          p.vy += S * 2.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+          if (p.y > floor) {
+            p.y = floor; p.vx *= 0.6;
+            if (p.vy > S * 0.2) { p.vy = -p.vy * 0.4; sound("glass", 9, 0.3, panAt(p.x), 0, true); } else p.vy = 0;
+          }
+          p.sx = p.vy ? Math.cos((t - p.born) * 12) : 1;  // it spins as it falls
+          return t - p.born < p.life;
+        };
+      }
+    },
+    giant: {  // twice the size, and the ground shakes when it stomps
+      size: 1.7, pitch: -3,
+      fits: function (K) { return all(K.small, K.food, K.toys, K.balls); },
+      step: function (o, u, dt, t) {
+        if (!every(o, 1.4, t, 0.5)) return;
+        bigs.forEach(function (b) { if (within(o, b, S * 0.8)) b.joltAt = t; });
+        o.joltAt = t;
+        for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCA8", o.x + s * o.size * 0.35, o.y + o.size * 0.4, s * S * 0.2, 0, 0.5, 0.05);  // 💨
+        sound("thump", 0, 0.5 * o.loud, panAt(o.x), 0, true);
+      }
+    },
+    tiny: {  // half the size, with a higher voice
+      size: 0.5, pitch: 4,
+      fits: function (K) { return all(K.huge, K.cars, K.boats, K.planes, K.buildings); },
+      step: function (o, u, dt, t) { if (every(o, 2.4, t, 1)) sound("twinkle", 9, 0.2 * o.loud, panAt(o.x), 0, true); }
+    },
+    hot: {  // ♨️ steam rises, and frozen emoji nearby thaw
+      fits: function (K) { return K.hot; },
+      step: function (o, u, dt, t) {
+        o.as = 1 + 0.015 * Math.sin(u * 8);
+        if (!every(o, 0.3, t)) return;
+        drift("\u2668\uFE0F", o.x + rand(-0.25, 0.25) * o.size, o.y - o.size * 0.35, rand(-0.03, 0.03) * S, -S * 0.15, 1.1, 0.035 * sizeOf(o), 0, 0.5);  // ♨️
+        bigs.forEach(function (b) { if (b.held && b.adj === ADJ.frozen && within(o, b, (o.size + b.size) * 0.9)) b.thawAt = t; });
+      }
+    },
+    stinky: {  // 💨 follows it about, and faces close by squirm 😖 and turn away
+      fits: function (K) { return some("🦨 🧀 🧦 🗑️ 💩 🧄 🧅 🐟 🥚 🥾 👟 🚽 🐷 🐖 🐗 🐐 🦡"); },
+      step: function (o, u, dt, t) {
+        if (every(o, 0.35, t)) drift("\uD83D\uDCA8", o.x + rand(-0.3, 0.3) * o.size, o.y + o.size * 0.2, rand(-0.06, 0.06) * S, -S * 0.04, 1, 0.04 * sizeOf(o), 0, 0.3);  // 💨
+        bigs.forEach(function (b) {
+          if (!within(o, b, S * 0.45) || !ADJ_NOSES.has(b.i) || t < (b.yuckAt || 0) + 3) return;
+          var away = b.x < o.x ? -1 : 1;
+          b.yuckAt = t; poke(b); puff(b, "\uD83D\uDE16", 1);  // 😖
+          b.x += away * S * 0.04;
+          if (b.act) b.face = away; else b.x0 += away * S * 0.04;
+        });
+      }
+    },
+    loving: {  // 💕 float over to the nearest emoji of its kind
+      fits: function (K) { return but(all(K.animals, K.people, K.faces), "😤 💩"); },
+      step: function (o, u, dt, t) {
+        if (!every(o, 0.8, t, 0.3)) return;
+        var i = emojiIndex("\uD83D\uDC95"), to = kinOf(o), x0 = o.x, y0 = o.y - o.size * 0.3;  // 💕
+        if (i < 0) return;
+        var p = popSmall(x0, y0, i, 0, 0, 1.2, S * 0.05 * sizeOf(o));
+        p.rot = 0;
+        p.step = function (p, t) {
+          var f = (t - p.born) / 1.2, live = to && !to.gone && !to.end;
+          var x1 = live ? to.x : x0, y1 = live ? to.y - to.size * 0.3 : y0 - S * 0.3;
+          p.x = x0 + (x1 - x0) * f; p.y = y0 + (y1 - y0) * f - Math.sin(f * Math.PI) * S * 0.08;
+          if (f >= 1 && live && !p.hit) { p.hit = true; poke(to); }
+          return f < 1;
+        };
+      }
+    },
+    rainy: {  // a little 🌧️ follows overhead, dripping 💧, and plants grow
+      fits: function (K) { return all(K.plants, K.faces, some("☂️ ☔ 🌂 🐸 🐌 🦆 🪿")); },
+      start: function (o) {
+        o.cloud = tag(o, "\uD83C\uDF27\uFE0F", o.size * 0.55, function (p, o, t) {  // 🌧️
+          p.x = o.x + Math.sin(t * 1.3) * o.size * 0.05; p.y = Math.max(p.size * 0.5, o.y - o.size * 0.85);
+        });
+      },
+      step: function (o, u, dt, t) {
+        var c = o.cloud;
+        if (ADJ_PLANTS.has(o.i)) o.as = 1 + Math.min(0.3, u * 0.05);
+        if (c && !c.gone && every(o, 0.2, t)) drift("\uD83D\uDCA7", c.x + rand(-0.3, 0.3) * c.size, c.y + c.size * 0.3, 0, S * 0.2, 0.7, 0.025 * sizeOf(o), 1.5, -0.3);  // 💧
+      }
+    },
+    ghostly: {  // see-through, drifting over the others, trailing 🌫️
+      fits: function (K) { return all(K.faces, K.animals, some("🎃 🕯️ 🏰")); },
+      step: function (o, u, dt, t) {
+        o.aa = 0.4 + 0.15 * Math.sin(u * 2.5);
+        o.ay = Math.sin(u * 1.7) * o.size * 0.06;
+        o.top = true;
+        if (every(o, 0.6, t)) drift("\uD83C\uDF2B\uFE0F", o.x + rand(-0.3, 0.3) * o.size, o.y + o.size * 0.3, rand(-0.04, 0.04) * S, S * 0.02, 1.4, 0.05 * sizeOf(o), 0, 0.4);  // 🌫️
+      }
+    },
+    grumpy: {  // stomps about, and 💢 shows when anyone bumps it
+      pitch: -2,
+      fits: function (K) { return but(all(K.faces, K.animals, K.people), "😇 🥰 😍 🤩 😘 😗 ☺️ 😚 😙 🥲"); },
+      step: function (o, u, dt, t) {
+        var k = sizeOf(o), ph = (u + 1.2) % 1.8;
+        o.ay = ph < 0.25 ? -Math.sin(ph / 0.25 * Math.PI) * o.size * 0.08 : 0;
+        if (beats(o, Math.floor((u + 0.95) / 1.8)) && u > 0.5) {
+          for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCA8", o.x + s * o.size * 0.3, o.y + o.size * 0.4, s * S * 0.12, 0, 0.4, 0.035 * k);  // 💨
+          sound("block", 0, 0.3 * o.loud, panAt(o.x), 0, true);
+        }
+        var bumped = bigs.some(function (b) { return within(o, b, (o.size + b.size) * 0.42); });
+        if ((bumped && t > (o.grrAt || 0) + 1.5) || (!o.grrAt && u > 2.5)) {
+          o.grrAt = t; poke(o);
+          drift("\uD83D\uDCA2", o.x + o.size * 0.32, o.y - o.size * 0.4, 0, -S * 0.05, 0.9, 0.05 * k, 0, 0.2);  // 💢
+          sound("block", 1 + o.pitch, 0.35 * o.loud, panAt(o.x), 0, true);
+        }
+      }
+    },
+    magnetic: {  // pulls emoji of its own group closer, with a 🧲 going round it
+      fits: function (K) { return all(K.metal, K.cars); },
+      start: function (o) {
+        tag(o, "\uD83E\uDDF2", o.size * 0.3, function (p, o, t) {  // 🧲
+          var a = (t - o.t0) * 2.2;
+          p.x = o.x + Math.cos(a) * o.size * 0.62; p.y = o.y + Math.sin(a) * o.size * 0.62; p.rot = a + Math.PI / 2;
+        });
+      },
+      step: function (o, u, dt, t) {
+        o.ar = 0.2 * Math.sin(u * 2);
+        bigs.forEach(function (b) {
+          if (!within(o, b, S * 0.7) || b.g !== o.g || b.held) return;
+          var dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy);
+          if (d < (o.size + b.size) * 0.45) return;
+          var m = S * 0.12 * dt / d;
+          b.x += dx * m; b.y += dy * m;
+          if (!b.act) { b.x0 += dx * m; b.y0 += dy * m; b.ground += dy * m; }
+        });
+        smalls.forEach(function (p) {
+          if (p.gone || p.step || p.show || p.heldBy || groupOf(p.i) !== o.g) return;
+          var dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy);
+          if (d > S * 0.7 || d < o.size * 0.5) return;
+          var m = S * 0.35 * dt / d;
+          p.x += dx * m; p.y += dy * m;
+        });
+      }
+    }
+  };
+  // Which adjectives suit each emoji, worked out the first time one is needed.
+  var adjOf = null, ADJ_FOOD, ADJ_PEOPLE, ADJ_MEAT, ADJ_FISH, ADJ_NOSES, ADJ_PLANTS;
+  function adjFits(i) {
+    if (!adjOf) {
+      var K = kinds();
+      adjOf = {};
+      Object.keys(ADJ).forEach(function (name) {
+        ADJ[name].name = name;
+        new Set(ADJ[name].fits(K)).forEach(function (j) { (adjOf[j] = adjOf[j] || []).push(name); });
+      });
+      ADJ_FOOD = new Set(K.food); ADJ_PEOPLE = new Set(K.people); ADJ_PLANTS = new Set(K.plants);
+      ADJ_MEAT = new Set(some(MEAT)); ADJ_FISH = new Set(some(FISHERS));
+      ADJ_NOSES = new Set(all(K.faces, K.people, K.animals));
+    }
+    return adjOf[i] || [];
+  }
+  function adjFor(i) {  // one adjective that suits it, or none
+    var list = adjFits(i);
+    return list.length ? ADJ[pick(list)] : null;
+  }
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
-    var age = t - o.born, s = o.size;
-    switch (o.move) {
+    var s = o.size, a = o.adj, dt0 = dt;
+    if (a && !o.end) {
+      if (o.held) {  // its adjective has taken over: its own moves and acts wait
+        o.born += dt; o.life -= dt;
+        if (o.act) { o.modeAt += dt; o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1; o.under = o.top = false; }
+      } else if (a.speed) {  // faster or slower, by moving its clocks along
+        var k = (1 - a.speed) * dt;
+        o.born += k;
+        if (o.act) o.modeAt += k;
+        dt *= a.speed;
+      }
+    }
+    var age = t - o.born;
+    if (o.held) { if (!o.end && o.held.step(o, t - o.held.at, dt0, t)) letGo(o); }
+    else switch (o.move) {
       case "float": case "spin": case "wave": case "swing":
         o.y -= S * 0.09 * dt;
         o.x = o.x0 + Math.sin(age * 1.3 + o.phase) * S * 0.04;
@@ -6241,21 +7178,35 @@
         o.turn += (o.face - o.turn) * Math.min(1, dt * 20);
         o.x = insideX(o.x, s * 0.45); o.y = insideY(o.y, s * 0.45);
         break;
+      default:
+        var mv = MOVES[o.move];
+        if (mv) { o.mx = o.my = o.ms = 1; mv.step(o, age, dt, t, s); }
     }
     // A resting hand nudges it aside.
     if (!o.onHand) hands.forEach(function (h) {  // a butterfly may sit on it
       var dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1, want = h.r + s * 0.45;
-      if (d < want) { o.x += dx / d * (want - d) * Math.min(1, dt * 6); o.y += dy / d * (want - d) * Math.min(1, dt * 6); o.x0 = o.x; }
+      if (d < want) {
+        var px = dx / d * (want - d) * Math.min(1, dt * 6), py = dy / d * (want - d) * Math.min(1, dt * 6);
+        o.x += px; o.y += py;
+        if (MOVES[o.move]) { o.x0 += px; o.y0 += py; } else o.x0 = o.x;
+      }
     });
-    var gone = o.x < -s || o.x > W + s || o.y < -s;
+    var gone = o.x < -s || o.x > W + s || o.y < -s || o.y > H + s;
+    if (a && !o.end && !gone) a.step(o, t - o.t0, dt0, t);
     if (!o.end && (age > o.life || gone)) {
       o.end = t;
-      if (!gone) { sparkle(o.x, o.y, o.g.dot, 14); sound("pop", 0, 0.5, panAt(o.x), 0, true); }
+      if (a && a.leave) a.leave(o, t);
+      if (!gone) {
+        if (MOVES[o.move]) (MOVES[o.move].pop || twinkleOut)(o);  // nothing but emoji for these
+        else sparkle(o.x, o.y, o.g.dot, 14);
+        sound("pop", 0, 0.5, panAt(o.x), 0, true);
+      }
     }
     return !(o.end && t - o.end > 0.25);
   }
   function updateSmall(o, t, dt) {
     var age = t - o.born, sh = o.show;
+    if (o.leaveAt && t > o.leaveAt) return false;
     if (o.step) return o.step(o, t, dt);
     if (sh && sh.kind === "parade") {
       o.x += o.vx * dt;
@@ -6309,6 +7260,8 @@
     if (o.move === "wave") skew = 0.18 * Math.sin(age * 3.2);
     if (o.move === "zoom" && age > 0.7) sx = 1 + Math.min(0.35, Math.abs(o.vx) / S * 0.08);
     if (o.move === "hop") { var sq = clamp(-o.vy / (S * 1.5), -1, 1); sy = 1 + 0.08 * sq; sx = 1 - 0.05 * sq; }
+    var mv = MOVES[o.move];
+    if (mv) { sx = o.mx; sy = o.my; sc *= o.ms; }
     var x = o.x, y = o.y, rot = o.rot;
     if (o.act) {  // the emoji face left, so they're flipped to go right
       sx = o.head ? o.sx : (o.turn > 0 ? -1 : 1) * o.flip * Math.max(0.4, Math.abs(o.turn)) * o.sx; sy = o.sy;
@@ -6322,7 +7275,9 @@
       rot += 0.3 * Math.sin(w * 45) * (1 - w);
       if (Math.random() < 0.4) sparkle(x, y, "#8fd8ff", 1);
     }
+    if (o.adj) { x += o.ax; y += o.ay; rot += o.ar; sc *= o.as; alpha *= o.aa; }
     drawEmoji(o.i, x, y, o.size, sc, rot, alpha, sx, sy, skew);
+    if (mv && mv.draw) mv.draw(o, x, y, sc, alpha);
   }
   function wobble(o, t) {
     var u = t - o.pokeAt;
@@ -6331,6 +7286,7 @@
   function drawSmall(o, t) {
     var age = t - o.born, sc = spring(age * 1.4) * wobble(o, t) * (o.left === undefined ? 1 : o.left), alpha = 1;
     if (!o.show || o.show.kind === "ring") alpha = clamp((o.life - age) / 0.6, 0, 1);
+    if (o.leaveAt) alpha *= clamp((o.leaveAt - t) / LEAVE, 0, 1);
     drawEmoji(o.i, o.x, o.y - (o.lift || 0), o.size, sc, o.rot, alpha, o.sx, o.sy);
   }
 
@@ -6346,11 +7302,13 @@
   }
   function keep(list, stays) {
     list.slice().forEach(function (o) {
+      maker = o;
       if (o.gone || stays(o)) return;
       o.gone = true;
       var k = list.indexOf(o);
       if (k >= 0) list.splice(k, 1);
     });
+    maker = null;
   }
   function frame(ms) {
     requestAnimationFrame(frame);
@@ -6391,9 +7349,8 @@
       ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.fill();
     });
     bits.forEach(function (b) {
-      ctx.globalAlpha = 1 - b.age / b.life;
-      ctx.fillStyle = b.c;
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
+      var k = bitEmoji(b.c);
+      if (k[0] >= 0) drawEmoji(k[0], b.x, b.y, b.r * k[1], 1, 0, 1 - b.age / b.life);
     });
     smalls.forEach(function (o) { if (!o.heldBy) drawSmall(o, t); });
     bigs.forEach(function (o) { if (o.under) drawBig(o, t); });  // hiding behind the others
