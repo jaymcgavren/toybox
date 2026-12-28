@@ -485,8 +485,15 @@
   }
 
   // Only the newest groups stay, so the screen is easy to follow.
+  // One that's being played with joins the newest group, along with what it
+  // carries and brought, so it stays.
+  function renew(o) {
+    o.group = newest;
+    smalls.forEach(function (p) { if ((p.heldBy === o || p.owner === o || p.tagOf === o) && !p.leaveAt) p.group = newest; });
+  }
   function clearOld() {
     var now = clock();
+    bigs.forEach(function (o) { if (o.grab) renew(o); });  // not one a finger is holding
     bigs.forEach(function (o) { if (o.group < newest - OLD_GROUPS && !o.end) o.end = now; });
     smalls.forEach(function (o) { if (o.group < newest - OLD_GROUPS && !o.leaveAt) o.leaveAt = now + LEAVE; });
   }
@@ -6727,7 +6734,7 @@
     var i = emojiIndex(e);
     if (i < 0) return null;
     var p = popSmall(o.x, o.y, i, 0, 0, 60, size);
-    p.rot = 0; p.spin = 0;
+    p.rot = 0; p.spin = 0; p.tagOf = o;
     p.step = function (p, t, dt) {
       if (o.end || o.gone) p.life = Math.min(p.life, t - p.born + 0.3);
       else place(p, o, t, dt);
@@ -7151,6 +7158,7 @@
     var t = clock(), step = stepAt(o.y) + (o.pitch || 0), pan = panAt(o.x);
     o.pokeAt = t; o.hopAt = t; o.loud = 1;
     o.life = Math.max(o.life, t - o.born + 3);
+    renew(o);
     if (o.act && o.mode === "hello") o.modeAt -= 0.5;  // done saying hello sooner
     function hear() {
       sound(o.act ? o.act.voice : o.g.voice, step, 1, pan, 0);
@@ -7411,9 +7419,9 @@
         var mv = MOVES[o.move];
         if (mv) { o.mx = o.my = o.ms = 1; mv.step(o, age, dt, t, s); }
     }
-    if (o.glide && !o.grab) glide(o, dt0, s);
     if (o.puff > 1 && !(o.grab && o.grab.blowing)) deflate(o, dt0);
-    else if (o.whirl) { o.whirl = Math.atan2(Math.sin(o.whirl), Math.cos(o.whirl)) * Math.exp(-dt0 * 6); if (Math.abs(o.whirl) < 0.01) o.whirl = 0; }
+    if (o.glide && !o.grab) glide(o, dt0, s);
+    else if (o.whirl && !(o.grab && o.grab.blowing)) { o.whirl = Math.atan2(Math.sin(o.whirl), Math.cos(o.whirl)) * Math.exp(-dt0 * 6); if (Math.abs(o.whirl) < 0.01) o.whirl = 0; }
     // A resting hand nudges it aside. Animals and people come over first
     // for a sniff, and stay close.
     if (!o.onHand && !o.grab) hands.forEach(function (h) {  // a butterfly may sit on it
