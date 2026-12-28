@@ -6295,377 +6295,377 @@
   // Everything they leave behind, a puff, a splash or a twinkle, is an
   // emoji too.
   var indexByGlyph = null;
-  function emojiIndex(e) {  // where an emoji is in ALL, or -1 if the device can't draw it
-    if (!indexByGlyph) { indexByGlyph = {}; ALL.forEach(function (a, i) { indexByGlyph[a.e] = i; }); }
-    var i = indexByGlyph[e];
+  function emojiIndex(glyph) {  // where an emoji is in ALL, or -1 if the device can't draw it
+    if (!indexByGlyph) { indexByGlyph = {}; ALL.forEach(function (entry, i) { indexByGlyph[entry.e] = i; }); }
+    var i = indexByGlyph[glyph];
     return i !== undefined && drawable(i) ? i : -1;
   }
   // A little emoji that drifts and slows, grows or shrinks, then fades.
-  function drift(e, x, y, vx, vy, life, size, fall, grow) {
-    var i = emojiIndex(e);
+  function drift(glyph, x, y, vx, vy, life, size, fall, grow) {
+    var i = emojiIndex(glyph);
     if (i < 0) return null;
-    var p = popSmall(x, y, i, vx, vy, life, shortSide * (size || 0.05));
-    p.step = function (p, t, dt) {
-      var age = t - p.born, k = Math.exp(-2 * dt);
-      p.vx *= k; p.vy = p.vy * k + shortSide * (fall || 0) * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      p.rot += p.spin * dt;
-      p.left = Math.max(0, 1 + (grow === undefined ? -0.5 : grow) * age / p.life);
-      return age < p.life;
+    var small = popSmall(x, y, i, vx, vy, life, shortSide * (size || 0.05));
+    small.step = function (thing, t, dt) {
+      var age = t - thing.born, decay = Math.exp(-2 * dt);
+      thing.vx *= decay; thing.vy = thing.vy * decay + shortSide * (fall || 0) * dt;
+      thing.x += thing.vx * dt; thing.y += thing.vy * dt;
+      thing.rot += thing.spin * dt;
+      thing.left = Math.max(0, 1 + (grow === undefined ? -0.5 : grow) * age / thing.life);
+      return age < thing.life;
     };
-    return p;
+    return small;
   }
-  function burst(e, x, y, n, speed, size) {
-    for (var k = 0; k < n; k++) {
-      var a = k / n * TAU + rand(-0.3, 0.3), v = shortSide * speed * rand(0.7, 1.2);
-      drift(e, x, y, Math.cos(a) * v, Math.sin(a) * v, rand(0.5, 0.8), size);
+  function burst(glyph, x, y, count, speed, size) {
+    for (var k = 0; k < count; k++) {
+      var angle = k / count * TAU + rand(-0.3, 0.3), launchSpeed = shortSide * speed * rand(0.7, 1.2);
+      drift(glyph, x, y, Math.cos(angle) * launchSpeed, Math.sin(angle) * launchSpeed, rand(0.5, 0.8), size);
     }
   }
-  function twinkleOut(o) { burst("\u2728", o.x, o.y, 5, 0.45, 0.045); }  // a few ✨ as it pops
-  function ticks(o, n) { if (n === o.tick) return false; o.tick = n; return true; }  // true once each time n changes
-  function ease(u) { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }
-  function floorY(o) { return H - o.size * 0.45; }
-  function kinOf(o) {  // the nearest other emoji from the same group
-    var best = null, bd = Infinity;
-    bigs.forEach(function (b) {
-      if (b === o || b.end || b.g !== o.g) return;
-      var d = Math.hypot(b.x - o.x, b.y - o.y);
-      if (d < bd) { bd = d; best = b; }
+  function twinkleOut(emoji) { burst("\u2728", emoji.x, emoji.y, 5, 0.45, 0.045); }  // a few ✨ as it pops
+  function ticks(emoji, step) { if (step === emoji.tick) return false; emoji.tick = step; return true; }  // true once each time n changes
+  function ease(progress) { progress = clamp(progress, 0, 1); return progress * progress * (3 - 2 * progress); }
+  function floorY(emoji) { return H - emoji.size * 0.45; }
+  function kinOf(emoji) {  // the nearest other emoji from the same group
+    var best = null, bestDistance = Infinity;
+    bigs.forEach(function (other) {
+      if (other === emoji || other.end || other.g !== emoji.g) return;
+      var distance = Math.hypot(other.x - emoji.x, other.y - emoji.y);
+      if (distance < bestDistance) { bestDistance = distance; best = other; }
     });
-    smalls.forEach(function (b) {
-      if (b.gone || b.step || b.show || b.heldBy || groupOf(b.i) !== o.g) return;
-      var d = Math.hypot(b.x - o.x, b.y - o.y);
-      if (d < bd) { bd = d; best = b; }
+    smalls.forEach(function (small) {
+      if (small.gone || small.step || small.show || small.heldBy || groupOf(small.i) !== emoji.g) return;
+      var distance = Math.hypot(small.x - emoji.x, small.y - emoji.y);
+      if (distance < bestDistance) { bestDistance = distance; best = small; }
     });
     return best;
   }
 
   var MOVES = {
     jelly: {  // squashes and stretches like gelatin, settling slowly, then again
-      step: function (o, age, dt) {
-        o.y -= shortSide * 0.015 * dt;
-        var u = age % 2.4, a = 0.24 * Math.exp(-u * 1.4) * Math.sin(u * 11);
-        o.mx = 1 + a; o.my = 1 - a;
-        if (ticks(o, Math.floor(age / 2.4)) && age > 1) sound(o.g.voice, 2, 0.2 * o.loud, panAt(o.x), 0, true);
+      step: function (emoji, age, dt) {
+        emoji.y -= shortSide * 0.015 * dt;
+        var cycleTime = age % 2.4, wobble = 0.24 * Math.exp(-cycleTime * 1.4) * Math.sin(cycleTime * 11);
+        emoji.mx = 1 + wobble; emoji.my = 1 - wobble;
+        if (ticks(emoji, Math.floor(age / 2.4)) && age > 1) sound(emoji.g.voice, 2, 0.2 * emoji.loud, panAt(emoji.x), 0, true);
       }
     },
     orbit: {  // circles the spot where it was tapped, then spirals outward
-      start: function (o) { o.ang = rand(0, TAU); },
-      step: function (o, age, dt) {
-        var r = shortSide * (0.08 * Math.min(1, age * 1.5) + 0.035 * Math.max(0, age - 1.5));
-        o.ang += o.dir * dt * 2.6 / (1 + 0.25 * Math.max(0, age - 1.5));
-        o.x = o.x0 + Math.cos(o.ang) * r;
-        o.y = o.y0 + Math.sin(o.ang) * r;
-        o.rot = 0.25 * Math.sin(o.ang);
+      start: function (emoji) { emoji.ang = rand(0, TAU); },
+      step: function (emoji, age, dt) {
+        var radius = shortSide * (0.08 * Math.min(1, age * 1.5) + 0.035 * Math.max(0, age - 1.5));
+        emoji.ang += emoji.dir * dt * 2.6 / (1 + 0.25 * Math.max(0, age - 1.5));
+        emoji.x = emoji.x0 + Math.cos(emoji.ang) * radius;
+        emoji.y = emoji.y0 + Math.sin(emoji.ang) * radius;
+        emoji.rot = 0.25 * Math.sin(emoji.ang);
       }
     },
     pendulum: {  // hangs from an invisible string at the top and swings, slowing down
-      start: function (o, s) {
-        o.len = Math.max(o.y0, shortSide * 0.2);
-        var room = Math.max(0, Math.min(o.x0, W - o.x0) - s * 0.5);  // swings no wider than the screen
-        o.swing = Math.min(0.55, Math.asin(Math.min(1, room / o.len)));
+      start: function (emoji, size) {
+        emoji.len = Math.max(emoji.y0, shortSide * 0.2);
+        var room = Math.max(0, Math.min(emoji.x0, W - emoji.x0) - size * 0.5);  // swings no wider than the screen
+        emoji.swing = Math.min(0.55, Math.asin(Math.min(1, room / emoji.len)));
       },
-      step: function (o, age) {
-        var L = o.len, w = 2.2 * Math.sqrt(shortSide * 0.5 / L), th = o.dir * o.swing * Math.exp(-age * 0.3) * Math.sin(age * w);
-        o.x = o.x0 + Math.sin(th) * L;
-        o.y = o.y0 - L + Math.cos(th) * L;
-        o.rot = -th;
-        if (ticks(o, Math.floor(age * w / Math.PI + 0.5)) && age < 3) sound(o.g.voice, 4, 0.12 * o.loud, panAt(o.x), 0, true);
+      step: function (emoji, age) {
+        var ropeLength = emoji.len, swingRate = 2.2 * Math.sqrt(shortSide * 0.5 / ropeLength), angle = emoji.dir * emoji.swing * Math.exp(-age * 0.3) * Math.sin(age * swingRate);
+        emoji.x = emoji.x0 + Math.sin(angle) * ropeLength;
+        emoji.y = emoji.y0 - ropeLength + Math.cos(angle) * ropeLength;
+        emoji.rot = -angle;
+        if (ticks(emoji, Math.floor(age * swingRate / Math.PI + 0.5)) && age < 3) sound(emoji.g.voice, 4, 0.12 * emoji.loud, panAt(emoji.x), 0, true);
       }
     },
     zigzag: {  // darts diagonally, bouncing off the screen edges
-      start: function (o) { o.vx = o.dir * shortSide * 0.45; o.vy = (Math.random() < 0.5 ? -1 : 1) * shortSide * 0.45; },
-      step: function (o, age, dt, t, s) {
-        o.x += o.vx * dt; o.y += o.vy * dt;
-        var r = s * 0.45, hit = false;
-        if (o.x < r || o.x > W - r) { o.vx = -o.vx; o.x = clamp(o.x, r, W - r); hit = true; }
-        if (o.y < r || o.y > H - r) { o.vy = -o.vy; o.y = clamp(o.y, r, H - r); hit = true; }
-        if (hit) { sound(o.g.voice, 3, 0.15 * o.loud, panAt(o.x), 0, true); o.pokeAt = t; }
-        o.rot += (0.3 * Math.sign(o.vx) - o.rot) * Math.min(1, dt * 10);
+      start: function (emoji) { emoji.vx = emoji.dir * shortSide * 0.45; emoji.vy = (Math.random() < 0.5 ? -1 : 1) * shortSide * 0.45; },
+      step: function (emoji, age, dt, t, size) {
+        emoji.x += emoji.vx * dt; emoji.y += emoji.vy * dt;
+        var radius = size * 0.45, hit = false;
+        if (emoji.x < radius || emoji.x > W - radius) { emoji.vx = -emoji.vx; emoji.x = clamp(emoji.x, radius, W - radius); hit = true; }
+        if (emoji.y < radius || emoji.y > H - radius) { emoji.vy = -emoji.vy; emoji.y = clamp(emoji.y, radius, H - radius); hit = true; }
+        if (hit) { sound(emoji.g.voice, 3, 0.15 * emoji.loud, panAt(emoji.x), 0, true); emoji.pokeAt = t; }
+        emoji.rot += (0.3 * Math.sign(emoji.vx) - emoji.rot) * Math.min(1, dt * 10);
       }
     },
     boomerang: {  // flies out in an arc, spinning, and comes back to the tap point
-      start: function (o, s) {
-        o.dir = o.x < W / 2 ? 1 : -1;
-        o.reach = clamp(o.dir > 0 ? W - o.x - s * 0.5 : o.x - s * 0.5, shortSide * 0.2, shortSide * 0.6);
+      start: function (emoji, size) {
+        emoji.dir = emoji.x < W / 2 ? 1 : -1;
+        emoji.reach = clamp(emoji.dir > 0 ? W - emoji.x - size * 0.5 : emoji.x - size * 0.5, shortSide * 0.2, shortSide * 0.6);
       },
-      step: function (o, age, dt) {
-        var f = Math.min(1, (age % 2.6) / 2);
-        o.x = o.x0 + o.dir * o.reach * 0.5 * (1 - Math.cos(TAU * f));
-        o.y = o.y0 - o.reach * 0.3 * Math.sin(TAU * f);
-        if (f < 1) { o.rot += o.dir * dt * 14; o.caught = false; }
+      step: function (emoji, age, dt) {
+        var progress = Math.min(1, (age % 2.6) / 2);
+        emoji.x = emoji.x0 + emoji.dir * emoji.reach * 0.5 * (1 - Math.cos(TAU * progress));
+        emoji.y = emoji.y0 - emoji.reach * 0.3 * Math.sin(TAU * progress);
+        if (progress < 1) { emoji.rot += emoji.dir * dt * 14; emoji.caught = false; }
         else {
-          o.rot = Math.atan2(Math.sin(o.rot), Math.cos(o.rot)) * Math.exp(-dt * 12);
-          if (!o.caught) { o.caught = true; sound(o.g.voice, 5, 0.25 * o.loud, panAt(o.x), 0, true); }
+          emoji.rot = Math.atan2(Math.sin(emoji.rot), Math.cos(emoji.rot)) * Math.exp(-dt * 12);
+          if (!emoji.caught) { emoji.caught = true; sound(emoji.g.voice, 5, 0.25 * emoji.loud, panAt(emoji.x), 0, true); }
         }
       }
     },
     balloon: {  // rises with a gentle bob, drifting with a little wind, then pops
-      start: function (o, s) { o.rise = clamp((o.y0 - s * 0.6) / 3, shortSide * 0.03, shortSide * 0.11); },  // takes a few seconds to reach the top
-      pop: function (o) { drift("\uD83D\uDCA5", o.x, o.y, 0, 0, 0.45, 0.12, 0, 0.4); twinkleOut(o); },  // 💥
-      step: function (o, age, dt, t, s) {
-        var b = Math.sin(age * 1.6 + o.phase) - Math.sin(o.phase);
-        o.y -= o.rise * dt;
-        o.x = o.x0 + o.dir * shortSide * 0.035 * age + b * shortSide * 0.025;
-        o.rot = 0.1 * Math.sin(age * 1.6 + o.phase) + o.dir * 0.06;
-        o.my = 1 + 0.03 * Math.sin(age * 3);
-        if (o.y < s * 0.6 && age > 2) o.life = Math.min(o.life, age);  // pops at the top
+      start: function (emoji, size) { emoji.rise = clamp((emoji.y0 - size * 0.6) / 3, shortSide * 0.03, shortSide * 0.11); },  // takes a few seconds to reach the top
+      pop: function (emoji) { drift("\uD83D\uDCA5", emoji.x, emoji.y, 0, 0, 0.45, 0.12, 0, 0.4); twinkleOut(emoji); },  // 💥
+      step: function (emoji, age, dt, t, size) {
+        var bob = Math.sin(age * 1.6 + emoji.phase) - Math.sin(emoji.phase);
+        emoji.y -= emoji.rise * dt;
+        emoji.x = emoji.x0 + emoji.dir * shortSide * 0.035 * age + bob * shortSide * 0.025;
+        emoji.rot = 0.1 * Math.sin(age * 1.6 + emoji.phase) + emoji.dir * 0.06;
+        emoji.my = 1 + 0.03 * Math.sin(age * 3);
+        if (emoji.y < size * 0.6 && age > 2) emoji.life = Math.min(emoji.life, age);  // pops at the top
       }
     },
     leaf: {  // drifts down side to side, rocking like a falling leaf
-      step: function (o, age, dt, t, s) {
-        var a = age * 1.7 + o.phase;
-        if (o.y < floorY(o)) {
-          o.y += shortSide * 0.09 * (0.5 + 0.8 * Math.abs(Math.cos(a))) * dt;
-          o.x = o.x0 + (Math.sin(a) - Math.sin(o.phase)) * shortSide * 0.1;
-          o.rot = 0.45 * Math.cos(a);
+      step: function (emoji, age, dt, t, size) {
+        var angle = age * 1.7 + emoji.phase;
+        if (emoji.y < floorY(emoji)) {
+          emoji.y += shortSide * 0.09 * (0.5 + 0.8 * Math.abs(Math.cos(angle))) * dt;
+          emoji.x = emoji.x0 + (Math.sin(angle) - Math.sin(emoji.phase)) * shortSide * 0.1;
+          emoji.rot = 0.45 * Math.cos(angle);
         } else {
-          o.y = floorY(o);
-          o.rot *= Math.exp(-dt * 3);
-          if (ticks(o, 1)) sound(o.g.voice, 0, 0.15 * o.loud, panAt(o.x), 0, true);
+          emoji.y = floorY(emoji);
+          emoji.rot *= Math.exp(-dt * 3);
+          if (ticks(emoji, 1)) sound(emoji.g.voice, 0, 0.15 * emoji.loud, panAt(emoji.x), 0, true);
         }
       }
     },
     skip: {  // skims along the bottom in shrinking hops, splashing
-      start: function (o) { o.vx = o.dir * shortSide * 0.55; o.vy = -shortSide * 0.4; o.hop = shortSide * 0.8; },
-      step: function (o, age, dt, t, s) {
-        var fl = floorY(o);
-        o.vy += shortSide * 3.2 * dt;
-        o.x += o.vx * dt; o.y += o.vy * dt;
-        if (o.y > fl) {
-          o.y = fl;
-          if (o.hop > shortSide * 0.15) {
-            o.vy = -o.hop; o.hop *= 0.7; o.vx *= 0.9;
-            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA7", o.x + k * s * 0.25, fl + s * 0.3, k * shortSide * 0.2, -shortSide * 0.5, 0.6, 0.04, 2.5);  // 💧
-            sound(o.g.voice, 2, 0.2 * o.loud, panAt(o.x), 0, true);
-          } else { o.vy = 0; o.vx *= Math.exp(-dt * 2.5); }
+      start: function (emoji) { emoji.vx = emoji.dir * shortSide * 0.55; emoji.vy = -shortSide * 0.4; emoji.hop = shortSide * 0.8; },
+      step: function (emoji, age, dt, t, size) {
+        var floor = floorY(emoji);
+        emoji.vy += shortSide * 3.2 * dt;
+        emoji.x += emoji.vx * dt; emoji.y += emoji.vy * dt;
+        if (emoji.y > floor) {
+          emoji.y = floor;
+          if (emoji.hop > shortSide * 0.15) {
+            emoji.vy = -emoji.hop; emoji.hop *= 0.7; emoji.vx *= 0.9;
+            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA7", emoji.x + k * size * 0.25, floor + size * 0.3, k * shortSide * 0.2, -shortSide * 0.5, 0.6, 0.04, 2.5);  // 💧
+            sound(emoji.g.voice, 2, 0.2 * emoji.loud, panAt(emoji.x), 0, true);
+          } else { emoji.vy = 0; emoji.vx *= Math.exp(-dt * 2.5); }
         }
-        if (o.x < s * 0.5 || o.x > W - s * 0.5) { o.vx = -o.vx; o.x = clamp(o.x, s * 0.5, W - s * 0.5); }
-        o.rot = clamp(o.vy / shortSide, -1, 1) * 0.3 * Math.sign(o.vx || 1);
+        if (emoji.x < size * 0.5 || emoji.x > W - size * 0.5) { emoji.vx = -emoji.vx; emoji.x = clamp(emoji.x, size * 0.5, W - size * 0.5); }
+        emoji.rot = clamp(emoji.vy / shortSide, -1, 1) * 0.3 * Math.sign(emoji.vx || 1);
       }
     },
     spring: {  // squashes down, then launches straight up and boings back down
-      start: function (o, s) { o.high = clamp(o.y0 - s * 0.6, shortSide * 0.1, shortSide * 0.35); },
-      step: function (o, age, dt, t, s) {
-        var u = age % 2, n = Math.floor(age / 2), h = 0;
-        if (u < 0.4) { var e = Math.sin(Math.PI / 2 * u / 0.4); o.my = 1 - 0.3 * e; o.mx = 1 + 0.2 * e; }
-        else if (u < 1.4) {
-          var tau = u - 0.4;
-          h = o.high * 4 * tau * (1 - tau);
-          o.my = 1 + 0.15 * Math.max(0, 1 - tau * 2); o.mx = 1 / o.my;
-          if (o.jn !== n) { o.jn = n; drift("\uD83D\uDCA8", o.x, o.y0 + s * 0.4, 0, shortSide * 0.05, 0.5, 0.06); }  // 💨
+      start: function (emoji, size) { emoji.high = clamp(emoji.y0 - size * 0.6, shortSide * 0.1, shortSide * 0.35); },
+      step: function (emoji, age, dt, t, size) {
+        var cycleTime = age % 2, cycleCount = Math.floor(age / 2), height = 0;
+        if (cycleTime < 0.4) { var rise = Math.sin(Math.PI / 2 * cycleTime / 0.4); emoji.my = 1 - 0.3 * rise; emoji.mx = 1 + 0.2 * rise; }
+        else if (cycleTime < 1.4) {
+          var tau = cycleTime - 0.4;
+          height = emoji.high * 4 * tau * (1 - tau);
+          emoji.my = 1 + 0.15 * Math.max(0, 1 - tau * 2); emoji.mx = 1 / emoji.my;
+          if (emoji.jn !== cycleCount) { emoji.jn = cycleCount; drift("\uD83D\uDCA8", emoji.x, emoji.y0 + size * 0.4, 0, shortSide * 0.05, 0.5, 0.06); }  // 💨
         } else {
-          var v = u - 1.4, a = 0.25 * Math.exp(-v * 5) * Math.cos(v * 20);
-          o.my = 1 - a; o.mx = 1 + a * 0.8;
-          if (o.ln !== n) { o.ln = n; sound("boing", 3, 0.25 * o.loud, panAt(o.x), 0, true); }
+          var settleTime = cycleTime - 1.4, wobble = 0.25 * Math.exp(-settleTime * 5) * Math.cos(settleTime * 20);
+          emoji.my = 1 - wobble; emoji.mx = 1 + wobble * 0.8;
+          if (emoji.ln !== cycleCount) { emoji.ln = cycleCount; sound("boing", 3, 0.25 * emoji.loud, panAt(emoji.x), 0, true); }
         }
-        o.x = o.x0;
-        o.y = o.y0 - h + (1 - o.my) * s * 0.45;
+        emoji.x = emoji.x0;
+        emoji.y = emoji.y0 - height + (1 - emoji.my) * size * 0.45;
       }
     },
     rocket: {  // shakes, then shoots up with a trail of cloud puffs
-      start: function (o) { o.vy = 0; o.smoke = 0; },
-      step: function (o, age, dt, t, s) {
+      start: function (emoji) { emoji.vy = 0; emoji.smoke = 0; },
+      step: function (emoji, age, dt, t, size) {
         var going = age > 1;
-        if (!going) { o.x = o.x0 + Math.sin(age * 70) * shortSide * 0.008 * age; o.y = o.y0; }
+        if (!going) { emoji.x = emoji.x0 + Math.sin(age * 70) * shortSide * 0.008 * age; emoji.y = emoji.y0; }
         else {
-          if (o.vy === 0) sound(o.g.voice, 0, 0.3 * o.loud, panAt(o.x), 0, true);
-          o.vy -= shortSide * 2.6 * dt; o.y += o.vy * dt; o.x = o.x0;
+          if (emoji.vy === 0) sound(emoji.g.voice, 0, 0.3 * emoji.loud, panAt(emoji.x), 0, true);
+          emoji.vy -= shortSide * 2.6 * dt; emoji.y += emoji.vy * dt; emoji.x = emoji.x0;
         }
-        o.smoke += dt * (going ? 14 : 4);
-        while (o.smoke > 1) {
-          o.smoke -= 1;
-          drift("\u2601\uFE0F", o.x + rand(-0.15, 0.15) * s, o.y + s * 0.45, rand(-0.08, 0.08) * shortSide, shortSide * (going ? 0.15 : 0.05), rand(0.7, 1.1), 0.06, 0, 0.8);  // ☁️
+        emoji.smoke += dt * (going ? 14 : 4);
+        while (emoji.smoke > 1) {
+          emoji.smoke -= 1;
+          drift("\u2601\uFE0F", emoji.x + rand(-0.15, 0.15) * size, emoji.y + size * 0.45, rand(-0.08, 0.08) * shortSide, shortSide * (going ? 0.15 : 0.05), rand(0.7, 1.1), 0.06, 0, 0.8);  // ☁️
         }
       }
     },
     tumble: {  // drops to the floor and rolls along it
-      start: function (o) { o.vx = o.dir * shortSide * 0.3; o.vy = 0; o.dust = 0; },
-      step: function (o, age, dt, t, s) {
-        var fl = floorY(o);
-        if (o.y < fl - 1) { o.vy += shortSide * 3 * dt; o.y = Math.min(fl, o.y + o.vy * dt); }
+      start: function (emoji) { emoji.vx = emoji.dir * shortSide * 0.3; emoji.vy = 0; emoji.dust = 0; },
+      step: function (emoji, age, dt, t, size) {
+        var floor = floorY(emoji);
+        if (emoji.y < floor - 1) { emoji.vy += shortSide * 3 * dt; emoji.y = Math.min(floor, emoji.y + emoji.vy * dt); }
         else {
-          if (ticks(o, 1)) { sound(o.g.voice, 0, 0.2 * o.loud, panAt(o.x), 0, true); o.pokeAt = t; }
-          o.y = fl - Math.abs(Math.sin(o.rot * 2)) * s * 0.05;
-          o.dust += dt * 1.5;
-          if (o.dust > 1) { o.dust -= 1; drift("\uD83D\uDCA8", o.x - Math.sign(o.vx) * s * 0.4, fl + s * 0.35, -o.vx * 0.3, 0, 0.6, 0.04); }  // 💨
+          if (ticks(emoji, 1)) { sound(emoji.g.voice, 0, 0.2 * emoji.loud, panAt(emoji.x), 0, true); emoji.pokeAt = t; }
+          emoji.y = floor - Math.abs(Math.sin(emoji.rot * 2)) * size * 0.05;
+          emoji.dust += dt * 1.5;
+          if (emoji.dust > 1) { emoji.dust -= 1; drift("\uD83D\uDCA8", emoji.x - Math.sign(emoji.vx) * size * 0.4, floor + size * 0.35, -emoji.vx * 0.3, 0, 0.6, 0.04); }  // 💨
         }
-        o.x += o.vx * dt;
-        if (o.x < s * 0.5 || o.x > W - s * 0.5) { o.vx = -o.vx; o.x = clamp(o.x, s * 0.5, W - s * 0.5); }
-        o.rot += o.vx / (s * 0.45) * dt;
+        emoji.x += emoji.vx * dt;
+        if (emoji.x < size * 0.5 || emoji.x > W - size * 0.5) { emoji.vx = -emoji.vx; emoji.x = clamp(emoji.x, size * 0.5, W - size * 0.5); }
+        emoji.rot += emoji.vx / (size * 0.45) * dt;
       }
     },
     teleport: {  // shrinks to a dot, then pops up somewhere else
-      step: function (o, age, dt, t, s) {
-        var u = age % 2, n = Math.floor(age / 2);
-        o.rot = 0.08 * Math.sin(age * 3);
-        if (u > 1 && u < 1.35) { o.ms = 1 - ease((u - 1) / 0.35) * 0.95; o.rot = ease((u - 1) / 0.35) * 6; }
-        else if (u >= 1.35) {
-          if (o.jn !== n) {
-            o.jn = n;
-            burst("\u2728", o.x, o.y, 3, 0.3, 0.04);  // ✨ where it was
-            o.x0 = rand(s * 0.6, W - s * 0.6); o.y0 = rand(s * 0.6, H - s * 0.6);
-            burst("\u2728", o.x0, o.y0, 4, 0.4, 0.045);  // and where it lands
-            sound("twinkle", stepAt(o.y0), 0.3 * o.loud, panAt(o.x0), 0, true);
+      step: function (emoji, age, dt, t, size) {
+        var cycleTime = age % 2, cycleCount = Math.floor(age / 2);
+        emoji.rot = 0.08 * Math.sin(age * 3);
+        if (cycleTime > 1 && cycleTime < 1.35) { emoji.ms = 1 - ease((cycleTime - 1) / 0.35) * 0.95; emoji.rot = ease((cycleTime - 1) / 0.35) * 6; }
+        else if (cycleTime >= 1.35) {
+          if (emoji.jn !== cycleCount) {
+            emoji.jn = cycleCount;
+            burst("\u2728", emoji.x, emoji.y, 3, 0.3, 0.04);  // ✨ where it was
+            emoji.x0 = rand(size * 0.6, W - size * 0.6); emoji.y0 = rand(size * 0.6, H - size * 0.6);
+            burst("\u2728", emoji.x0, emoji.y0, 4, 0.4, 0.045);  // and where it lands
+            sound("twinkle", stepAt(emoji.y0), 0.3 * emoji.loud, panAt(emoji.x0), 0, true);
           }
-          o.ms = Math.max(0.05, spring((u - 1.35) * 1.6));
+          emoji.ms = Math.max(0.05, spring((cycleTime - 1.35) * 1.6));
         }
-        o.x = o.x0;
-        o.y = o.y0 + Math.sin(age * 3) * shortSide * 0.008;
+        emoji.x = emoji.x0;
+        emoji.y = emoji.y0 + Math.sin(age * 3) * shortSide * 0.008;
       }
     },
     peek: {  // slides to the nearest edge, hides, then peeks back out
-      start: function (o, s) {
-        var x = o.x, y = o.y, e = [x, W - x, y, H - y], k = e.indexOf(Math.min.apply(null, e));
-        var cy = clamp(y, s * 0.6, H - s * 0.6), cx = clamp(x, s * 0.6, W - s * 0.6);
-        o.edge = k;
-        o.px = [s * 0.15, W - s * 0.15, cx, cx][k]; o.py = [cy, cy, s * 0.15, H - s * 0.15][k];
-        o.hx = [-s * 0.6, W + s * 0.6, cx, cx][k]; o.hy = [cy, cy, -s * 0.6, H + s * 0.6][k];
-        o.lean = [0.25, -0.25, 0, 0][k];
+      start: function (emoji, size) {
+        var x = emoji.x, y = emoji.y, edges = [x, W - x, y, H - y], nearestEdge = edges.indexOf(Math.min.apply(null, edges));
+        var cy = clamp(y, size * 0.6, H - size * 0.6), cx = clamp(x, size * 0.6, W - size * 0.6);
+        emoji.edge = nearestEdge;
+        emoji.px = [size * 0.15, W - size * 0.15, cx, cx][nearestEdge]; emoji.py = [cy, cy, size * 0.15, H - size * 0.15][nearestEdge];
+        emoji.hx = [-size * 0.6, W + size * 0.6, cx, cx][nearestEdge]; emoji.hy = [cy, cy, -size * 0.6, H + size * 0.6][nearestEdge];
+        emoji.lean = [0.25, -0.25, 0, 0][nearestEdge];
       },
-      pop: function (o) { burst("\u2728", clamp(o.x, 0, W), clamp(o.y, 0, H), 5, 0.45, 0.045); },
-      step: function (o, age, dt, t) {
-        var f;  // 1 = peeking out, 0 = hidden
+      pop: function (emoji) { burst("\u2728", clamp(emoji.x, 0, W), clamp(emoji.y, 0, H), 5, 0.45, 0.045); },
+      step: function (emoji, age, dt, t) {
+        var along;  // 1 = peeking out, 0 = hidden
         if (age < 1) {
-          var e = ease(age);
-          o.x = o.x0 + (o.px - o.x0) * e; o.y = o.y0 + (o.py - o.y0) * e;
-          o.rot = o.lean * e;
+          var eased = ease(age);
+          emoji.x = emoji.x0 + (emoji.px - emoji.x0) * eased; emoji.y = emoji.y0 + (emoji.py - emoji.y0) * eased;
+          emoji.rot = emoji.lean * eased;
           return;
         }
-        var v = (age - 1) % 2.6, n = Math.floor((age - 1) / 2.6);
-        if (v < 0.4) f = 1;
-        else if (v < 0.7) f = 1 - ease((v - 0.4) / 0.3);
-        else if (v < 1.6) f = 0;
-        else if (v < 2) { f = spring((v - 1.6) * 2.2); if (ticks(o, n + 1)) sound(o.g.voice, 6, 0.18 * o.loud, panAt(o.px), 0, true); }
-        else f = 1;
-        o.x = o.hx + (o.px - o.hx) * f; o.y = o.hy + (o.py - o.hy) * f;
-        o.rot = o.lean * f + (f >= 1 ? 0.06 * Math.sin(t * 3) : 0);
+        var cycleTime = (age - 1) % 2.6, cycleCount = Math.floor((age - 1) / 2.6);
+        if (cycleTime < 0.4) along = 1;
+        else if (cycleTime < 0.7) along = 1 - ease((cycleTime - 0.4) / 0.3);
+        else if (cycleTime < 1.6) along = 0;
+        else if (cycleTime < 2) { along = spring((cycleTime - 1.6) * 2.2); if (ticks(emoji, cycleCount + 1)) sound(emoji.g.voice, 6, 0.18 * emoji.loud, panAt(emoji.px), 0, true); }
+        else along = 1;
+        emoji.x = emoji.hx + (emoji.px - emoji.hx) * along; emoji.y = emoji.hy + (emoji.py - emoji.hy) * along;
+        emoji.rot = emoji.lean * along + (along >= 1 ? 0.06 * Math.sin(t * 3) : 0);
       }
     },
     eight: {  // traces a slow figure eight
-      step: function (o, age, dt, t, s) {
-        var a = shortSide * 0.17 * Math.min(1, age), w = 1.4 * age;
-        o.x0 += (clamp(o.x0, a + s * 0.5, W - a - s * 0.5) - o.x0) * Math.min(1, dt * 2);  // keeps the loop on the screen
-        o.y0 += (clamp(o.y0, a * 0.45 + s * 0.5, H - a * 0.45 - s * 0.5) - o.y0) * Math.min(1, dt * 2);
-        o.x = o.x0 + o.dir * a * Math.sin(w);
-        o.y = o.y0 + a * 0.9 * Math.sin(2 * w) / 2;
-        o.rot = 0.3 * o.dir * Math.cos(w);
+      step: function (emoji, age, dt, t, size) {
+        var radius = shortSide * 0.17 * Math.min(1, age), angle = 1.4 * age;
+        emoji.x0 += (clamp(emoji.x0, radius + size * 0.5, W - radius - size * 0.5) - emoji.x0) * Math.min(1, dt * 2);  // keeps the loop on the screen
+        emoji.y0 += (clamp(emoji.y0, radius * 0.45 + size * 0.5, H - radius * 0.45 - size * 0.5) - emoji.y0) * Math.min(1, dt * 2);
+        emoji.x = emoji.x0 + emoji.dir * radius * Math.sin(angle);
+        emoji.y = emoji.y0 + radius * 0.9 * Math.sin(2 * angle) / 2;
+        emoji.rot = 0.3 * emoji.dir * Math.cos(angle);
       }
     },
     shiver: {  // stays put and trembles, then gives a big shake
-      step: function (o, age, dt, t, s) {
-        var u = age % 2.6, n = Math.floor(age / 2.6);
-        o.x = o.x0 + Math.sin(age * 73) * shortSide * 0.003 + Math.sin(age * 51) * shortSide * 0.002;
-        o.y = o.y0;
-        o.rot = 0.03 * Math.sin(age * 61);
-        if (u > 1.9) {
-          var v = u - 1.9, e = Math.sin(Math.PI * v / 0.7);
-          o.x = o.x0 + Math.sin(v * 28) * shortSide * 0.03 * e;
-          o.rot = 0.3 * Math.sin(v * 24) * e;
-          o.mx = 1 + 0.08 * e;
-          if (o.jn !== n) {
-            o.jn = n;
-            sound(o.g.voice, 1, 0.25 * o.loud, panAt(o.x), 0, true);
-            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA8", o.x + k * s * 0.5, o.y, k * shortSide * 0.3, 0, 0.5, 0.04);  // 💨
+      step: function (emoji, age, dt, t, size) {
+        var cycleTime = age % 2.6, cycleCount = Math.floor(age / 2.6);
+        emoji.x = emoji.x0 + Math.sin(age * 73) * shortSide * 0.003 + Math.sin(age * 51) * shortSide * 0.002;
+        emoji.y = emoji.y0;
+        emoji.rot = 0.03 * Math.sin(age * 61);
+        if (cycleTime > 1.9) {
+          var sinceBounce = cycleTime - 1.9, squash = Math.sin(Math.PI * sinceBounce / 0.7);
+          emoji.x = emoji.x0 + Math.sin(sinceBounce * 28) * shortSide * 0.03 * squash;
+          emoji.rot = 0.3 * Math.sin(sinceBounce * 24) * squash;
+          emoji.mx = 1 + 0.08 * squash;
+          if (emoji.jn !== cycleCount) {
+            emoji.jn = cycleCount;
+            sound(emoji.g.voice, 1, 0.25 * emoji.loud, panAt(emoji.x), 0, true);
+            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA8", emoji.x + k * size * 0.5, emoji.y, k * shortSide * 0.3, 0, 0.5, 0.04);  // 💨
           }
         }
       }
     },
     magnet: {  // drifts toward the nearest emoji of its group and nudges it
-      start: function (o) { o.vx = o.vy = 0; o.rest = 0.5; },
-      step: function (o, age, dt, t, s) {
-        var b = kinOf(o), k = Math.exp(-1.5 * dt);
-        o.vx *= k; o.vy *= k;
-        if (b) {
-          var dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy) || 1, reach = (o.size + b.size) * 0.42;
-          if (age > o.rest) {
-            if (d > reach) { o.vx += dx / d * shortSide * 0.9 * dt; o.vy += dy / d * shortSide * 0.9 * dt; }
+      start: function (emoji) { emoji.vx = emoji.vy = 0; emoji.rest = 0.5; },
+      step: function (emoji, age, dt, t, size) {
+        var kin = kinOf(emoji), decay = Math.exp(-1.5 * dt);
+        emoji.vx *= decay; emoji.vy *= decay;
+        if (kin) {
+          var dx = kin.x - emoji.x, dy = kin.y - emoji.y, apart = Math.hypot(dx, dy) || 1, reach = (emoji.size + kin.size) * 0.42;
+          if (age > emoji.rest) {
+            if (apart > reach) { emoji.vx += dx / apart * shortSide * 0.9 * dt; emoji.vy += dy / apart * shortSide * 0.9 * dt; }
             else {
-              var px = dx / d * shortSide * 0.03, py = dy / d * shortSide * 0.03;
-              if (bigs.indexOf(b) >= 0) { b.x += px; b.y += py; if (b.x0 !== undefined) b.x0 += px; if (b.y0 !== undefined) b.y0 += py; }
-              else { b.vx += dx / d * shortSide * 0.6; b.vy += dy / d * shortSide * 0.6; }
-              b.pokeAt = t; o.pokeAt = t;
-              o.vx = -dx / d * shortSide * 0.25; o.vy = -dy / d * shortSide * 0.25;
-              o.rest = age + 1;
-              drift("\u2728", o.x + dx / 2, o.y + dy / 2, 0, -shortSide * 0.1, 0.5, 0.04);  // ✨
-              sound(o.g.voice, 4, 0.22 * o.loud, panAt(o.x), 0, true);
+              var pixels = dx / apart * shortSide * 0.03, pushY = dy / apart * shortSide * 0.03;
+              if (bigs.indexOf(kin) >= 0) { kin.x += pixels; kin.y += pushY; if (kin.x0 !== undefined) kin.x0 += pixels; if (kin.y0 !== undefined) kin.y0 += pushY; }
+              else { kin.vx += dx / apart * shortSide * 0.6; kin.vy += dy / apart * shortSide * 0.6; }
+              kin.pokeAt = t; emoji.pokeAt = t;
+              emoji.vx = -dx / apart * shortSide * 0.25; emoji.vy = -dy / apart * shortSide * 0.25;
+              emoji.rest = age + 1;
+              drift("\u2728", emoji.x + dx / 2, emoji.y + dy / 2, 0, -shortSide * 0.1, 0.5, 0.04);  // ✨
+              sound(emoji.g.voice, 4, 0.22 * emoji.loud, panAt(emoji.x), 0, true);
             }
           }
-        } else o.vy -= shortSide * 0.12 * dt;  // nobody like it here yet: drifts up
-        var v = Math.hypot(o.vx, o.vy), top = shortSide * 0.35;
-        if (v > top) { o.vx *= top / v; o.vy *= top / v; }
-        o.x = insideX(o.x + o.vx * dt, s * 0.45); o.y = o.y + o.vy * dt;
-        o.rot = 0.2 * clamp(o.vx / (shortSide * 0.3), -1, 1);
+        } else emoji.vy -= shortSide * 0.12 * dt;  // nobody like it here yet: drifts up
+        var speed = Math.hypot(emoji.vx, emoji.vy), top = shortSide * 0.35;
+        if (speed > top) { emoji.vx *= top / speed; emoji.vy *= top / speed; }
+        emoji.x = insideX(emoji.x + emoji.vx * dt, size * 0.45); emoji.y = emoji.y + emoji.vy * dt;
+        emoji.rot = 0.2 * clamp(emoji.vx / (shortSide * 0.3), -1, 1);
       }
     },
     flip: {  // a quick somersault on the spot, landing with a bump
-      step: function (o, age, dt, t, s) {
-        var u = age % 1.8, n = Math.floor(age / 1.8), h = 0;
-        o.rot = 0;
-        if (u < 0.25) { var e = Math.sin(Math.PI / 2 * u / 0.25); o.my = 1 - 0.18 * e; o.mx = 1 + 0.12 * e; }
-        else if (u < 0.85) { var tau = (u - 0.25) / 0.6; h = shortSide * 0.13 * 4 * tau * (1 - tau); o.rot = o.dir * TAU * ease(tau); }
-        else if (u < 1.25) {
-          var v = u - 0.85, a = 0.22 * Math.exp(-v * 6) * Math.cos(v * 18);
-          o.my = 1 - a; o.mx = 1 + a * 0.7;
-          if (o.jn !== n) {
-            o.jn = n; o.pokeAt = t;
-            sound(o.g.voice, 1, 0.22 * o.loud, panAt(o.x), 0, true);
-            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA8", o.x + k * s * 0.35, o.y0 + s * 0.35, k * shortSide * 0.2, 0, 0.45, 0.04);  // 💨
+      step: function (emoji, age, dt, t, size) {
+        var cycleTime = age % 1.8, cycleCount = Math.floor(age / 1.8), height = 0;
+        emoji.rot = 0;
+        if (cycleTime < 0.25) { var rise = Math.sin(Math.PI / 2 * cycleTime / 0.25); emoji.my = 1 - 0.18 * rise; emoji.mx = 1 + 0.12 * rise; }
+        else if (cycleTime < 0.85) { var tau = (cycleTime - 0.25) / 0.6; height = shortSide * 0.13 * 4 * tau * (1 - tau); emoji.rot = emoji.dir * TAU * ease(tau); }
+        else if (cycleTime < 1.25) {
+          var settleTime = cycleTime - 0.85, wobble = 0.22 * Math.exp(-settleTime * 6) * Math.cos(settleTime * 18);
+          emoji.my = 1 - wobble; emoji.mx = 1 + wobble * 0.7;
+          if (emoji.jn !== cycleCount) {
+            emoji.jn = cycleCount; emoji.pokeAt = t;
+            sound(emoji.g.voice, 1, 0.22 * emoji.loud, panAt(emoji.x), 0, true);
+            for (var k = -1; k <= 1; k += 2) drift("\uD83D\uDCA8", emoji.x + k * size * 0.35, emoji.y0 + size * 0.35, k * shortSide * 0.2, 0, 0.45, 0.04);  // 💨
           }
         }
-        o.x = o.x0;
-        o.y = o.y0 - h + (1 - o.my) * s * 0.45;
+        emoji.x = emoji.x0;
+        emoji.y = emoji.y0 - height + (1 - emoji.my) * size * 0.45;
       }
     },
     bubble: {  // rises wobbling inside a bubble that pops at the top
-      start: function (o, s) { o.rise = clamp((o.y0 - s * 0.7) / 3, shortSide * 0.03, shortSide * 0.1); },
-      pop: function (o) { burst("\uD83E\uDEE7", o.x, o.y, 6, 0.5, 0.05); },  // 🫧
-      step: function (o, age, dt, t, s) {
-        var w = 0.06 * Math.sin(age * 5);
-        o.y -= o.rise * dt;
-        o.x = o.x0 + (Math.sin(age * 2.2 + o.phase) - Math.sin(o.phase)) * shortSide * 0.03;
-        o.mx = 1 + w; o.my = 1 - w;
-        o.rot = 0.12 * Math.sin(age * 1.7);
-        if (o.y < s * 0.7 && age > 2) o.life = Math.min(o.life, age);  // pops at the top
+      start: function (emoji, size) { emoji.rise = clamp((emoji.y0 - size * 0.7) / 3, shortSide * 0.03, shortSide * 0.1); },
+      pop: function (emoji) { burst("\uD83E\uDEE7", emoji.x, emoji.y, 6, 0.5, 0.05); },  // 🫧
+      step: function (emoji, age, dt, t, size) {
+        var sway = 0.06 * Math.sin(age * 5);
+        emoji.y -= emoji.rise * dt;
+        emoji.x = emoji.x0 + (Math.sin(age * 2.2 + emoji.phase) - Math.sin(emoji.phase)) * shortSide * 0.03;
+        emoji.mx = 1 + sway; emoji.my = 1 - sway;
+        emoji.rot = 0.12 * Math.sin(age * 1.7);
+        if (emoji.y < size * 0.7 && age > 2) emoji.life = Math.min(emoji.life, age);  // pops at the top
       },
-      draw: function (o, x, y, sc, alpha) {  // the bubble itself is 🫧, big and see-through
+      draw: function (emoji, x, y, scale, alpha) {  // the bubble itself is 🫧, big and see-through
         var i = emojiIndex("\uD83E\uDEE7");
-        if (i >= 0) drawEmoji(i, x, y, o.size * 1.7, sc, 0, alpha * 0.45, o.my, o.mx);
+        if (i >= 0) drawEmoji(i, x, y, emoji.size * 1.7, scale, 0, alpha * 0.45, emoji.my, emoji.mx);
       }
     },
     worm: {  // inches along by stretching out and bunching up
-      step: function (o, age, dt, t, s) {
-        var u = age % 1, st = Math.sin(TAU * u);
-        o.mx = (1 + 0.3 * st) * (o.dir > 0 ? -1 : 1);  // the emoji face left, so flipped to go right
-        o.my = 1 - 0.2 * st;
-        o.x += o.dir * s * 0.35 * (1 - Math.cos(TAU * u)) * dt;
-        if (o.x < s * 0.5 || o.x > W - s * 0.5) { o.dir = -o.dir; o.x = clamp(o.x, s * 0.5, W - s * 0.5); }
-        o.y = o.y0 + (1 - o.my) * s * 0.45;
+      step: function (emoji, age, dt, t, size) {
+        var cycleTime = age % 1, stretch = Math.sin(TAU * cycleTime);
+        emoji.mx = (1 + 0.3 * stretch) * (emoji.dir > 0 ? -1 : 1);  // the emoji face left, so flipped to go right
+        emoji.my = 1 - 0.2 * stretch;
+        emoji.x += emoji.dir * size * 0.35 * (1 - Math.cos(TAU * cycleTime)) * dt;
+        if (emoji.x < size * 0.5 || emoji.x > W - size * 0.5) { emoji.dir = -emoji.dir; emoji.x = clamp(emoji.x, size * 0.5, W - size * 0.5); }
+        emoji.y = emoji.y0 + (1 - emoji.my) * size * 0.45;
       }
     },
     drain: {  // swirls inward to the middle and shrinks away, as down a drain
-      start: function (o) {
-        o.cx = W / 2; o.cy = H / 2;
-        if (Math.hypot(o.x - o.cx, o.y - o.cy) < shortSide * 0.15) o.cx += o.dir * shortSide * 0.25;
-        o.r0 = Math.hypot(o.x - o.cx, o.y - o.cy); o.ang = Math.atan2(o.y - o.cy, o.x - o.cx);
+      start: function (emoji) {
+        emoji.cx = W / 2; emoji.cy = H / 2;
+        if (Math.hypot(emoji.x - emoji.cx, emoji.y - emoji.cy) < shortSide * 0.15) emoji.cx += emoji.dir * shortSide * 0.25;
+        emoji.r0 = Math.hypot(emoji.x - emoji.cx, emoji.y - emoji.cy); emoji.ang = Math.atan2(emoji.y - emoji.cy, emoji.x - emoji.cx);
         var i = emojiIndex("\uD83C\uDF00");  // 🌀 where it drains
         if (i >= 0) {
-          var p = popSmall(o.cx, o.cy, i, 0, 0, 4.6, shortSide * 0.1);
-          p.step = function (p, t, dt) { p.rot += dt * 5; return t - p.born < p.life; };
+          var small = popSmall(emoji.cx, emoji.cy, i, 0, 0, 4.6, shortSide * 0.1);
+          small.step = function (thing, t, dt) { thing.rot += dt * 5; return t - thing.born < thing.life; };
         }
       },
-      step: function (o, age, dt, t) {
-        var p = Math.min(1, age / 4.2), r = o.r0 * Math.pow(1 - p, 1.2);
-        o.ang += o.dir * dt * (1.2 + 7 * p * p);
-        o.x = o.cx + Math.cos(o.ang) * r; o.y = o.cy + Math.sin(o.ang) * r;
-        o.rot += o.dir * dt * (1 + 6 * p);
-        o.ms = 1 - p * p * p;
-        if (p >= 1 && !o.end) { o.end = t; sound(o.g.voice, 0, 0.2 * o.loud, panAt(o.x), 0, true); }  // gone, with no pop
+      step: function (emoji, age, dt, t) {
+        var progress = Math.min(1, age / 4.2), radius = emoji.r0 * Math.pow(1 - progress, 1.2);
+        emoji.ang += emoji.dir * dt * (1.2 + 7 * progress * progress);
+        emoji.x = emoji.cx + Math.cos(emoji.ang) * radius; emoji.y = emoji.cy + Math.sin(emoji.ang) * radius;
+        emoji.rot += emoji.dir * dt * (1 + 6 * progress);
+        emoji.ms = 1 - progress * progress * progress;
+        if (progress >= 1 && !emoji.end) { emoji.end = t; sound(emoji.g.voice, 0, 0.2 * emoji.loud, panAt(emoji.x), 0, true); }  // gone, with no pop
       }
     }
   };
-  function moveOf(g) {  // its group's own way of moving, or now and then one of its others
-    return g.more && g.more.length && Math.random() >= OLD_MOVE ? pick(g.more) : g.move;
+  function moveOf(group) {  // its group's own way of moving, or now and then one of its others
+    return group.more && group.more.length && Math.random() >= OLD_MOVE ? pick(group.more) : group.move;
   }
 
 
@@ -6683,9 +6683,9 @@
   var adjectiveMissing = [];  // emoji named below that the deck doesn't have
   function some(list) {  // these emoji, with their skin tones
     var out = [];
-    list.split(" ").forEach(function (e) {
-      var v = versionsOf[bare(e)];
-      if (v) out = out.concat(v); else adjectiveMissing.push(e);
+    list.split(" ").forEach(function (glyph) {
+      var versions = versionsOf[bare(glyph)];
+      if (versions) out = out.concat(versions); else adjectiveMissing.push(glyph);
     });
     return out;
   }
@@ -6696,414 +6696,414 @@
   }
   function but(list, not) { var no = new Set(some(not)); return list.filter(function (i) { return !no.has(i); }); }
   function kinds() {
-    var K = {};
-    K.faces = families("😀 🥰 😋 🤗 🤐 😌 😷 🤠 😎 😕 😤 💩 😺 🙈");
-    K.people = families("👶 🙍 🧑‍⚕️ 👼 💆 🏇 🧘 🧑‍🤝‍🧑").concat(some("🫂 👪 🧑‍🧑‍🧒 🧑‍🧑‍🧒‍🧒 🧑‍🧒 🧑‍🧒‍🧒"));
-    K.animals = but(families("🐵 🦃 🐸 🐢 🐳 🐌"), "🐾 🪶 🪽 🐚 🪸 🦪");
-    K.flyers = some("🐦 🕊️ 🦅 🦆 🦢 🦉 🦩 🦚 🦜 🐦‍⬛ 🪿 🐦‍🔥 🦋 🐝 🪲 🐞 🦗");
-    K.birds = but(families("🦃"), "🪶 🪽");
-    K.small = some("🐭 🐁 🐀 🐹 🐰 🐇 🐿️ 🦔 🐣 🐤 🐥 🐸 🦎 🐟 🐠 🐡 🦀 🦐 🐌 🐛 🐜 🐝 🐞 🦗 🦋 🪲");
-    K.huge = some("🐘 🦣 🦏 🦛 🦒 🐳 🐋 🦍 🦧 🐻 🐻‍❄️ 🐼 🐪 🐫 🦬 🐂 🐃 🐄 🐮 🐴 🐎 🫎 🦕 🦖 🦁 🐯 🐅 🦓");
-    K.food = families("🍇 🥑 🍞 🍱 🍦");
-    K.drinks = families("🍼");
-    K.cars = but(families("🚂"), "🚉 🚏 🛣️ 🛤️ 🛢️ ⛽ 🛞 🚥 🚦 🛑 🦽 🦼");
-    K.boats = some("⛵ 🛶 🚤 🛳️ ⛴️ 🛥️ 🚢");
-    K.planes = some("✈️ 🛩️ 🛫 🛬 🚁 🚟 🚠 🚡 🛰️ 🚀 🛸");
-    K.buildings = but(families("🏟️ ⛪"), "🧱 🪨 🪵");
-    K.balls = some("⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏓 🎱");
-    K.toys = some("🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎮 🎈 🎁 🛷");
-    K.things = some("👟 🧦 🧢 🎩 👒 🎒 🧳 📦 📚 🛋️ 🪑 🛏️ 🧺 ☂️ 🌂 👓 🕶️");
-    K.plants = families("💐 🌱");
-    K.music = families("🎷").concat(some("🎼 🎵 🎶 🎙️ 🎤 🎧 📻 🔔 📯"));
-    K.metal = some("🔨 ⛏️ ⚒️ 🛠️ 🪚 🔧 🪛 🔩 ⚙️ 🗜️ 🔗 ⛓️ 🪝 🧰 🧲 🔑 🗝️ 🔒 🔓 🪙 ⚓ 🛡️ ✂️ 📎 🖇️ 🤖 🦾 🦿 🛰️ 🔔 🥄 🍴");
-    K.hot = some("☕ 🫖 🍵 🍲 🍜 🫕 🥘 🍳 🍛 🌶️ 🍕 🍝 🥟 🍠 🌭 🍔 🍟 ☀️ 🌞 🔥 🥵 ♨️ 🏜️");
-    return K;
+    var KINDS = {};
+    KINDS.faces = families("😀 🥰 😋 🤗 🤐 😌 😷 🤠 😎 😕 😤 💩 😺 🙈");
+    KINDS.people = families("👶 🙍 🧑‍⚕️ 👼 💆 🏇 🧘 🧑‍🤝‍🧑").concat(some("🫂 👪 🧑‍🧑‍🧒 🧑‍🧑‍🧒‍🧒 🧑‍🧒 🧑‍🧒‍🧒"));
+    KINDS.animals = but(families("🐵 🦃 🐸 🐢 🐳 🐌"), "🐾 🪶 🪽 🐚 🪸 🦪");
+    KINDS.flyers = some("🐦 🕊️ 🦅 🦆 🦢 🦉 🦩 🦚 🦜 🐦‍⬛ 🪿 🐦‍🔥 🦋 🐝 🪲 🐞 🦗");
+    KINDS.birds = but(families("🦃"), "🪶 🪽");
+    KINDS.small = some("🐭 🐁 🐀 🐹 🐰 🐇 🐿️ 🦔 🐣 🐤 🐥 🐸 🦎 🐟 🐠 🐡 🦀 🦐 🐌 🐛 🐜 🐝 🐞 🦗 🦋 🪲");
+    KINDS.huge = some("🐘 🦣 🦏 🦛 🦒 🐳 🐋 🦍 🦧 🐻 🐻‍❄️ 🐼 🐪 🐫 🦬 🐂 🐃 🐄 🐮 🐴 🐎 🫎 🦕 🦖 🦁 🐯 🐅 🦓");
+    KINDS.food = families("🍇 🥑 🍞 🍱 🍦");
+    KINDS.drinks = families("🍼");
+    KINDS.cars = but(families("🚂"), "🚉 🚏 🛣️ 🛤️ 🛢️ ⛽ 🛞 🚥 🚦 🛑 🦽 🦼");
+    KINDS.boats = some("⛵ 🛶 🚤 🛳️ ⛴️ 🛥️ 🚢");
+    KINDS.planes = some("✈️ 🛩️ 🛫 🛬 🚁 🚟 🚠 🚡 🛰️ 🚀 🛸");
+    KINDS.buildings = but(families("🏟️ ⛪"), "🧱 🪨 🪵");
+    KINDS.balls = some("⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏓 🎱");
+    KINDS.toys = some("🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎮 🎈 🎁 🛷");
+    KINDS.things = some("👟 🧦 🧢 🎩 👒 🎒 🧳 📦 📚 🛋️ 🪑 🛏️ 🧺 ☂️ 🌂 👓 🕶️");
+    KINDS.plants = families("💐 🌱");
+    KINDS.music = families("🎷").concat(some("🎼 🎵 🎶 🎙️ 🎤 🎧 📻 🔔 📯"));
+    KINDS.metal = some("🔨 ⛏️ ⚒️ 🛠️ 🪚 🔧 🪛 🔩 ⚙️ 🗜️ 🔗 ⛓️ 🪝 🧰 🧲 🔑 🗝️ 🔒 🔓 🪙 ⚓ 🛡️ ✂️ 📎 🖇️ 🤖 🦾 🦿 🛰️ 🔔 🥄 🍴");
+    KINDS.hot = some("☕ 🫖 🍵 🍲 🍜 🫕 🥘 🍳 🍛 🌶️ 🍕 🍝 🥟 🍠 🌭 🍔 🍟 ☀️ 🌞 🔥 🥵 ♨️ 🏜️");
+    return KINDS;
   }
   function all() { var out = []; for (var k = 0; k < arguments.length; k++) out = out.concat(arguments[k]); return out; }
-  function sizeOf(o) { return o.size / (shortSide * BIG); }  // effects grow and shrink with it
-  function beats(o, n) { if (n === o.adjTick) return false; o.adjTick = n; return true; }  // true once each time n changes
-  function every(o, gap, t, first) {  // true once every gap seconds
-    if (o.adjNext === undefined) o.adjNext = t + (first || 0);
-    if (t < o.adjNext) return false;
-    o.adjNext = t + gap;
+  function sizeOf(emoji) { return emoji.size / (shortSide * BIG); }  // effects grow and shrink with it
+  function beats(emoji, step) { if (step === emoji.adjTick) return false; emoji.adjTick = step; return true; }  // true once each time n changes
+  function every(emoji, gap, t, first) {  // true once every gap seconds
+    if (emoji.adjNext === undefined) emoji.adjNext = t + (first || 0);
+    if (t < emoji.adjNext) return false;
+    emoji.adjNext = t + gap;
     return true;
   }
-  function within(o, b, far) { return b !== o && !b.end && Math.hypot(b.x - o.x, b.y - o.y) < far; }
+  function within(emoji, other, far) { return other !== emoji && !other.end && Math.hypot(other.x - emoji.x, other.y - emoji.y) < far; }
   // A small emoji that goes along with o, put in place each frame, until o goes.
-  function tag(o, e, size, place) {
-    var i = emojiIndex(e);
+  function tag(emoji, glyph, size, place) {
+    var i = emojiIndex(glyph);
     if (i < 0) return null;
-    var p = popSmall(o.x, o.y, i, 0, 0, 60, size);
-    p.rot = 0; p.spin = 0; p.tagOf = o;
-    p.step = function (p, t, dt) {
-      if (o.end || o.gone) p.life = Math.min(p.life, t - p.born + 0.3);
-      else place(p, o, t, dt);
-      return t - p.born < p.life;
+    var small = popSmall(emoji.x, emoji.y, i, 0, 0, 60, size);
+    small.rot = 0; small.spin = 0; small.tagOf = emoji;
+    small.step = function (thing, t, dt) {
+      if (emoji.end || emoji.gone) thing.life = Math.min(thing.life, t - thing.born + 0.3);
+      else place(thing, emoji, t, dt);
+      return t - thing.born < thing.life;
     };
-    return p;
+    return small;
   }
-  function hold(o, t, step) {  // the adjective takes over from its moves until step says it's done
-    o.held = { at: t, x: o.x, y: o.y, count: o.count, step: step };
-    o.count = 0;
+  function hold(emoji, t, step) {  // the adjective takes over from its moves until step says it's done
+    emoji.held = { at: t, x: emoji.x, y: emoji.y, count: emoji.count, step: step };
+    emoji.count = 0;
   }
-  function letGo(o) {  // back to its own moves, from where it is now
-    var h = o.held, dx = o.x - h.x, dy = o.y - h.y;
-    o.held = null;
-    o.x0 += dx; o.y0 += dy; o.ground += dy;
-    if (o.x1 !== undefined) { o.x1 += dx; o.y1 += dy; }
-    if (o.act) { o.count = h.count; o.lift = 0; }
-    o.under = o.top = false; o.ax = o.ay = o.ar = 0;
+  function letGo(emoji) {  // back to its own moves, from where it is now
+    var held = emoji.held, dx = emoji.x - held.x, dy = emoji.y - held.y;
+    emoji.held = null;
+    emoji.x0 += dx; emoji.y0 += dy; emoji.ground += dy;
+    if (emoji.x1 !== undefined) { emoji.x1 += dx; emoji.y1 += dy; }
+    if (emoji.act) { emoji.count = held.count; emoji.lift = 0; }
+    emoji.under = emoji.top = false; emoji.ax = emoji.ay = emoji.ar = 0;
   }
-  function walkTo(o, x, y, speed, dt) {  // true once there
-    var dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy), far = speed * shortSide * dt;
-    if (Math.abs(dx) > shortSide * 0.02) o.face = dx > 0 ? 1 : -1;
-    if (d <= far) { o.x = x; o.y = y; return true; }
-    o.x += dx / d * far; o.y += dy / d * far;
+  function walkTo(emoji, x, y, speed, dt) {  // true once there
+    var dx = x - emoji.x, dy = y - emoji.y, distance = Math.hypot(dx, dy), far = speed * shortSide * dt;
+    if (Math.abs(dx) > shortSide * 0.02) emoji.face = dx > 0 ? 1 : -1;
+    if (distance <= far) { emoji.x = x; emoji.y = y; return true; }
+    emoji.x += dx / distance * far; emoji.y += dy / distance * far;
     return false;
   }
-  function tune(o, notes, gap, loud) {
-    var v = o.g.voice === "block" ? "bell" : o.g.voice;
-    notes.forEach(function (n, k) { sound(v, n + o.pitch, loud * o.loud, panAt(o.x), k * gap, true); });
+  function tune(emoji, notes, gap, loud) {
+    var voiceName = emoji.g.voice === "block" ? "bell" : emoji.g.voice;
+    notes.forEach(function (note, k) { sound(voiceName, note + emoji.pitch, loud * emoji.loud, panAt(emoji.x), k * gap, true); });
   }
 
   // What a hungry animal or person goes looking for, if there's nothing to eat nearby.
   var MEAT = "🦁 🐯 🐅 🐆 🦊 🐶 🐕 🐩 🦮 🐕‍🦺 🐱 🐈 🐈‍⬛ 🦖 🦡 🦝";
   var FISHERS = "🐧 🦭 🐻‍❄️ 🦦 🦩 🐳 🐋 🐬 🦢 🦆";
   var HUNGRY_FOOD = { meat: ["🍖", "🍗"], fish: ["🍤", "🍣"], plants: ["🍎", "🥕", "🌽", "🍌", "🥜", "🍉", "🍓"] };
-  function foodFor(o) {
-    var best = null, bd = shortSide * 0.7;
-    smalls.forEach(function (p) {  // a bit of food floating nearby
-      if (p.gone || p.step || p.show || p.heldBy || !ADJECTIVE_FOOD.has(p.i)) return;
-      var d = Math.hypot(p.x - o.x, p.y - o.y);
-      if (d < bd) { bd = d; best = p; }
+  function foodFor(emoji) {
+    var best = null, bestDistance = shortSide * 0.7;
+    smalls.forEach(function (small) {  // a bit of food floating nearby
+      if (small.gone || small.step || small.show || small.heldBy || !ADJECTIVE_FOOD.has(small.i)) return;
+      var distance = Math.hypot(small.x - emoji.x, small.y - emoji.y);
+      if (distance < bestDistance) { bestDistance = distance; best = small; }
     });
     if (best) {  // it's ours now, and stays put
-      best.owner = o; best.step = stepThing; best.left = 1; best.lift = 0; best.toss = null;
+      best.owner = emoji; best.step = stepThing; best.left = 1; best.lift = 0; best.toss = null;
       best.vx = best.vy = 0; best.spin = 0; best.life = (clock() - best.born) + 8;
       return best;
     }
-    var list = ADJECTIVE_MEAT.has(o.i) ? HUNGRY_FOOD.meat : ADJECTIVE_FISH.has(o.i) ? HUNGRY_FOOD.fish
-      : ADJECTIVE_PEOPLE.has(o.i) ? PEOPLE_FOOD.grownup : HUNGRY_FOOD.plants;
-    var at = spot(o, 0.22, 0.35);
-    return bring(o, pick(list), at.x, at.y, shortSide * 0.08 * sizeOf(o));
+    var list = ADJECTIVE_MEAT.has(emoji.i) ? HUNGRY_FOOD.meat : ADJECTIVE_FISH.has(emoji.i) ? HUNGRY_FOOD.fish
+      : ADJECTIVE_PEOPLE.has(emoji.i) ? PEOPLE_FOOD.grownup : HUNGRY_FOOD.plants;
+    var at = spot(emoji, 0.22, 0.35);
+    return bring(emoji, pick(list), at.x, at.y, shortSide * 0.08 * sizeOf(emoji));
   }
-  function eat(o, u, dt, t) {  // to the food, then bite by bite
-    var h = o.held, p = h.food;
-    if (!there(p)) { if (h.there) puff(o, "\uD83D\uDE0B", 1); return true; }  // 😋 all gone
-    if (u > 8) return true;
-    if (!h.there) {
-      var side = o.x < p.x ? -1 : 1;
-      o.ar = 0.08 * Math.sin(u * 12);
-      if (walkTo(o, p.x + side * o.size * 0.45, p.y - o.size * 0.05, 0.5, dt) || u > 4) { h.there = true; h.eatAt = u; o.ar = 0; }
+  function eat(emoji, modeTime, dt, t) {  // to the food, then bite by bite
+    var held = emoji.held, food = held.food;
+    if (!there(food)) { if (held.there) puff(emoji, "\uD83D\uDE0B", 1); return true; }  // 😋 all gone
+    if (modeTime > 8) return true;
+    if (!held.there) {
+      var side = emoji.x < food.x ? -1 : 1;
+      emoji.ar = 0.08 * Math.sin(modeTime * 12);
+      if (walkTo(emoji, food.x + side * emoji.size * 0.45, food.y - emoji.size * 0.05, 0.5, dt) || modeTime > 4) { held.there = true; held.eatAt = modeTime; emoji.ar = 0; }
       return false;
     }
-    o.face = o.x < p.x ? 1 : -1;
-    munch(o, p, u - h.eatAt, 0.45);
-    if (!o.act) o.ay = -o.lift;
+    emoji.face = emoji.x < food.x ? 1 : -1;
+    munch(emoji, food, modeTime - held.eatAt, 0.45);
+    if (!emoji.act) emoji.ay = -emoji.lift;
     return false;
   }
-  function hideFrom(o) {  // the nearest emoji bigger than it, or the nearest of any size
-    var big = null, any = null, db = Infinity, da = Infinity;
-    bigs.forEach(function (b) {
-      if (b === o || b.end || b.held) return;
-      var d = Math.hypot(b.x - o.x, b.y - o.y);
-      if (d < da) { da = d; any = b; }
-      if (b.size >= o.size * 0.95 && d < db) { db = d; big = b; }
+  function hideFrom(emoji) {  // the nearest emoji bigger than it, or the nearest of any size
+    var big = null, any = null, bigDistance = Infinity, anyDistance = Infinity;
+    bigs.forEach(function (other) {
+      if (other === emoji || other.end || other.held) return;
+      var distance = Math.hypot(other.x - emoji.x, other.y - emoji.y);
+      if (distance < anyDistance) { anyDistance = distance; any = other; }
+      if (other.size >= emoji.size * 0.95 && distance < bigDistance) { bigDistance = distance; big = other; }
     });
     return big || any;
   }
-  function hide(o, u, dt, t) {  // behind someone, peeking out now and then; or off at the edge
-    var h = o.held, b = h.b, s = o.size;
-    if (b && (b.end || b.gone)) return true;
-    var side = h.side, tx, ty, out;
-    if (b) { tx = b.x + side * b.size * 0.08; ty = b.y + b.size * 0.04; out = b.size * 0.42; }
-    else { tx = side < 0 ? s * 0.08 : W - s * 0.08; ty = o.y; out = -side * s * 0.4; side = 1; }
-    o.under = true;
-    if (!h.there) {
-      if (walkTo(o, tx, ty, 0.8, dt) || u > 2) { h.there = true; h.hidAt = u; }
+  function hide(emoji, modeTime, dt, t) {  // behind someone, peeking out now and then; or off at the edge
+    var held = emoji.held, target = held.b, size = emoji.size;
+    if (target && (target.end || target.gone)) return true;
+    var side = held.side, targetX, targetY, out;
+    if (target) { targetX = target.x + side * target.size * 0.08; targetY = target.y + target.size * 0.04; out = target.size * 0.42; }
+    else { targetX = side < 0 ? size * 0.08 : W - size * 0.08; targetY = emoji.y; out = -side * size * 0.4; side = 1; }
+    emoji.under = true;
+    if (!held.there) {
+      if (walkTo(emoji, targetX, targetY, 0.8, dt) || modeTime > 2) { held.there = true; held.hidAt = modeTime; }
       return false;
     }
-    var k = Math.pow(Math.max(0, Math.sin((u - h.hidAt) * 1.9 - 1)), 2);
-    o.x = tx + side * out * k; o.y = ty;
-    o.ar = (b ? side : -h.side) * 0.3 * k;
-    if (k > 0.9 && !h.peeked) { h.peeked = true; sound("twinkle", 7 + o.pitch, 0.25 * o.loud, panAt(o.x), 0, true); }
-    if (k < 0.1) h.peeked = false;
-    return u - h.hidAt > 4.2;
+    var peek = Math.pow(Math.max(0, Math.sin((modeTime - held.hidAt) * 1.9 - 1)), 2);
+    emoji.x = targetX + side * out * peek; emoji.y = targetY;
+    emoji.ar = (target ? side : -held.side) * 0.3 * peek;
+    if (peek > 0.9 && !held.peeked) { held.peeked = true; sound("twinkle", 7 + emoji.pitch, 0.25 * emoji.loud, panAt(emoji.x), 0, true); }
+    if (peek < 0.1) held.peeked = false;
+    return modeTime - held.hidAt > 4.2;
   }
-  function fly(o, u, dt, t) {  // flutters up and away, never to come back
-    o.y -= shortSide * (0.1 + 0.22 * u) * dt;
-    o.x += Math.cos(u * 2.6) * shortSide * 0.14 * dt;
-    o.ar = 0.12 * Math.sin(u * 8);
+  function fly(emoji, modeTime, dt, t) {  // flutters up and away, never to come back
+    emoji.y -= shortSide * (0.1 + 0.22 * modeTime) * dt;
+    emoji.x += Math.cos(modeTime * 2.6) * shortSide * 0.14 * dt;
+    emoji.ar = 0.12 * Math.sin(modeTime * 8);
     return false;
   }
-  function froze(o, u, dt, t) {  // stays still in the ice, then shakes itself free
-    var h = o.held, k = sizeOf(o);
-    if (o.thawAt && !h.thaw) h.thaw = Math.min(2.6, t - h.at + 0.6);
-    var length = h.thaw || 2.6;
-    if (u < length - 0.6) {
-      if (every(o, 0.22, t)) {
-        var a = rand(0, TAU), r = o.size * 0.5;
-        drift("\u2744\uFE0F", o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, Math.cos(a) * shortSide * 0.03, Math.sin(a) * shortSide * 0.03, 0.9, 0.035 * k, 0, -0.5);  // ❄️
+  function froze(emoji, modeTime, dt, t) {  // stays still in the ice, then shakes itself free
+    var held = emoji.held, scale = sizeOf(emoji);
+    if (emoji.thawAt && !held.thaw) held.thaw = Math.min(2.6, t - held.at + 0.6);
+    var length = held.thaw || 2.6;
+    if (modeTime < length - 0.6) {
+      if (every(emoji, 0.22, t)) {
+        var angle = rand(0, TAU), radius = emoji.size * 0.5;
+        drift("\u2744\uFE0F", emoji.x + Math.cos(angle) * radius, emoji.y + Math.sin(angle) * radius, Math.cos(angle) * shortSide * 0.03, Math.sin(angle) * shortSide * 0.03, 0.9, 0.035 * scale, 0, -0.5);  // ❄️
       }
-      o.ax = 0;
+      emoji.ax = 0;
       return false;
     }
-    o.ax = Math.sin(u * 60) * o.size * 0.04;
-    if (u < length) return false;
-    burst("\u2744\uFE0F", o.x, o.y, 7, 0.5, 0.04 * k);
-    sound("glass", 8 + o.pitch, 0.4 * o.loud, panAt(o.x), 0, true);
-    o.thawAt = 0;
+    emoji.ax = Math.sin(modeTime * 60) * emoji.size * 0.04;
+    if (modeTime < length) return false;
+    burst("\u2744\uFE0F", emoji.x, emoji.y, 7, 0.5, 0.04 * scale);
+    sound("glass", 8 + emoji.pitch, 0.4 * emoji.loud, panAt(emoji.x), 0, true);
+    emoji.thawAt = 0;
     return true;
   }
 
   var ADJECTIVES = {
     sparkling: {  // a trail of ✨
-      fits: function (K) { return some("💎 💍 👑 ⭐ 🌟 🌠 💫 ✨ 🔮 🪄 🦄 🪩 🏆 🥇 🏅 🎖️ 💖 💗 💝 🎁 🌈 🪐 🎇 🎆 🫅 🤴 👸 🧚 🧚‍♂️ 🧚‍♀️ 🧜‍♀️ 🧞 🐠 🦚"); },
-      step: function (o, u, dt, t) {
-        var k = sizeOf(o);
-        if (every(o, 0.08, t)) drift("\u2728", o.x + rand(-0.35, 0.35) * o.size, o.y + rand(-0.35, 0.35) * o.size, 0, shortSide * 0.03, rand(0.5, 0.8), 0.035 * k, 0, -0.9);
-        if (beats(o, Math.floor(u / 1.4))) sound("twinkle", randInt(6, 9) + o.pitch, 0.2 * o.loud, panAt(o.x), 0, true);
+      fits: function (KINDS) { return some("💎 💍 👑 ⭐ 🌟 🌠 💫 ✨ 🔮 🪄 🦄 🪩 🏆 🥇 🏅 🎖️ 💖 💗 💝 🎁 🌈 🪐 🎇 🎆 🫅 🤴 👸 🧚 🧚‍♂️ 🧚‍♀️ 🧜‍♀️ 🧞 🐠 🦚"); },
+      step: function (emoji, modeTime, dt, t) {
+        var scale = sizeOf(emoji);
+        if (every(emoji, 0.08, t)) drift("\u2728", emoji.x + rand(-0.35, 0.35) * emoji.size, emoji.y + rand(-0.35, 0.35) * emoji.size, 0, shortSide * 0.03, rand(0.5, 0.8), 0.035 * scale, 0, -0.9);
+        if (beats(emoji, Math.floor(modeTime / 1.4))) sound("twinkle", randInt(6, 9) + emoji.pitch, 0.2 * emoji.loud, panAt(emoji.x), 0, true);
       }
     },
     flying: {  // sprouts a pair of 🪽 and flutters up and away
-      fits: function (K) {
-        return but(all(K.animals, K.food, K.cars, K.boats, K.toys, K.balls, K.things).filter(function (i) { return K.flyers.indexOf(i) < 0; }),
+      fits: function (KINDS) {
+        return but(all(KINDS.animals, KINDS.food, KINDS.cars, KINDS.boats, KINDS.toys, KINDS.balls, KINDS.things).filter(function (i) { return KINDS.flyers.indexOf(i) < 0; }),
           "🐦 🕊️ 🦅 🦆 🦢 🦉 🦩 🦚 🦜 🐦‍⬛ 🪿 🐦‍🔥 🪁 🎈");
       },
-      start: function (o) {
+      start: function (emoji) {
         [-1, 1].forEach(function (side) {
-          tag(o, "\uD83E\uDEBD", o.size * 0.38, function (p, o, t) {  // 🪽
-            var flap = o.held ? Math.abs(Math.sin(t * 14)) : 0.5 + 0.2 * Math.sin(t * 4);
-            p.x = o.x + side * o.size * 0.42; p.y = o.y - o.size * 0.12 + (o.ay || 0);
-            p.sx = side * (0.55 + 0.45 * flap); p.sy = 1; p.rot = side * (0.3 - 0.5 * flap);
+          tag(emoji, "\uD83E\uDEBD", emoji.size * 0.38, function (tag, emoji, t) {  // 🪽
+            var flap = emoji.held ? Math.abs(Math.sin(t * 14)) : 0.5 + 0.2 * Math.sin(t * 4);
+            tag.x = emoji.x + side * emoji.size * 0.42; tag.y = emoji.y - emoji.size * 0.12 + (emoji.ay || 0);
+            tag.sx = side * (0.55 + 0.45 * flap); tag.sy = 1; tag.rot = side * (0.3 - 0.5 * flap);
           });
         });
       },
-      step: function (o, u, dt, t) {
-        if (u > 1.1 && !o.flew) { o.flew = true; hold(o, t, fly); sound("boing", 6 + o.pitch, 0.3 * o.loud, panAt(o.x), 0, true); }
+      step: function (emoji, modeTime, dt, t) {
+        if (modeTime > 1.1 && !emoji.flew) { emoji.flew = true; hold(emoji, t, fly); sound("boing", 6 + emoji.pitch, 0.3 * emoji.loud, panAt(emoji.x), 0, true); }
       }
     },
     energetic: {  // twice as fast, with little 💥 popping off
       speed: 2,
-      fits: function (K) { return but(all(K.animals, K.people, K.balls), "🐢 🐌 🦥 🐨 🛌 🛀 🧘 🧘‍♂️ 🧘‍♀️"); },
-      step: function (o, u, dt, t) {
-        var k = sizeOf(o), a = rand(0, TAU);
-        o.ax = Math.sin(u * 40) * shortSide * 0.003;
-        if (every(o, 0.4, t)) drift("\uD83D\uDCA5", o.x + Math.cos(a) * o.size * 0.5, o.y + Math.sin(a) * o.size * 0.5, Math.cos(a) * shortSide * 0.2, Math.sin(a) * shortSide * 0.2, 0.35, 0.03 * k, 0, 0.3);  // 💥
+      fits: function (KINDS) { return but(all(KINDS.animals, KINDS.people, KINDS.balls), "🐢 🐌 🦥 🐨 🛌 🛀 🧘 🧘‍♂️ 🧘‍♀️"); },
+      step: function (emoji, modeTime, dt, t) {
+        var scale = sizeOf(emoji), angle = rand(0, TAU);
+        emoji.ax = Math.sin(modeTime * 40) * shortSide * 0.003;
+        if (every(emoji, 0.4, t)) drift("\uD83D\uDCA5", emoji.x + Math.cos(angle) * emoji.size * 0.5, emoji.y + Math.sin(angle) * emoji.size * 0.5, Math.cos(angle) * shortSide * 0.2, Math.sin(angle) * shortSide * 0.2, 0.35, 0.03 * scale, 0, 0.3);  // 💥
       }
     },
     sleepy: {  // half as fast, nodding off, with 💤 floating up
       speed: 0.5, pitch: -2,
-      fits: function (K) { return but(all(K.animals, K.people, K.faces), "😴 🛌 💩"); },
-      step: function (o, u, dt, t) {
-        var k = sizeOf(o), nod = Math.sin(u * 1.4);
-        o.ar = 0.2 * nod; o.ay = Math.max(0, nod) * o.size * 0.04;
-        if (every(o, 1.1, t, 0.5)) drift("\uD83D\uDCA4", o.x + o.size * 0.35, o.y - o.size * 0.4, shortSide * 0.05, -shortSide * 0.12, 1.6, 0.04 * k, 0, 0.6);  // 💤
+      fits: function (KINDS) { return but(all(KINDS.animals, KINDS.people, KINDS.faces), "😴 🛌 💩"); },
+      step: function (emoji, modeTime, dt, t) {
+        var scale = sizeOf(emoji), nod = Math.sin(modeTime * 1.4);
+        emoji.ar = 0.2 * nod; emoji.ay = Math.max(0, nod) * emoji.size * 0.04;
+        if (every(emoji, 1.1, t, 0.5)) drift("\uD83D\uDCA4", emoji.x + emoji.size * 0.35, emoji.y - emoji.size * 0.4, shortSide * 0.05, -shortSide * 0.12, 1.6, 0.04 * scale, 0, 0.6);  // 💤
       }
     },
     hungry: {  // goes for the nearest food, or one it finds, and munches it
-      fits: function (K) { return but(all(K.animals, K.people), "🫂 👼 🛌"); },
-      step: function (o, u, dt, t) {
-        if (u > 0.8 && !o.ate) {
-          o.ate = true;
-          var p = foodFor(o);
-          if (p) { hold(o, t, eat); o.held.food = p; }
+      fits: function (KINDS) { return but(all(KINDS.animals, KINDS.people), "🫂 👼 🛌"); },
+      step: function (emoji, modeTime, dt, t) {
+        if (modeTime > 0.8 && !emoji.ate) {
+          emoji.ate = true;
+          var food = foodFor(emoji);
+          if (food) { hold(emoji, t, eat); emoji.held.food = food; }
         }
       }
     },
     spicy: {  // shakes, flips over and puffs 🔥
-      fits: function (K) { return all(but(K.food, "🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯 🍇 🍈 🍉 🍊 🍋 🍋‍🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍒 🍓 🫐 🥝 🥥 🍞 🥐 🥖 🥯 🥞 🧇 🧈 🧂 🍚 🍙 🥚"), some("🦖 🦕")); },
-      step: function (o, u, dt, t) {
-        var k = sizeOf(o), ph = u % 2.4;
-        o.ax = 0; o.ar = 0;
-        if (ph < 0.9) {
-          o.ax = Math.sin(u * 60) * o.size * 0.04;
-          if (every(o, 0.12, t)) drift("\uD83D\uDD25", o.x + rand(-0.3, 0.3) * o.size, o.y - o.size * 0.3, rand(-0.05, 0.05) * shortSide, -shortSide * 0.25, 0.6, 0.035 * k, 0, -0.6);  // 🔥
-          if (beats(o, Math.floor(u / 2.4))) sound("pop", 0, 0.3 * o.loud, panAt(o.x), 0, true);
-        } else if (ph < 1.5) o.ar = o.dir * TAU * ease((ph - 0.9) / 0.6);
+      fits: function (KINDS) { return all(but(KINDS.food, "🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯 🍇 🍈 🍉 🍊 🍋 🍋‍🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍒 🍓 🫐 🥝 🥥 🍞 🥐 🥖 🥯 🥞 🧇 🧈 🧂 🍚 🍙 🥚"), some("🦖 🦕")); },
+      step: function (emoji, modeTime, dt, t) {
+        var scale = sizeOf(emoji), phase = modeTime % 2.4;
+        emoji.ax = 0; emoji.ar = 0;
+        if (phase < 0.9) {
+          emoji.ax = Math.sin(modeTime * 60) * emoji.size * 0.04;
+          if (every(emoji, 0.12, t)) drift("\uD83D\uDD25", emoji.x + rand(-0.3, 0.3) * emoji.size, emoji.y - emoji.size * 0.3, rand(-0.05, 0.05) * shortSide, -shortSide * 0.25, 0.6, 0.035 * scale, 0, -0.6);  // 🔥
+          if (beats(emoji, Math.floor(modeTime / 2.4))) sound("pop", 0, 0.3 * emoji.loud, panAt(emoji.x), 0, true);
+        } else if (phase < 1.5) emoji.ar = emoji.dir * TAU * ease((phase - 0.9) / 0.6);
       }
     },
     frozen: {  // stays still with ❄️ about it, then shakes itself free
-      fits: function (K) { return but(all(K.food, K.drinks, K.animals, some("💧 🌊 🥶")), "☕ 🫖 🍵 🍲 🍜 🫕 🥘 🍳 🍛 🌶️"); },
-      step: function (o, u, dt, t) { if (u > 0.45 && !o.froze) { o.froze = true; hold(o, t, froze); } }
+      fits: function (KINDS) { return but(all(KINDS.food, KINDS.drinks, KINDS.animals, some("💧 🌊 🥶")), "☕ 🫖 🍵 🍲 🍜 🫕 🥘 🍳 🍛 🌶️"); },
+      step: function (emoji, modeTime, dt, t) { if (modeTime > 0.45 && !emoji.froze) { emoji.froze = true; hold(emoji, t, froze); } }
     },
     bouncy: {  // bounces higher and higher, with 💫 on each landing
-      fits: function (K) { return all(K.balls, K.toys, K.animals); },
-      step: function (o, u, dt, t) {
-        var k = sizeOf(o), w = 5.5, top = Math.max(0, Math.min(shortSide * 0.25, o.size * (0.12 + 0.1 * u), o.y - o.size * 0.55));
-        o.ay = -top * Math.abs(Math.sin(u * w));
-        var n = Math.floor(u * w / Math.PI);
-        if (n !== o.landed) {
-          o.landed = n;
-          if (n > 0) {
-            for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCAB", o.x + s * o.size * 0.3, o.y + o.size * 0.4, s * shortSide * 0.12, -shortSide * 0.04, 0.5, 0.035 * k);  // 💫
-            sound("boing", 3 + o.pitch, 0.15 * o.loud, panAt(o.x), 0, true);
+      fits: function (KINDS) { return all(KINDS.balls, KINDS.toys, KINDS.animals); },
+      step: function (emoji, modeTime, dt, t) {
+        var scale = sizeOf(emoji), flapRate = 5.5, top = Math.max(0, Math.min(shortSide * 0.25, emoji.size * (0.12 + 0.1 * modeTime), emoji.y - emoji.size * 0.55));
+        emoji.ay = -top * Math.abs(Math.sin(modeTime * flapRate));
+        var flap = Math.floor(modeTime * flapRate / Math.PI);
+        if (flap !== emoji.landed) {
+          emoji.landed = flap;
+          if (flap > 0) {
+            for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCAB", emoji.x + s * emoji.size * 0.3, emoji.y + emoji.size * 0.4, s * shortSide * 0.12, -shortSide * 0.04, 0.5, 0.035 * scale);  // 💫
+            sound("boing", 3 + emoji.pitch, 0.15 * emoji.loud, panAt(emoji.x), 0, true);
           }
         }
       }
     },
     shy: {  // hides behind someone bigger and peeks out
-      fits: function (K) { return all(K.animals, K.faces, K.people); },
-      step: function (o, u, dt, t) {
-        if (u > 0.9 && !o.hid) {
-          o.hid = true;
-          var b = hideFrom(o);
-          hold(o, t, hide);
-          o.held.b = b;
-          o.held.side = b ? (o.x < b.x ? -1 : 1) : (o.x < W / 2 ? -1 : 1);
+      fits: function (KINDS) { return all(KINDS.animals, KINDS.faces, KINDS.people); },
+      step: function (emoji, modeTime, dt, t) {
+        if (modeTime > 0.9 && !emoji.hid) {
+          emoji.hid = true;
+          var shelter = hideFrom(emoji);
+          hold(emoji, t, hide);
+          emoji.held.b = shelter;
+          emoji.held.side = shelter ? (emoji.x < shelter.x ? -1 : 1) : (emoji.x < W / 2 ? -1 : 1);
         }
       }
     },
     musical: {  // 🎵 notes float up while it plays a little tune
-      fits: function (K) { return all(K.music, K.birds, K.people, some("🦗")); },
-      step: function (o, u, dt, t) {
-        var k = sizeOf(o);
-        o.ar = 0.12 * Math.sin(u * 4.4);
-        if (beats(o, u < 0.4 ? 0 : u < 3.6 ? 1 : 2) && u > 0.4) tune(o, [4, 5, 7, 5, 4, 2, 4], 0.22, 0.3);
-        if (every(o, 0.45, t, 0.4)) drift(pick(["\uD83C\uDFB5", "\uD83C\uDFB6"]), o.x + rand(-0.3, 0.3) * o.size, o.y - o.size * 0.4, rand(-0.06, 0.06) * shortSide, -shortSide * 0.18, 1.3, 0.04 * k, 0, 0);  // 🎵 🎶
+      fits: function (KINDS) { return all(KINDS.music, KINDS.birds, KINDS.people, some("🦗")); },
+      step: function (emoji, modeTime, dt, t) {
+        var scale = sizeOf(emoji);
+        emoji.ar = 0.12 * Math.sin(modeTime * 4.4);
+        if (beats(emoji, modeTime < 0.4 ? 0 : modeTime < 3.6 ? 1 : 2) && modeTime > 0.4) tune(emoji, [4, 5, 7, 5, 4, 2, 4], 0.22, 0.3);
+        if (every(emoji, 0.45, t, 0.4)) drift(pick(["\uD83C\uDFB5", "\uD83C\uDFB6"]), emoji.x + rand(-0.3, 0.3) * emoji.size, emoji.y - emoji.size * 0.4, rand(-0.06, 0.06) * shortSide, -shortSide * 0.18, 1.3, 0.04 * scale, 0, 0);  // 🎵 🎶
       }
     },
     lucky: {  // a trail of 🍀, and a 🪙 left behind as it goes
-      fits: function (K) { return all(K.animals, K.people, K.toys, some("🎩 👑 🧢 🎒 🔑 🗝️ 🧦 👟")); },
-      step: function (o, u, dt, t) {
-        if (every(o, 0.18, t)) drift("\uD83C\uDF40", o.x + rand(-0.2, 0.2) * o.size, o.y + o.size * 0.3, 0, shortSide * 0.03, 0.9, 0.03 * sizeOf(o), 0, -0.8);  // 🍀
+      fits: function (KINDS) { return all(KINDS.animals, KINDS.people, KINDS.toys, some("🎩 👑 🧢 🎒 🔑 🗝️ 🧦 👟")); },
+      step: function (emoji, modeTime, dt, t) {
+        if (every(emoji, 0.18, t)) drift("\uD83C\uDF40", emoji.x + rand(-0.2, 0.2) * emoji.size, emoji.y + emoji.size * 0.3, 0, shortSide * 0.03, 0.9, 0.03 * sizeOf(emoji), 0, -0.8);  // 🍀
       },
-      leave: function (o, t) {
+      leave: function (emoji, t) {
         var i = emojiIndex("\uD83E\uDE99");  // 🪙
         if (i < 0) return;
-        var p = popSmall(clamp(o.x, shortSide * 0.05, W - shortSide * 0.05), clamp(o.y, shortSide * 0.05, H - shortSide * 0.05), i, rand(-0.1, 0.1) * shortSide, -shortSide * 0.5, 3.5, shortSide * 0.07);
-        p.rot = 0;
-        p.step = function (p, t, dt) {
-          var floor = H - p.size * 0.5;
-          p.vy += shortSide * 2.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-          if (p.y > floor) {
-            p.y = floor; p.vx *= 0.6;
-            if (p.vy > shortSide * 0.2) { p.vy = -p.vy * 0.4; sound("glass", 9, 0.3, panAt(p.x), 0, true); } else p.vy = 0;
+        var small = popSmall(clamp(emoji.x, shortSide * 0.05, W - shortSide * 0.05), clamp(emoji.y, shortSide * 0.05, H - shortSide * 0.05), i, rand(-0.1, 0.1) * shortSide, -shortSide * 0.5, 3.5, shortSide * 0.07);
+        small.rot = 0;
+        small.step = function (thing, t, dt) {
+          var floor = H - thing.size * 0.5;
+          thing.vy += shortSide * 2.5 * dt; thing.x += thing.vx * dt; thing.y += thing.vy * dt;
+          if (thing.y > floor) {
+            thing.y = floor; thing.vx *= 0.6;
+            if (thing.vy > shortSide * 0.2) { thing.vy = -thing.vy * 0.4; sound("glass", 9, 0.3, panAt(thing.x), 0, true); } else thing.vy = 0;
           }
-          p.sx = p.vy ? Math.cos((t - p.born) * 12) : 1;  // it spins as it falls
-          return t - p.born < p.life;
+          thing.sx = thing.vy ? Math.cos((t - thing.born) * 12) : 1;  // it spins as it falls
+          return t - thing.born < thing.life;
         };
       }
     },
     giant: {  // twice the size, and the ground shakes when it stomps
       size: 1.7, pitch: -3,
-      fits: function (K) { return all(K.small, K.food, K.toys, K.balls); },
-      step: function (o, u, dt, t) {
-        if (!every(o, 1.4, t, 0.5)) return;
-        bigs.forEach(function (b) { if (within(o, b, shortSide * 0.8)) b.joltAt = t; });
-        o.joltAt = t;
-        for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCA8", o.x + s * o.size * 0.35, o.y + o.size * 0.4, s * shortSide * 0.2, 0, 0.5, 0.05);  // 💨
-        sound("thump", 0, 0.5 * o.loud, panAt(o.x), 0, true);
+      fits: function (KINDS) { return all(KINDS.small, KINDS.food, KINDS.toys, KINDS.balls); },
+      step: function (emoji, modeTime, dt, t) {
+        if (!every(emoji, 1.4, t, 0.5)) return;
+        bigs.forEach(function (other) { if (within(emoji, other, shortSide * 0.8)) other.joltAt = t; });
+        emoji.joltAt = t;
+        for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCA8", emoji.x + s * emoji.size * 0.35, emoji.y + emoji.size * 0.4, s * shortSide * 0.2, 0, 0.5, 0.05);  // 💨
+        sound("thump", 0, 0.5 * emoji.loud, panAt(emoji.x), 0, true);
       }
     },
     tiny: {  // half the size, with a higher voice
       size: 0.5, pitch: 4,
-      fits: function (K) { return all(K.huge, K.cars, K.boats, K.planes, K.buildings); },
-      step: function (o, u, dt, t) { if (every(o, 2.4, t, 1)) sound("twinkle", 9, 0.2 * o.loud, panAt(o.x), 0, true); }
+      fits: function (KINDS) { return all(KINDS.huge, KINDS.cars, KINDS.boats, KINDS.planes, KINDS.buildings); },
+      step: function (emoji, modeTime, dt, t) { if (every(emoji, 2.4, t, 1)) sound("twinkle", 9, 0.2 * emoji.loud, panAt(emoji.x), 0, true); }
     },
     hot: {  // ♨️ steam rises, and frozen emoji nearby thaw
-      fits: function (K) { return K.hot; },
-      step: function (o, u, dt, t) {
-        o.as = 1 + 0.015 * Math.sin(u * 8);
-        if (!every(o, 0.3, t)) return;
-        drift("\u2668\uFE0F", o.x + rand(-0.25, 0.25) * o.size, o.y - o.size * 0.35, rand(-0.03, 0.03) * shortSide, -shortSide * 0.15, 1.1, 0.035 * sizeOf(o), 0, 0.5);  // ♨️
-        bigs.forEach(function (b) { if (b.held && b.adj === ADJECTIVES.frozen && within(o, b, (o.size + b.size) * 0.9)) b.thawAt = t; });
+      fits: function (KINDS) { return KINDS.hot; },
+      step: function (emoji, modeTime, dt, t) {
+        emoji.as = 1 + 0.015 * Math.sin(modeTime * 8);
+        if (!every(emoji, 0.3, t)) return;
+        drift("\u2668\uFE0F", emoji.x + rand(-0.25, 0.25) * emoji.size, emoji.y - emoji.size * 0.35, rand(-0.03, 0.03) * shortSide, -shortSide * 0.15, 1.1, 0.035 * sizeOf(emoji), 0, 0.5);  // ♨️
+        bigs.forEach(function (other) { if (other.held && other.adj === ADJECTIVES.frozen && within(emoji, other, (emoji.size + other.size) * 0.9)) other.thawAt = t; });
       }
     },
     stinky: {  // 💨 follows it about, and faces close by squirm 😖 and turn away
-      fits: function (K) { return some("🦨 🧀 🧦 🗑️ 💩 🧄 🧅 🐟 🥚 🥾 👟 🚽 🐷 🐖 🐗 🐐 🦡"); },
-      step: function (o, u, dt, t) {
-        if (every(o, 0.35, t)) drift("\uD83D\uDCA8", o.x + rand(-0.3, 0.3) * o.size, o.y + o.size * 0.2, rand(-0.06, 0.06) * shortSide, -shortSide * 0.04, 1, 0.04 * sizeOf(o), 0, 0.3);  // 💨
-        bigs.forEach(function (b) {
-          if (!within(o, b, shortSide * 0.45) || !ADJECTIVE_NOSES.has(b.i) || t < (b.yuckAt || 0) + 3) return;
-          var away = b.x < o.x ? -1 : 1;
-          b.yuckAt = t; poke(b); puff(b, "\uD83D\uDE16", 1);  // 😖
-          b.x += away * shortSide * 0.04;
-          if (b.act) b.face = away; else b.x0 += away * shortSide * 0.04;
+      fits: function (KINDS) { return some("🦨 🧀 🧦 🗑️ 💩 🧄 🧅 🐟 🥚 🥾 👟 🚽 🐷 🐖 🐗 🐐 🦡"); },
+      step: function (emoji, modeTime, dt, t) {
+        if (every(emoji, 0.35, t)) drift("\uD83D\uDCA8", emoji.x + rand(-0.3, 0.3) * emoji.size, emoji.y + emoji.size * 0.2, rand(-0.06, 0.06) * shortSide, -shortSide * 0.04, 1, 0.04 * sizeOf(emoji), 0, 0.3);  // 💨
+        bigs.forEach(function (other) {
+          if (!within(emoji, other, shortSide * 0.45) || !ADJECTIVE_NOSES.has(other.i) || t < (other.yuckAt || 0) + 3) return;
+          var away = other.x < emoji.x ? -1 : 1;
+          other.yuckAt = t; poke(other); puff(other, "\uD83D\uDE16", 1);  // 😖
+          other.x += away * shortSide * 0.04;
+          if (other.act) other.face = away; else other.x0 += away * shortSide * 0.04;
         });
       }
     },
     loving: {  // 💕 float over to the nearest emoji of its kind
-      fits: function (K) { return but(all(K.animals, K.people, K.faces), "😤 💩"); },
-      step: function (o, u, dt, t) {
-        if (!every(o, 0.8, t, 0.3)) return;
-        var i = emojiIndex("\uD83D\uDC95"), to = kinOf(o), x0 = o.x, y0 = o.y - o.size * 0.3;  // 💕
+      fits: function (KINDS) { return but(all(KINDS.animals, KINDS.people, KINDS.faces), "😤 💩"); },
+      step: function (emoji, modeTime, dt, t) {
+        if (!every(emoji, 0.8, t, 0.3)) return;
+        var i = emojiIndex("\uD83D\uDC95"), to = kinOf(emoji), x0 = emoji.x, y0 = emoji.y - emoji.size * 0.3;  // 💕
         if (i < 0) return;
-        var p = popSmall(x0, y0, i, 0, 0, 1.2, shortSide * 0.05 * sizeOf(o));
-        p.rot = 0;
-        p.step = function (p, t) {
-          var f = (t - p.born) / 1.2, live = to && !to.gone && !to.end;
+        var small = popSmall(x0, y0, i, 0, 0, 1.2, shortSide * 0.05 * sizeOf(emoji));
+        small.rot = 0;
+        small.step = function (thing, t) {
+          var progress = (t - thing.born) / 1.2, live = to && !to.gone && !to.end;
           var x1 = live ? to.x : x0, y1 = live ? to.y - to.size * 0.3 : y0 - shortSide * 0.3;
-          p.x = x0 + (x1 - x0) * f; p.y = y0 + (y1 - y0) * f - Math.sin(f * Math.PI) * shortSide * 0.08;
-          if (f >= 1 && live && !p.hit) { p.hit = true; poke(to); }
-          return f < 1;
+          thing.x = x0 + (x1 - x0) * progress; thing.y = y0 + (y1 - y0) * progress - Math.sin(progress * Math.PI) * shortSide * 0.08;
+          if (progress >= 1 && live && !thing.hit) { thing.hit = true; poke(to); }
+          return progress < 1;
         };
       }
     },
     rainy: {  // a little 🌧️ follows overhead, dripping 💧, and plants grow
-      fits: function (K) { return all(K.plants, K.faces, some("☂️ ☔ 🌂 🐸 🐌 🦆 🪿")); },
-      start: function (o) {
-        o.cloud = tag(o, "\uD83C\uDF27\uFE0F", o.size * 0.55, function (p, o, t) {  // 🌧️
-          p.x = o.x + Math.sin(t * 1.3) * o.size * 0.05; p.y = Math.max(p.size * 0.5, o.y - o.size * 0.85);
+      fits: function (KINDS) { return all(KINDS.plants, KINDS.faces, some("☂️ ☔ 🌂 🐸 🐌 🦆 🪿")); },
+      start: function (emoji) {
+        emoji.cloud = tag(emoji, "\uD83C\uDF27\uFE0F", emoji.size * 0.55, function (tag, emoji, t) {  // 🌧️
+          tag.x = emoji.x + Math.sin(t * 1.3) * emoji.size * 0.05; tag.y = Math.max(tag.size * 0.5, emoji.y - emoji.size * 0.85);
         });
       },
-      step: function (o, u, dt, t) {
-        var c = o.cloud;
-        if (ADJECTIVE_PLANTS.has(o.i)) o.as = 1 + Math.min(0.3, u * 0.05);
-        if (c && !c.gone && every(o, 0.2, t)) drift("\uD83D\uDCA7", c.x + rand(-0.3, 0.3) * c.size, c.y + c.size * 0.3, 0, shortSide * 0.2, 0.7, 0.025 * sizeOf(o), 1.5, -0.3);  // 💧
+      step: function (emoji, modeTime, dt, t) {
+        var cloud = emoji.cloud;
+        if (ADJECTIVE_PLANTS.has(emoji.i)) emoji.as = 1 + Math.min(0.3, modeTime * 0.05);
+        if (cloud && !cloud.gone && every(emoji, 0.2, t)) drift("\uD83D\uDCA7", cloud.x + rand(-0.3, 0.3) * cloud.size, cloud.y + cloud.size * 0.3, 0, shortSide * 0.2, 0.7, 0.025 * sizeOf(emoji), 1.5, -0.3);  // 💧
       }
     },
     ghostly: {  // see-through, drifting over the others, trailing 🌫️
-      fits: function (K) { return all(K.faces, K.animals, some("🎃 🕯️ 🏰")); },
-      step: function (o, u, dt, t) {
-        o.aa = 0.4 + 0.15 * Math.sin(u * 2.5);
-        o.ay = Math.sin(u * 1.7) * o.size * 0.06;
-        o.top = true;
-        if (every(o, 0.6, t)) drift("\uD83C\uDF2B\uFE0F", o.x + rand(-0.3, 0.3) * o.size, o.y + o.size * 0.3, rand(-0.04, 0.04) * shortSide, shortSide * 0.02, 1.4, 0.05 * sizeOf(o), 0, 0.4);  // 🌫️
+      fits: function (KINDS) { return all(KINDS.faces, KINDS.animals, some("🎃 🕯️ 🏰")); },
+      step: function (emoji, modeTime, dt, t) {
+        emoji.aa = 0.4 + 0.15 * Math.sin(modeTime * 2.5);
+        emoji.ay = Math.sin(modeTime * 1.7) * emoji.size * 0.06;
+        emoji.top = true;
+        if (every(emoji, 0.6, t)) drift("\uD83C\uDF2B\uFE0F", emoji.x + rand(-0.3, 0.3) * emoji.size, emoji.y + emoji.size * 0.3, rand(-0.04, 0.04) * shortSide, shortSide * 0.02, 1.4, 0.05 * sizeOf(emoji), 0, 0.4);  // 🌫️
       }
     },
     grumpy: {  // stomps about, and 💢 shows when anyone bumps it
       pitch: -2,
-      fits: function (K) { return but(all(K.faces, K.animals, K.people), "😇 🥰 😍 🤩 😘 😗 ☺️ 😚 😙 🥲"); },
-      step: function (o, u, dt, t) {
-        var k = sizeOf(o), ph = (u + 1.2) % 1.8;
-        o.ay = ph < 0.25 ? -Math.sin(ph / 0.25 * Math.PI) * o.size * 0.08 : 0;
-        if (beats(o, Math.floor((u + 0.95) / 1.8)) && u > 0.5) {
-          for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCA8", o.x + s * o.size * 0.3, o.y + o.size * 0.4, s * shortSide * 0.12, 0, 0.4, 0.035 * k);  // 💨
-          sound("block", 0, 0.3 * o.loud, panAt(o.x), 0, true);
+      fits: function (KINDS) { return but(all(KINDS.faces, KINDS.animals, KINDS.people), "😇 🥰 😍 🤩 😘 😗 ☺️ 😚 😙 🥲"); },
+      step: function (emoji, modeTime, dt, t) {
+        var scale = sizeOf(emoji), phase = (modeTime + 1.2) % 1.8;
+        emoji.ay = phase < 0.25 ? -Math.sin(phase / 0.25 * Math.PI) * emoji.size * 0.08 : 0;
+        if (beats(emoji, Math.floor((modeTime + 0.95) / 1.8)) && modeTime > 0.5) {
+          for (var s = -1; s <= 1; s += 2) drift("\uD83D\uDCA8", emoji.x + s * emoji.size * 0.3, emoji.y + emoji.size * 0.4, s * shortSide * 0.12, 0, 0.4, 0.035 * scale);  // 💨
+          sound("block", 0, 0.3 * emoji.loud, panAt(emoji.x), 0, true);
         }
-        var bumped = bigs.some(function (b) { return within(o, b, (o.size + b.size) * 0.42); });
-        if ((bumped && t > (o.grrAt || 0) + 1.5) || (!o.grrAt && u > 2.5)) {
-          o.grrAt = t; poke(o);
-          drift("\uD83D\uDCA2", o.x + o.size * 0.32, o.y - o.size * 0.4, 0, -shortSide * 0.05, 0.9, 0.05 * k, 0, 0.2);  // 💢
-          sound("block", 1 + o.pitch, 0.35 * o.loud, panAt(o.x), 0, true);
+        var bumped = bigs.some(function (other) { return within(emoji, other, (emoji.size + other.size) * 0.42); });
+        if ((bumped && t > (emoji.grrAt || 0) + 1.5) || (!emoji.grrAt && modeTime > 2.5)) {
+          emoji.grrAt = t; poke(emoji);
+          drift("\uD83D\uDCA2", emoji.x + emoji.size * 0.32, emoji.y - emoji.size * 0.4, 0, -shortSide * 0.05, 0.9, 0.05 * scale, 0, 0.2);  // 💢
+          sound("block", 1 + emoji.pitch, 0.35 * emoji.loud, panAt(emoji.x), 0, true);
         }
       }
     },
     magnetic: {  // pulls emoji of its own group closer, with a 🧲 going round it
-      fits: function (K) { return all(K.metal, K.cars); },
-      start: function (o) {
-        tag(o, "\uD83E\uDDF2", o.size * 0.3, function (p, o, t) {  // 🧲
-          var a = (t - o.t0) * 2.2;
-          p.x = o.x + Math.cos(a) * o.size * 0.62; p.y = o.y + Math.sin(a) * o.size * 0.62; p.rot = a + Math.PI / 2;
+      fits: function (KINDS) { return all(KINDS.metal, KINDS.cars); },
+      start: function (emoji) {
+        tag(emoji, "\uD83E\uDDF2", emoji.size * 0.3, function (tag, emoji, t) {  // 🧲
+          var angle = (t - emoji.t0) * 2.2;
+          tag.x = emoji.x + Math.cos(angle) * emoji.size * 0.62; tag.y = emoji.y + Math.sin(angle) * emoji.size * 0.62; tag.rot = angle + Math.PI / 2;
         });
       },
-      step: function (o, u, dt, t) {
-        o.ar = 0.2 * Math.sin(u * 2);
-        bigs.forEach(function (b) {
-          if (!within(o, b, shortSide * 0.7) || b.g !== o.g || b.held) return;
-          var dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy);
-          if (d < (o.size + b.size) * 0.45) return;
-          var m = shortSide * 0.12 * dt / d;
-          b.x += dx * m; b.y += dy * m;
-          if (!b.act) { b.x0 += dx * m; b.y0 += dy * m; b.ground += dy * m; }
+      step: function (emoji, modeTime, dt, t) {
+        emoji.ar = 0.2 * Math.sin(modeTime * 2);
+        bigs.forEach(function (other) {
+          if (!within(emoji, other, shortSide * 0.7) || other.g !== emoji.g || other.held) return;
+          var dx = emoji.x - other.x, dy = emoji.y - other.y, distance = Math.hypot(dx, dy);
+          if (distance < (emoji.size + other.size) * 0.45) return;
+          var stepSize = shortSide * 0.12 * dt / distance;
+          other.x += dx * stepSize; other.y += dy * stepSize;
+          if (!other.act) { other.x0 += dx * stepSize; other.y0 += dy * stepSize; other.ground += dy * stepSize; }
         });
-        smalls.forEach(function (p) {
-          if (p.gone || p.step || p.show || p.heldBy || groupOf(p.i) !== o.g) return;
-          var dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy);
-          if (d > shortSide * 0.7 || d < o.size * 0.5) return;
-          var m = shortSide * 0.35 * dt / d;
-          p.x += dx * m; p.y += dy * m;
+        smalls.forEach(function (small) {
+          if (small.gone || small.step || small.show || small.heldBy || groupOf(small.i) !== emoji.g) return;
+          var dx = emoji.x - small.x, dy = emoji.y - small.y, distance = Math.hypot(dx, dy);
+          if (distance > shortSide * 0.7 || distance < emoji.size * 0.5) return;
+          var stepSize = shortSide * 0.35 * dt / distance;
+          small.x += dx * stepSize; small.y += dy * stepSize;
         });
       }
     }
@@ -7112,15 +7112,15 @@
   var adjectiveOf = null, ADJECTIVE_FOOD, ADJECTIVE_PEOPLE, ADJECTIVE_MEAT, ADJECTIVE_FISH, ADJECTIVE_NOSES, ADJECTIVE_PLANTS;
   function adjectiveFits(i) {
     if (!adjectiveOf) {
-      var K = kinds();
+      var KINDS = kinds();
       adjectiveOf = {};
       Object.keys(ADJECTIVES).forEach(function (name) {
         ADJECTIVES[name].name = name;
-        new Set(ADJECTIVES[name].fits(K)).forEach(function (j) { (adjectiveOf[j] = adjectiveOf[j] || []).push(name); });
+        new Set(ADJECTIVES[name].fits(KINDS)).forEach(function (j) { (adjectiveOf[j] = adjectiveOf[j] || []).push(name); });
       });
-      ADJECTIVE_FOOD = new Set(K.food); ADJECTIVE_PEOPLE = new Set(K.people); ADJECTIVE_PLANTS = new Set(K.plants);
+      ADJECTIVE_FOOD = new Set(KINDS.food); ADJECTIVE_PEOPLE = new Set(KINDS.people); ADJECTIVE_PLANTS = new Set(KINDS.plants);
       ADJECTIVE_MEAT = new Set(some(MEAT)); ADJECTIVE_FISH = new Set(some(FISHERS));
-      ADJECTIVE_NOSES = new Set(all(K.faces, K.people, K.animals));
+      ADJECTIVE_NOSES = new Set(all(KINDS.faces, KINDS.people, KINDS.animals));
     }
     return adjectiveOf[i] || [];
   }
