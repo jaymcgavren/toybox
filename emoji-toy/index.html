@@ -487,15 +487,15 @@
   // Only the newest groups stay, so the screen is easy to follow.
   // One that's being played with joins the newest group, along with what it
   // carries and brought, so it stays.
-  function renew(o) {
-    o.group = newest;
-    smalls.forEach(function (p) { if ((p.heldBy === o || p.owner === o || p.tagOf === o) && !p.leaveAt) p.group = newest; });
+  function renew(emoji) {
+    emoji.group = newest;
+    smalls.forEach(function (small) { if ((small.heldBy === emoji || small.owner === emoji || small.tagOf === emoji) && !small.leaveAt) small.group = newest; });
   }
   function clearOld() {
     var now = clock();
-    bigs.forEach(function (o) { if (o.grab) renew(o); });  // not one a finger is holding
-    bigs.forEach(function (o) { if (o.group < newest - OLD_GROUPS && !o.end) o.end = now; });
-    smalls.forEach(function (o) { if (o.group < newest - OLD_GROUPS && !o.leaveAt) o.leaveAt = now + LEAVE; });
+    bigs.forEach(function (emoji) { if (emoji.grab) renew(emoji); });  // not one a finger is holding
+    bigs.forEach(function (emoji) { if (emoji.group < newest - OLD_GROUPS && !emoji.end) emoji.end = now; });
+    smalls.forEach(function (small) { if (small.group < newest - OLD_GROUPS && !small.leaveAt) small.leaveAt = now + LEAVE; });
   }
 
   // ---- A tap ----
@@ -7134,55 +7134,55 @@
   //  A tap on an emoji already on the screen plays with it, instead of
   //  popping a new one. A tap on empty space still pops a new one.
   // ==================================================================
-  function seenAt(o) {  // where o is drawn, which can be off its x and y while it hops or leans
-    var x = o.x, y = o.y;
-    if (o.act) { x += o.dx || 0; y += (1 - (o.sy || 1)) * o.size * 0.45 - (o.lift || 0); }
-    if (o.adj) { x += o.ax; y += o.ay; }
+  function seenAt(emoji) {  // where o is drawn, which can be off its x and y while it hops or leans
+    var x = emoji.x, y = emoji.y;
+    if (emoji.act) { x += emoji.dx || 0; y += (1 - (emoji.sy || 1)) * emoji.size * 0.45 - (emoji.lift || 0); }
+    if (emoji.adj) { x += emoji.ax; y += emoji.ay; }
     return { x: x, y: y };
   }
-  function reachOf(o) {  // how far from its middle a finger still touches it
-    return o.size * 0.42 * (MOVES[o.move] ? Math.abs(o.ms) : 1) * (o.adj ? o.as : 1) * (o.puff || 1);
+  function reachOf(emoji) {  // how far from its middle a finger still touches it
+    return emoji.size * 0.42 * (MOVES[emoji.move] ? Math.abs(emoji.ms) : 1) * (emoji.adj ? emoji.as : 1) * (emoji.puff || 1);
   }
   function bigAt(x, y) {  // the emoji on top at this spot, if any, in the order they're drawn
-    var order = bigs.filter(function (o) { return o.under; }).concat(
-      bigs.filter(function (o) { return !o.under && !o.top; }), bigs.filter(function (o) { return o.top; }));
+    var order = bigs.filter(function (other) { return other.under; }).concat(
+      bigs.filter(function (other) { return !other.under && !other.top; }), bigs.filter(function (other) { return other.top; }));
     for (var k = order.length - 1; k >= 0; k--) {
-      var o = order[k], p = seenAt(o);
-      if (!o.end && Math.hypot(p.x - x, p.y - y) < reachOf(o)) return o;
+      var emoji = order[k], seen = seenAt(emoji);
+      if (!emoji.end && Math.hypot(seen.x - x, seen.y - y) < reachOf(emoji)) return emoji;
     }
     return null;
   }
   // A tap on it: it wobbles, hops, says its sound and gets on with what
   // it's doing. Playing with it keeps it about a little longer.
-  function play(o) {
-    var t = clock(), step = stepAt(o.y) + (o.pitch || 0), pan = panAt(o.x);
-    o.pokeAt = t; o.hopAt = t; o.loud = 1;
-    o.life = Math.max(o.life, t - o.born + 3);
-    renew(o);
-    if (o.act && o.mode === "hello") o.modeAt -= 0.5;  // done saying hello sooner
+  function play(emoji) {
+    var t = clock(), step = stepAt(emoji.y) + (emoji.pitch || 0), pan = panAt(emoji.x);
+    emoji.pokeAt = t; emoji.hopAt = t; emoji.loud = 1;
+    emoji.life = Math.max(emoji.life, t - emoji.born + 3);
+    renew(emoji);
+    if (emoji.act && emoji.mode === "hello") emoji.modeAt -= 0.5;  // done saying hello sooner
     function hear() {
-      sound(o.act ? o.act.voice : o.g.voice, step, 1, pan, 0);
+      sound(emoji.act ? emoji.act.voice : emoji.g.voice, step, 1, pan, 0);
       sound("twinkle", randInt(4, 9), FRIEND_LEVEL, pan, 0.06, true);
     }
     if (audioContext && !audioOn()) { waiting = { go: hear, at: performance.now() }; wakeAudio(); }
     else hear();
   }
-  function voiceOf(o) { return o.act ? o.act.voice : o.g.voice; }
-  function curious(o) {  // animals and people come to a resting hand; plants, flowers and things keep away
-    var f = FAMILIES[ALL[o.i].fam], first = ALL[f.items[0]].e;
-    return f.group === "people-body" || (f.group === "animals-nature" && first !== "\uD83D\uDC90" && first !== "\uD83C\uDF31");  // not 💐 or 🌱
+  function voiceOf(emoji) { return emoji.act ? emoji.act.voice : emoji.g.voice; }
+  function curious(emoji) {  // animals and people come to a resting hand; plants, flowers and things keep away
+    var family = FAMILIES[ALL[emoji.i].fam], first = ALL[family.items[0]].e;
+    return family.group === "people-body" || (family.group === "animals-nature" && first !== "\uD83D\uDC90" && first !== "\uD83C\uDF31");  // not 💐 or 🌱
   }
 
   // ---- Looking at a newcomer ----
   // When an emoji pops, the others of its group turn to see it and give
   // a little hop, the nearest first.
-  function lookAt(o, t) {
-    bigs.forEach(function (b) {
-      if (b.end || b.g !== o.g || b.grab) return;
-      var dx = o.x - b.x, d = Math.hypot(dx, o.y - b.y);
-      b.lookAt = b.hopAt = t + 0.1 + d / shortSide * 0.15;
-      b.lookDir = dx > 0 ? 1 : -1;
-      if (b.act && Math.abs(dx) > shortSide * 0.02) b.face = b.lookDir;
+  function lookAt(emoji, t) {
+    bigs.forEach(function (other) {
+      if (other.end || other.g !== emoji.g || other.grab) return;
+      var dx = emoji.x - other.x, distance = Math.hypot(dx, emoji.y - other.y);
+      other.lookAt = other.hopAt = t + 0.1 + distance / shortSide * 0.15;
+      other.lookDir = dx > 0 ? 1 : -1;
+      if (other.act && Math.abs(dx) > shortSide * 0.02) other.face = other.lookDir;
     });
   }
 
@@ -7190,363 +7190,363 @@
   // Moving o also moves the points its move or act goes by, so it carries
   // on from its new place instead of springing back.
   var ANCHORS = [["x0", "y0"], ["x1", "y1"], ["cx", "cy"], ["px", "py"], ["hx", "hy"]];
-  function shove(o, dx, dy) {
-    o.x += dx; o.y += dy;
-    ANCHORS.forEach(function (a) { if (o[a[0]] !== undefined) { o[a[0]] += dx; o[a[1]] += dy; } });
-    if (o.move === "hop") o.ground += dy;
-    if (o.held) { o.held.x += dx; o.held.y += dy; }
+  function shove(emoji, dx, dy) {
+    emoji.x += dx; emoji.y += dy;
+    ANCHORS.forEach(function (anchor) { if (emoji[anchor[0]] !== undefined) { emoji[anchor[0]] += dx; emoji[anchor[1]] += dy; } });
+    if (emoji.move === "hop") emoji.ground += dy;
+    if (emoji.held) { emoji.held.x += dx; emoji.held.y += dy; }
   }
-  function track(o, dt) {  // how fast it's going, smoothed, from where it was last frame
-    if (o.lx !== undefined && dt > 0) {
-      var k = Math.min(1, dt * 12), top = shortSide * 4;
-      o.vxs += (clamp((o.x - o.lx) / dt, -top, top) - o.vxs) * k;
-      o.vys += (clamp((o.y - o.ly) / dt, -top, top) - o.vys) * k;
-    } else o.vxs = o.vys = 0;
-    o.lx = o.x; o.ly = o.y;
+  function track(emoji, dt) {  // how fast it's going, smoothed, from where it was last frame
+    if (emoji.lx !== undefined && dt > 0) {
+      var blend = Math.min(1, dt * 12), top = shortSide * 4;
+      emoji.vxs += (clamp((emoji.x - emoji.lx) / dt, -top, top) - emoji.vxs) * blend;
+      emoji.vys += (clamp((emoji.y - emoji.ly) / dt, -top, top) - emoji.vys) * blend;
+    } else emoji.vxs = emoji.vys = 0;
+    emoji.lx = emoji.x; emoji.ly = emoji.y;
   }
   // Knocked along by a bump (or a throw), slowing down, off the edges.
-  function glide(o, dt, s) {
-    var g = o.glide, r = s * 0.45, k = Math.exp(-2.2 * dt), hit = false;
-    shove(o, g.vx * dt, g.vy * dt);
-    o.whirl = (o.whirl || 0) + g.spin * dt;
-    if ((o.x < r && g.vx < 0) || (o.x > W - r && g.vx > 0)) { g.vx = -g.vx * 0.6; hit = true; }
-    if ((o.y < r && g.vy < 0) || (o.y > H - r && g.vy > 0)) { g.vy = -g.vy * 0.6; hit = true; }
-    shove(o, clamp(o.x, r, W - r) - o.x, clamp(o.y, r, H - r) - o.y);
-    if (hit && Math.hypot(g.vx, g.vy) > shortSide * 0.3) { o.pokeAt = clock(); sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0), 0.3 * o.loud, panAt(o.x), 0, true); }
-    g.vx *= k; g.vy *= k; g.spin *= k;
-    if (Math.hypot(g.vx, g.vy) < shortSide * 0.04) o.glide = null;
+  function glide(emoji, dt, size) {
+    var glide = emoji.glide, radius = size * 0.45, decay = Math.exp(-2.2 * dt), hit = false;
+    shove(emoji, glide.vx * dt, glide.vy * dt);
+    emoji.whirl = (emoji.whirl || 0) + glide.spin * dt;
+    if ((emoji.x < radius && glide.vx < 0) || (emoji.x > W - radius && glide.vx > 0)) { glide.vx = -glide.vx * 0.6; hit = true; }
+    if ((emoji.y < radius && glide.vy < 0) || (emoji.y > H - radius && glide.vy > 0)) { glide.vy = -glide.vy * 0.6; hit = true; }
+    shove(emoji, clamp(emoji.x, radius, W - radius) - emoji.x, clamp(emoji.y, radius, H - radius) - emoji.y);
+    if (hit && Math.hypot(glide.vx, glide.vy) > shortSide * 0.3) { emoji.pokeAt = clock(); sound(voiceOf(emoji), stepAt(emoji.y) + (emoji.pitch || 0), 0.3 * emoji.loud, panAt(emoji.x), 0, true); }
+    glide.vx *= decay; glide.vy *= decay; glide.spin *= decay;
+    if (Math.hypot(glide.vx, glide.vy) < shortSide * 0.04) emoji.glide = null;
   }
-  function bump(o, p, nx, ny, closing, t) {  // o and p meet, going n from o to p
-    var mo = o.size * o.size, mp = p.size * p.size, j = Math.min(closing, shortSide * 2) * 1.5;
-    [[o, -mp / (mo + mp)], [p, mo / (mo + mp)]].forEach(function (q) {
-      var b = q[0], g = b.glide || { vx: 0, vy: 0, spin: 0 }, v;
-      b.bumpAt = b.pokeAt = t;
-      if (b.grab) return;  // a finger holds it still
-      g.vx += nx * j * q[1]; g.vy += ny * j * q[1]; g.spin += q[1] * rand(2, 5) * (Math.random() < 0.5 ? -1 : 1);
-      v = Math.hypot(g.vx, g.vy);
-      if (v > shortSide * 2) { g.vx *= shortSide * 2 / v; g.vy *= shortSide * 2 / v; }
-      b.glide = g;
+  function bump(emoji, other, normalX, normalY, closing, t) {  // o and p meet, going n from o to p
+    var massOfFirst = emoji.size * emoji.size, massOfSecond = other.size * other.size, j = Math.min(closing, shortSide * 2) * 1.5;
+    [[emoji, -massOfSecond / (massOfFirst + massOfSecond)], [other, massOfFirst / (massOfFirst + massOfSecond)]].forEach(function (pair) {
+      var body = pair[0], glide = body.glide || { vx: 0, vy: 0, spin: 0 }, distance;
+      body.bumpAt = body.pokeAt = t;
+      if (body.grab) return;  // a finger holds it still
+      glide.vx += normalX * j * pair[1]; glide.vy += normalY * j * pair[1]; glide.spin += pair[1] * rand(2, 5) * (Math.random() < 0.5 ? -1 : 1);
+      distance = Math.hypot(glide.vx, glide.vy);
+      if (distance > shortSide * 2) { glide.vx *= shortSide * 2 / distance; glide.vy *= shortSide * 2 / distance; }
+      body.glide = glide;
     });
-    sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0), 0.4 * o.loud, panAt(o.x), 0, true);
-    sound(voiceOf(p), stepAt(p.y) + (p.pitch || 0), 0.4 * p.loud, panAt(p.x), 0.07, true);
-    drift("\uD83D\uDCAB", (o.x + p.x) / 2, (o.y + p.y) / 2, 0, -shortSide * 0.12, 0.6, 0.05);  // 💫
+    sound(voiceOf(emoji), stepAt(emoji.y) + (emoji.pitch || 0), 0.4 * emoji.loud, panAt(emoji.x), 0, true);
+    sound(voiceOf(other), stepAt(other.y) + (other.pitch || 0), 0.4 * other.loud, panAt(other.x), 0.07, true);
+    drift("\uD83D\uDCAB", (emoji.x + other.x) / 2, (emoji.y + other.y) / 2, 0, -shortSide * 0.12, 0.6, 0.05);  // 💫
   }
   // ---- Carried by a finger, and thrown ----
   // A finger that lands on an emoji holds it. Its own move or act waits
   // while it's carried, and goes on from wherever it's let go. Let go
   // while moving, it flies off and slows down.
-  function grab(h, o) {
-    var p = seenAt(o);
-    h.grab = o; h.ox = p.x - h.x; h.oy = p.y - h.y; h.trail = [{ x: h.x, y: h.y, at: h.since }];
-    h.sx = h.x; h.sy = h.y; h.stillAt = h.since; h.blowing = false;
-    o.grab = h; o.glide = null;
+  function grab(hand, emoji) {
+    var seen = seenAt(emoji);
+    hand.grab = emoji; hand.ox = seen.x - hand.x; hand.oy = seen.y - hand.y; hand.trail = [{ x: hand.x, y: hand.y, at: hand.since }];
+    hand.sx = hand.x; hand.sy = hand.y; hand.stillAt = hand.since; hand.blowing = false;
+    emoji.grab = hand; emoji.glide = null;
   }
-  function carry(o, t, dt) {  // instead of its own move, while a finger holds it
-    var h = o.grab;
-    o.born += dt;  // its clocks wait, so it doesn't age while it's held
-    if (o.act) { o.modeAt += dt; o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1; o.under = o.top = false; }
-    if (o.held) o.held.at += dt;
-    var k = Math.min(1, dt * 25);
-    shove(o, (h.x + h.ox - o.x) * k, (h.y + h.oy - o.y) * k);
-    o.whirl = (o.whirl || 0) * Math.exp(-dt * 6);
+  function carry(emoji, t, dt) {  // instead of its own move, while a finger holds it
+    var grab = emoji.grab;
+    emoji.born += dt;  // its clocks wait, so it doesn't age while it's held
+    if (emoji.act) { emoji.modeAt += dt; emoji.lift = emoji.dx = emoji.rot = 0; emoji.sx = emoji.sy = 1; emoji.under = emoji.top = false; }
+    if (emoji.held) emoji.held.at += dt;
+    var blend = Math.min(1, dt * 25);
+    shove(emoji, (grab.x + grab.ox - emoji.x) * blend, (grab.y + grab.oy - emoji.y) * blend);
+    emoji.whirl = (emoji.whirl || 0) * Math.exp(-dt * 6);
     // Held still, it starts to blow up like a balloon. Moving the finger stops it.
-    if (Math.hypot(h.x - h.sx, h.y - h.sy) > shortSide * 0.04) { h.sx = h.x; h.sy = h.y; h.stillAt = t * 1000; h.blowing = false; }
-    else if (t * 1000 - h.stillAt > BLOW_MS) h.blowing = true;
-    if (h.blowing) inflate(o, t, dt);
+    if (Math.hypot(grab.x - grab.sx, grab.y - grab.sy) > shortSide * 0.04) { grab.sx = grab.x; grab.sy = grab.y; grab.stillAt = t * 1000; grab.blowing = false; }
+    else if (t * 1000 - grab.stillAt > BLOW_MS) grab.blowing = true;
+    if (grab.blowing) inflate(emoji, t, dt);
   }
 
   // ---- Blown up like a balloon ----
-  function inflate(o, t, dt) {
-    o.puff = Math.min(BLOW_MAX, (o.puff || 1) + dt * 0.75);
-    var k = (o.puff - 1) / (BLOW_MAX - 1), n = Math.floor(k * 10);
-    if (n !== o.puffN) { o.puffN = n; sound("twinkle", n, 0.3, panAt(o.x), 0, true); }  // higher and higher
-    o.whirl = 0.12 * k * k * Math.sin(t * 40);  // trembles as it gets near
-    if (o.puff >= BLOW_MAX) blowUp(o, t);
+  function inflate(emoji, t, dt) {
+    emoji.puff = Math.min(BLOW_MAX, (emoji.puff || 1) + dt * 0.75);
+    var blown = (emoji.puff - 1) / (BLOW_MAX - 1), notch = Math.floor(blown * 10);
+    if (notch !== emoji.puffN) { emoji.puffN = notch; sound("twinkle", notch, 0.3, panAt(emoji.x), 0, true); }  // higher and higher
+    emoji.whirl = 0.12 * blown * blown * Math.sin(t * 40);  // trembles as it gets near
+    if (emoji.puff >= BLOW_MAX) blowUp(emoji, t);
   }
-  function blowUp(o, t) {  // too big: it pops in a burst of its family
-    var f = ALL[o.i].fam, p = seenAt(o), pan = panAt(p.x), n = 10;
-    for (var k = 0; k < n; k++) {
-      var j = draw(f, false);
+  function blowUp(emoji, t) {  // too big: it pops in a burst of its family
+    var family = ALL[emoji.i].fam, seen = seenAt(emoji), pan = panAt(seen.x), count = 10;
+    for (var k = 0; k < count; k++) {
+      var j = draw(family, false);
       if (j < 0) break;
-      var a = k / n * TAU + rand(-0.2, 0.2), sp = shortSide * rand(1.1, 1.6);
-      popSmall(p.x, p.y, j, Math.cos(a) * sp, Math.sin(a) * sp, rand(2, 2.8));
+      var angle = k / count * TAU + rand(-0.2, 0.2), speed = shortSide * rand(1.1, 1.6);
+      popSmall(seen.x, seen.y, j, Math.cos(angle) * speed, Math.sin(angle) * speed, rand(2, 2.8));
     }
-    sparkle(p.x, p.y, o.g.dot, 24);
-    drift("\uD83D\uDCA5", p.x, p.y, 0, 0, 0.5, 0.2, 0, 0.5);  // 💥
+    sparkle(seen.x, seen.y, emoji.g.dot, 24);
+    drift("\uD83D\uDCA5", seen.x, seen.y, 0, 0, 0.5, 0.2, 0, 0.5);  // 💥
     sound("pop", 0, 1, pan, 0);
-    sound(voiceOf(o), stepAt(p.y) + (o.pitch || 0), 0.8, pan, 0.05, true);
+    sound(voiceOf(emoji), stepAt(seen.y) + (emoji.pitch || 0), 0.8, pan, 0.05, true);
     for (var q = 0; q < 4; q++) sound("twinkle", randInt(4, 9), FRIEND_LEVEL, pan, 0.1 + q * 0.05, true);
-    if (o.adj && o.adj.leave) o.adj.leave(o, t);
-    o.popAt = o.end = t;
-    if (o.grab) { o.grab.grab = null; o.grab = null; }
+    if (emoji.adj && emoji.adj.leave) emoji.adj.leave(emoji, t);
+    emoji.popAt = emoji.end = t;
+    if (emoji.grab) { emoji.grab.grab = null; emoji.grab = null; }
   }
-  function deflate(o, dt) {  // let go too soon: it goes back down with a pfft
-    if (o.puff > 1.25 && !o.pfft) {
-      o.pfft = true;
-      drift("\uD83D\uDCA8", o.x + o.size * 0.4, o.y + o.size * 0.2, shortSide * 0.3, 0, 0.6, 0.06);  // 💨
-      sound(voiceOf(o), 0, 0.3 * o.loud, panAt(o.x), 0, true);
+  function deflate(emoji, dt) {  // let go too soon: it goes back down with a pfft
+    if (emoji.puff > 1.25 && !emoji.pfft) {
+      emoji.pfft = true;
+      drift("\uD83D\uDCA8", emoji.x + emoji.size * 0.4, emoji.y + emoji.size * 0.2, shortSide * 0.3, 0, 0.6, 0.06);  // 💨
+      sound(voiceOf(emoji), 0, 0.3 * emoji.loud, panAt(emoji.x), 0, true);
     }
-    o.puff = 1 + (o.puff - 1) * Math.exp(-dt * 4);
-    if (o.puff < 1.01) { o.puff = 1; o.pfft = false; }
+    emoji.puff = 1 + (emoji.puff - 1) * Math.exp(-dt * 4);
+    if (emoji.puff < 1.01) { emoji.puff = 1; emoji.pfft = false; }
   }
-  function release(h, fling) {
-    var o = h.grab, now = performance.now(), vx = 0, vy = 0;
-    h.grab = null;
-    if (!o || o.grab !== h) return;
-    o.grab = null;
-    var recent = h.trail.filter(function (q) { return now - q.at <= 120; });  // how the finger moved just now
+  function release(hand, fling) {
+    var grabbed = hand.grab, now = performance.now(), vx = 0, vy = 0;
+    hand.grab = null;
+    if (!grabbed || grabbed.grab !== hand) return;
+    grabbed.grab = null;
+    var recent = hand.trail.filter(function (point) { return now - point.at <= 120; });  // how the finger moved just now
     if (recent.length > 1 && now - recent[recent.length - 1].at < 80) {
       var gap = Math.max(16, now - recent[0].at) / 1000;
-      vx = (h.x - recent[0].x) / gap; vy = (h.y - recent[0].y) / gap;
+      vx = (hand.x - recent[0].x) / gap; vy = (hand.y - recent[0].y) / gap;
     }
-    var v = Math.hypot(vx, vy), top = shortSide * 3.5;
-    o.pokeAt = clock();
-    if (!fling || v < shortSide * 0.6) return;  // put down
-    if (v > top) { vx *= top / v; vy *= top / v; }
-    o.glide = { vx: vx, vy: vy, spin: clamp(vx / shortSide, -3, 3) * 3 };
-    o.thrown = clock();
-    sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0) + 2, 0.5 * o.loud, panAt(o.x), 0, true);
-    sound("twinkle", 9, FRIEND_LEVEL, panAt(o.x), 0.05, true);
+    var distance = Math.hypot(vx, vy), top = shortSide * 3.5;
+    grabbed.pokeAt = clock();
+    if (!fling || distance < shortSide * 0.6) return;  // put down
+    if (distance > top) { vx *= top / distance; vy *= top / distance; }
+    grabbed.glide = { vx: vx, vy: vy, spin: clamp(vx / shortSide, -3, 3) * 3 };
+    grabbed.thrown = clock();
+    sound(voiceOf(grabbed), stepAt(grabbed.y) + (grabbed.pitch || 0) + 2, 0.5 * grabbed.loud, panAt(grabbed.x), 0, true);
+    sound("twinkle", 9, FRIEND_LEVEL, panAt(grabbed.x), 0.05, true);
   }
 
   // ---- Twins merge ----
   // Carried or thrown into another of its family, an emoji takes it in
   // and grows, with a sparkle.
-  function byKid(o, t) { return !!o.grab || (!!o.glide && t - (o.thrown || -9) < 3); }
-  function merge(k, q, t) {
-    var p = seenAt(q), m = seenAt(k), x = (p.x + m.x) / 2, y = (p.y + m.y) / 2, pan = panAt(x);
-    if (q.adj && q.adj.leave) q.adj.leave(q, t);
-    if (q.grab) { q.grab.grab = null; q.grab = null; }
-    q.end = t; q.merge = k;
-    k.growFrom = k.size; k.growAt = t;
-    k.size = Math.min(shortSide * BIG * 2, Math.sqrt(k.size * k.size + q.size * q.size));  // as big as the two together
-    k.life = Math.max(k.life, t - k.born + 4);
-    k.pokeAt = k.bumpAt = t; k.loud = 1;
+  function byKid(emoji, t) { return !!emoji.grab || (!!emoji.glide && t - (emoji.thrown || -9) < 3); }
+  function merge(keeper, joiner, t) {
+    var keeperSeen = seenAt(joiner), joinerSeen = seenAt(keeper), x = (keeperSeen.x + joinerSeen.x) / 2, y = (keeperSeen.y + joinerSeen.y) / 2, pan = panAt(x);
+    if (joiner.adj && joiner.adj.leave) joiner.adj.leave(joiner, t);
+    if (joiner.grab) { joiner.grab.grab = null; joiner.grab = null; }
+    joiner.end = t; joiner.merge = keeper;
+    keeper.growFrom = keeper.size; keeper.growAt = t;
+    keeper.size = Math.min(shortSide * BIG * 2, Math.sqrt(keeper.size * keeper.size + joiner.size * joiner.size));  // as big as the two together
+    keeper.life = Math.max(keeper.life, t - keeper.born + 4);
+    keeper.pokeAt = keeper.bumpAt = t; keeper.loud = 1;
     burst("\u2728", x, y, 8, 0.5, 0.05);  // ✨
-    sound(voiceOf(k), stepAt(y) + (k.pitch || 0), 0.8, pan, 0);
+    sound(voiceOf(keeper), stepAt(y) + (keeper.pitch || 0), 0.8, pan, 0);
     for (var n = 0; n < 4; n++) sound("twinkle", 4 + n * 2, FRIEND_LEVEL, pan, 0.08 + n * 0.07, true);
   }
 
-  function meant(o, p) {  // o is going to p on purpose: to perch on it, play with it, hug it...
-    for (var k in o) if (o[k] === p) return true;
+  function meant(emoji, other) {  // o is going to p on purpose: to perch on it, play with it, hug it...
+    for (var key in emoji) if (emoji[key] === other) return true;
     return false;
   }
   // Two big emoji that run into each other bump apart. Not those passing
   // slowly, jumping over, or meant to be together (a bird on a head, a
   // mouse hiding behind, a hug).
   function bumps(t) {
-    var list = bigs.filter(function (o) { return !o.end && !o.under && !o.top && !o.onHand && !(o.lift > o.size * 0.2); });
+    var list = bigs.filter(function (other) { return !other.end && !other.under && !other.top && !other.onHand && !(other.lift > other.size * 0.2); });
     var seen = list.map(seenAt);
     for (var a = 0; a < list.length; a++) for (var b = a + 1; b < list.length; b++) {
-      var o = list[a], p = list[b], dx = seen[b].x - seen[a].x, dy = seen[b].y - seen[a].y, d = Math.hypot(dx, dy) || 1;
-      if (d > (o.size + p.size) * 0.32) continue;
-      var nx = dx / d, ny = dy / d, closing = (o.vxs - p.vxs) * nx + (o.vys - p.vys) * ny;  // how fast they come together
-      var ko = byKid(o, t), kp = byKid(p, t);
-      if ((ko || kp) && closing > shortSide * 0.1 && ALL[o.i].fam === ALL[p.i].fam) {  // a child put two of a family together
-        if (ko && (!kp || o.size >= p.size)) merge(o, p, t); else merge(p, o, t);
+      var first = list[a], second = list[b], dx = seen[b].x - seen[a].x, dy = seen[b].y - seen[a].y, distance = Math.hypot(dx, dy) || 1;
+      if (distance > (first.size + second.size) * 0.32) continue;
+      var normalX = dx / distance, normalY = dy / distance, closing = (first.vxs - second.vxs) * normalX + (first.vys - second.vys) * normalY;  // how fast they come together
+      var kidHasFirst = byKid(first, t), kidHasSecond = byKid(second, t);
+      if ((kidHasFirst || kidHasSecond) && closing > shortSide * 0.1 && ALL[first.i].fam === ALL[second.i].fam) {  // a child put two of a family together
+        if (kidHasFirst && (!kidHasSecond || first.size >= second.size)) merge(first, second, t); else merge(second, first, t);
         continue;
       }
-      if (closing < shortSide * 0.3 || t - (o.bumpAt || -9) < 0.5 || t - (p.bumpAt || -9) < 0.5 || meant(o, p) || meant(p, o)) continue;
-      bump(o, p, nx, ny, closing, t);
+      if (closing < shortSide * 0.3 || t - (first.bumpAt || -9) < 0.5 || t - (second.bumpAt || -9) < 0.5 || meant(first, second) || meant(second, first)) continue;
+      bump(first, second, normalX, normalY, closing, t);
     }
   }
 
   // ---- Moving ----
-  function updateBig(o, t, dt) {
-    var s = o.size, a = o.adj, frameDt = dt;
-    if (a && !o.end) {
-      if (o.held) {  // its adjective has taken over: its own moves and acts wait
-        o.born += dt; o.life -= dt;
-        if (o.act) { o.modeAt += dt; o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1; o.under = o.top = false; }
-      } else if (a.speed) {  // faster or slower, by moving its clocks along
-        var k = (1 - a.speed) * dt;
-        o.born += k;
-        if (o.act) o.modeAt += k;
-        dt *= a.speed;
+  function updateBig(emoji, t, dt) {
+    var size = emoji.size, adjective = emoji.adj, frameDt = dt;
+    if (adjective && !emoji.end) {
+      if (emoji.held) {  // its adjective has taken over: its own moves and acts wait
+        emoji.born += dt; emoji.life -= dt;
+        if (emoji.act) { emoji.modeAt += dt; emoji.lift = emoji.dx = emoji.rot = 0; emoji.sx = emoji.sy = 1; emoji.under = emoji.top = false; }
+      } else if (adjective.speed) {  // faster or slower, by moving its clocks along
+        var slowdown = (1 - adjective.speed) * dt;
+        emoji.born += slowdown;
+        if (emoji.act) emoji.modeAt += slowdown;
+        dt *= adjective.speed;
       }
     }
-    var age = t - o.born;
-    if (o.grab) { if (!o.end) carry(o, t, frameDt); }  // a finger is carrying it
-    else if (o.held) { if (!o.end && o.held.step(o, t - o.held.at, frameDt, t)) letGo(o); }
-    else switch (o.move) {
+    var age = t - emoji.born;
+    if (emoji.grab) { if (!emoji.end) carry(emoji, t, frameDt); }  // a finger is carrying it
+    else if (emoji.held) { if (!emoji.end && emoji.held.step(emoji, t - emoji.held.at, frameDt, t)) letGo(emoji); }
+    else switch (emoji.move) {
       case "float": case "spin": case "wave": case "swing":
-        o.y -= shortSide * 0.09 * dt;
-        o.x = o.x0 + Math.sin(age * 1.3 + o.phase) * shortSide * 0.04;
-        if (o.move === "spin") o.rot += dt * 1.6 * o.dir;
-        if (o.move === "swing") o.rot = 0.35 * Math.sin(age * 2.6);
+        emoji.y -= shortSide * 0.09 * dt;
+        emoji.x = emoji.x0 + Math.sin(age * 1.3 + emoji.phase) * shortSide * 0.04;
+        if (emoji.move === "spin") emoji.rot += dt * 1.6 * emoji.dir;
+        if (emoji.move === "swing") emoji.rot = 0.35 * Math.sin(age * 2.6);
         break;
       case "dance":
-        o.y -= shortSide * 0.06 * dt;
-        o.x = o.x0 + Math.sin(age * 2 + o.phase) * shortSide * 0.05;
-        o.rot = 0.2 * Math.sin(age * 4);
+        emoji.y -= shortSide * 0.06 * dt;
+        emoji.x = emoji.x0 + Math.sin(age * 2 + emoji.phase) * shortSide * 0.05;
+        emoji.rot = 0.2 * Math.sin(age * 4);
         break;
       case "hop":  // little hops along the ground where it was tapped
-        o.vy += shortSide * 4.5 * dt;
-        o.x += o.vx * dt;
-        o.y += o.vy * dt;
-        if (o.y > o.ground) { o.y = o.ground; o.vy = -shortSide * rand(1.1, 1.5); }
-        if (o.x < s * 0.5 || o.x > W - s * 0.5) { o.dir = -o.dir; o.vx = -o.vx; o.x = clamp(o.x, s * 0.5, W - s * 0.5); }
-        o.rot = 0.12 * o.dir * Math.sin(age * 9);
+        emoji.vy += shortSide * 4.5 * dt;
+        emoji.x += emoji.vx * dt;
+        emoji.y += emoji.vy * dt;
+        if (emoji.y > emoji.ground) { emoji.y = emoji.ground; emoji.vy = -shortSide * rand(1.1, 1.5); }
+        if (emoji.x < size * 0.5 || emoji.x > W - size * 0.5) { emoji.dir = -emoji.dir; emoji.vx = -emoji.vx; emoji.x = clamp(emoji.x, size * 0.5, W - size * 0.5); }
+        emoji.rot = 0.12 * emoji.dir * Math.sin(age * 9);
         break;
       case "bounce":  // drops to the floor and bounces
-        o.vy += shortSide * 3 * dt;
-        o.x += o.vx * dt;
-        o.y += o.vy * dt;
-        var floor = H - s * 0.45;
-        if (o.y > floor) {
-          o.y = floor;
-          if (o.vy > shortSide * 0.25) { if (age < 3) sound(o.g.voice, 1, 0.25, panAt(o.x), 0, true); o.vy = -o.vy * 0.55; }
-          else o.vy = 0;
-          o.vx *= 0.8;
+        emoji.vy += shortSide * 3 * dt;
+        emoji.x += emoji.vx * dt;
+        emoji.y += emoji.vy * dt;
+        var floor = H - size * 0.45;
+        if (emoji.y > floor) {
+          emoji.y = floor;
+          if (emoji.vy > shortSide * 0.25) { if (age < 3) sound(emoji.g.voice, 1, 0.25, panAt(emoji.x), 0, true); emoji.vy = -emoji.vy * 0.55; }
+          else emoji.vy = 0;
+          emoji.vx *= 0.8;
         }
-        if (o.x < s * 0.5 || o.x > W - s * 0.5) { o.vx = -o.vx; o.x = clamp(o.x, s * 0.5, W - s * 0.5); }
-        o.rot += o.vx / s * dt;
+        if (emoji.x < size * 0.5 || emoji.x > W - size * 0.5) { emoji.vx = -emoji.vx; emoji.x = clamp(emoji.x, size * 0.5, W - size * 0.5); }
+        emoji.rot += emoji.vx / size * dt;
         break;
       case "zoom":  // waits a moment, then speeds off to the side
-        if (age > 0.7) { o.vx += o.dir * shortSide * 2.2 * dt; o.x += o.vx * dt; }
-        o.y = o.y0 + Math.sin(age * 12) * shortSide * 0.004;
+        if (age > 0.7) { emoji.vx += emoji.dir * shortSide * 2.2 * dt; emoji.x += emoji.vx * dt; }
+        emoji.y = emoji.y0 + Math.sin(age * 12) * shortSide * 0.004;
         break;
       case "pulse":
-        o.y -= shortSide * 0.03 * dt;
+        emoji.y -= shortSide * 0.03 * dt;
         break;
       case "act":
-        o.lift = o.dx = o.rot = 0; o.sx = o.sy = 1; o.under = o.top = false;
-        o.act.step(o, Math.max(0, t - o.modeAt), dt, t);
-        o.turn += (o.face - o.turn) * Math.min(1, dt * 20);
-        o.x = insideX(o.x, s * 0.45); o.y = insideY(o.y, s * 0.45);
+        emoji.lift = emoji.dx = emoji.rot = 0; emoji.sx = emoji.sy = 1; emoji.under = emoji.top = false;
+        emoji.act.step(emoji, Math.max(0, t - emoji.modeAt), dt, t);
+        emoji.turn += (emoji.face - emoji.turn) * Math.min(1, dt * 20);
+        emoji.x = insideX(emoji.x, size * 0.45); emoji.y = insideY(emoji.y, size * 0.45);
         break;
       default:
-        var mv = MOVES[o.move];
-        if (mv) { o.mx = o.my = o.ms = 1; mv.step(o, age, dt, t, s); }
+        var move = MOVES[emoji.move];
+        if (move) { emoji.mx = emoji.my = emoji.ms = 1; move.step(emoji, age, dt, t, size); }
     }
-    if (o.puff > 1 && !(o.grab && o.grab.blowing)) deflate(o, frameDt);
-    if (o.glide && !o.grab) glide(o, frameDt, s);
-    else if (o.whirl && !(o.grab && o.grab.blowing)) { o.whirl = Math.atan2(Math.sin(o.whirl), Math.cos(o.whirl)) * Math.exp(-frameDt * 6); if (Math.abs(o.whirl) < 0.01) o.whirl = 0; }
+    if (emoji.puff > 1 && !(emoji.grab && emoji.grab.blowing)) deflate(emoji, frameDt);
+    if (emoji.glide && !emoji.grab) glide(emoji, frameDt, size);
+    else if (emoji.whirl && !(emoji.grab && emoji.grab.blowing)) { emoji.whirl = Math.atan2(Math.sin(emoji.whirl), Math.cos(emoji.whirl)) * Math.exp(-frameDt * 6); if (Math.abs(emoji.whirl) < 0.01) emoji.whirl = 0; }
     // A resting hand nudges it aside. Animals and people come over first
     // for a sniff, and stay close.
-    if (!o.onHand && !o.grab) hands.forEach(function (h) {  // a butterfly may sit on it
-      var dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1, want = h.r + s * 0.45;
-      if (d < want) shove(o, dx / d * (want - d) * Math.min(1, dt * 6), dy / d * (want - d) * Math.min(1, dt * 6));
-      else if (d < want + shortSide * 0.45 && curious(o) && !o.end) {
-        var step = Math.min(d - want, shortSide * 0.3 * dt);
-        shove(o, -dx / d * step, -dy / d * step);
-        if (o.act) o.face = dx > 0 ? -1 : 1;
-        if (d - want < shortSide * 0.03 && o.sniffed !== h.id) {  // there: a sniff and a hello
-          o.sniffed = h.id; o.pokeAt = t;
-          sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0), 0.35 * o.loud, panAt(o.x), 0, true);
-          puff(o, o.g === GROUPS["people-body"] ? "\uD83D\uDC4B" : "\uD83D\uDC95", 1);  // 👋 or 💕
+    if (!emoji.onHand && !emoji.grab) hands.forEach(function (hand) {  // a butterfly may sit on it
+      var dx = emoji.x - hand.x, dy = emoji.y - hand.y, distance = Math.hypot(dx, dy) || 1, want = hand.r + size * 0.45;
+      if (distance < want) shove(emoji, dx / distance * (want - distance) * Math.min(1, dt * 6), dy / distance * (want - distance) * Math.min(1, dt * 6));
+      else if (distance < want + shortSide * 0.45 && curious(emoji) && !emoji.end) {
+        var step = Math.min(distance - want, shortSide * 0.3 * dt);
+        shove(emoji, -dx / distance * step, -dy / distance * step);
+        if (emoji.act) emoji.face = dx > 0 ? -1 : 1;
+        if (distance - want < shortSide * 0.03 && emoji.sniffed !== hand.id) {  // there: a sniff and a hello
+          emoji.sniffed = hand.id; emoji.pokeAt = t;
+          sound(voiceOf(emoji), stepAt(emoji.y) + (emoji.pitch || 0), 0.35 * emoji.loud, panAt(emoji.x), 0, true);
+          puff(emoji, emoji.g === GROUPS["people-body"] ? "\uD83D\uDC4B" : "\uD83D\uDC95", 1);  // 👋 or 💕
         }
       }
     });
-    var gone = o.x < -s || o.x > W + s || o.y < -s || o.y > H + s;
-    if (a && !o.end && !gone) a.step(o, t - o.t0, frameDt, t);
-    if (!o.end && (age > o.life || gone)) {
-      o.end = t;
-      if (a && a.leave) a.leave(o, t);
+    var gone = emoji.x < -size || emoji.x > W + size || emoji.y < -size || emoji.y > H + size;
+    if (adjective && !emoji.end && !gone) adjective.step(emoji, t - emoji.t0, frameDt, t);
+    if (!emoji.end && (age > emoji.life || gone)) {
+      emoji.end = t;
+      if (adjective && adjective.leave) adjective.leave(emoji, t);
       if (!gone) {
-        if (MOVES[o.move]) (MOVES[o.move].pop || twinkleOut)(o);  // nothing but emoji for these
-        else sparkle(o.x, o.y, o.g.dot, 14);
-        sound("pop", 0, 0.5, panAt(o.x), 0, true);
+        if (MOVES[emoji.move]) (MOVES[emoji.move].pop || twinkleOut)(emoji);  // nothing but emoji for these
+        else sparkle(emoji.x, emoji.y, emoji.g.dot, 14);
+        sound("pop", 0, 0.5, panAt(emoji.x), 0, true);
       }
     }
-    return !(o.end && t - o.end > 0.25);
+    return !(emoji.end && t - emoji.end > 0.25);
   }
-  function updateSmall(o, t, dt) {
-    var age = t - o.born, sh = o.show;
-    if (o.leaveAt && t > o.leaveAt) return false;
-    if (o.step) return o.step(o, t, dt);
-    if (sh && sh.kind === "parade") {
-      o.x += o.vx * dt;
-      o.y = sh.y + Math.abs(Math.sin(t * 6 + sh.k * 0.9)) * -shortSide * 0.05;
-      o.rot = 0.15 * Math.sin(t * 6 + sh.k * 0.9);
-      return o.vx > 0 ? o.x < W + o.size : o.x > -o.size;
+  function updateSmall(emoji, t, dt) {
+    var age = t - emoji.born, show = emoji.show;
+    if (emoji.leaveAt && t > emoji.leaveAt) return false;
+    if (emoji.step) return emoji.step(emoji, t, dt);
+    if (show && show.kind === "parade") {
+      emoji.x += emoji.vx * dt;
+      emoji.y = show.y + Math.abs(Math.sin(t * 6 + show.k * 0.9)) * -shortSide * 0.05;
+      emoji.rot = 0.15 * Math.sin(t * 6 + show.k * 0.9);
+      return emoji.vx > 0 ? emoji.x < W + emoji.size : emoji.x > -emoji.size;
     }
-    if (sh && sh.kind === "ring") {
-      var r = shortSide * (0.08 + 0.3 * spring(age * 0.6)), a = sh.a + age * 1.4;
-      o.x = sh.cx + Math.cos(a) * r;
-      o.y = sh.cy + Math.sin(a) * r;
-      o.rot = Math.sin(a * 2) * 0.2;
-      return age < o.life;
+    if (show && show.kind === "ring") {
+      var radius = shortSide * (0.08 + 0.3 * spring(age * 0.6)), angle = show.a + age * 1.4;
+      emoji.x = show.cx + Math.cos(angle) * radius;
+      emoji.y = show.cy + Math.sin(angle) * radius;
+      emoji.rot = Math.sin(angle * 2) * 0.2;
+      return age < emoji.life;
     }
-    if (sh && sh.kind === "shower") {
-      o.y += o.vy * dt;
-      o.x += Math.sin(t * 2 + o.born * 7) * shortSide * 0.03 * dt;
-      o.rot = 0.2 * Math.sin(t * 2 + o.born * 7);
-      return o.y < H + o.size && age < o.life;
+    if (show && show.kind === "shower") {
+      emoji.y += emoji.vy * dt;
+      emoji.x += Math.sin(t * 2 + emoji.born * 7) * shortSide * 0.03 * dt;
+      emoji.rot = 0.2 * Math.sin(t * 2 + emoji.born * 7);
+      return emoji.y < H + emoji.size && age < emoji.life;
     }
-    var k = Math.exp(-o.drag * dt);
-    o.vx *= k; o.vy *= k;
-    o.vy -= shortSide * 0.05 * dt;  // they drift up a little
-    o.x += o.vx * dt; o.y += o.vy * dt;
-    o.rot += o.spin * dt;
-    hands.forEach(function (h) {
-      var dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1, want = h.r + o.size * 0.4;
-      if (d < want) { o.x += dx / d * (want - d) * 0.5; o.y += dy / d * (want - d) * 0.5; }
+    var decay = Math.exp(-emoji.drag * dt);
+    emoji.vx *= decay; emoji.vy *= decay;
+    emoji.vy -= shortSide * 0.05 * dt;  // they drift up a little
+    emoji.x += emoji.vx * dt; emoji.y += emoji.vy * dt;
+    emoji.rot += emoji.spin * dt;
+    hands.forEach(function (hand) {
+      var dx = emoji.x - hand.x, dy = emoji.y - hand.y, distance = Math.hypot(dx, dy) || 1, want = hand.r + emoji.size * 0.4;
+      if (distance < want) { emoji.x += dx / distance * (want - distance) * 0.5; emoji.y += dy / distance * (want - distance) * 0.5; }
     });
-    return age < o.life;
+    return age < emoji.life;
   }
 
   // ---- Drawing ----
   // The picture is made at the emoji's full size and scaled while it
   // grows or shrinks, so a new picture isn't drawn every frame.
-  function drawEmoji(i, x, y, full, scale, rotation, alpha, sx, sy, skew) {
+  function drawEmoji(i, x, y, full, scale, rotation, alpha, scaleX, scaleY, skew) {
     var size = full * scale;
     if (alpha <= 0.01 || size < 2) return;
-    var picture = sprite(i, full * DPR), w = size * 1.25;
+    var picture = sprite(i, full * DPR), width = size * 1.25;
     ctx.globalAlpha = clamp(alpha, 0, 1);
-    var c = Math.cos(rotation), s = Math.sin(rotation);
-    sx = sx || 1; sy = sy || 1;
-    ctx.setTransform(DPR * c * sx, DPR * s * sx, DPR * (-s * sy + (skew || 0) * c * sy), DPR * (c * sy + (skew || 0) * s * sy), DPR * x, DPR * y);
-    ctx.drawImage(picture, -w / 2, -w / 2, w, w);
+    var cosine = Math.cos(rotation), sine = Math.sin(rotation);
+    scaleX = scaleX || 1; scaleY = scaleY || 1;
+    ctx.setTransform(DPR * cosine * scaleX, DPR * sine * scaleX, DPR * (-sine * scaleY + (skew || 0) * cosine * scaleY), DPR * (cosine * scaleY + (skew || 0) * sine * scaleY), DPR * x, DPR * y);
+    ctx.drawImage(picture, -width / 2, -width / 2, width, width);
   }
-  function drawBig(o, t) {
-    var age = t - o.born, sc = spring(age), alpha = 1, sx = 1, sy = 1, skew = 0;
-    if (o.end) {
-      var e = clamp((t - o.end) / 0.25, 0, 1);
-      if (o.merge) sc *= 1 - e;  // shrinks into its twin
-      else { sc *= 1 + e * 0.4; alpha = 1 - e; }
+  function drawBig(emoji, t) {
+    var age = t - emoji.born, scale = spring(age), alpha = 1, scaleX = 1, scaleY = 1, skew = 0;
+    if (emoji.end) {
+      var fadeOut = clamp((t - emoji.end) / 0.25, 0, 1);
+      if (emoji.merge) scale *= 1 - fadeOut;  // shrinks into its twin
+      else { scale *= 1 + fadeOut * 0.4; alpha = 1 - fadeOut; }
     }
-    if (o.growAt) sc *= (o.growFrom + (o.size - o.growFrom) * ease((t - o.growAt) / 0.4)) / o.size;  // grows after taking in a twin
-    if (o.move === "pulse") sc *= 1 + 0.1 * Math.sin(age * 6);
-    if (o.move === "dance") { var b = Math.abs(Math.sin(age * 4)); sy = 1 - 0.08 * (1 - b); sx = 1 + 0.06 * (1 - b); }
-    if (o.move === "wave") skew = 0.18 * Math.sin(age * 3.2);
-    if (o.move === "zoom" && age > 0.7) sx = 1 + Math.min(0.35, Math.abs(o.vx) / shortSide * 0.08);
-    if (o.move === "hop") { var sq = clamp(-o.vy / (shortSide * 1.5), -1, 1); sy = 1 + 0.08 * sq; sx = 1 - 0.05 * sq; }
-    var mv = MOVES[o.move];
-    if (mv) { sx = o.mx; sy = o.my; sc *= o.ms; }
-    var x = o.x, y = o.y, rotation = o.rot;
-    if (o.act) {  // the emoji face left, so they're flipped to go right
-      sx = o.head ? o.sx : (o.turn > 0 ? -1 : 1) * o.flip * Math.max(0.4, Math.abs(o.turn)) * o.sx; sy = o.sy;
-      x += o.dx; y += (1 - sy) * o.size * 0.45 - o.lift;
+    if (emoji.growAt) scale *= (emoji.growFrom + (emoji.size - emoji.growFrom) * ease((t - emoji.growAt) / 0.4)) / emoji.size;  // grows after taking in a twin
+    if (emoji.move === "pulse") scale *= 1 + 0.1 * Math.sin(age * 6);
+    if (emoji.move === "dance") { var bob = Math.abs(Math.sin(age * 4)); scaleY = 1 - 0.08 * (1 - bob); scaleX = 1 + 0.06 * (1 - bob); }
+    if (emoji.move === "wave") skew = 0.18 * Math.sin(age * 3.2);
+    if (emoji.move === "zoom" && age > 0.7) scaleX = 1 + Math.min(0.35, Math.abs(emoji.vx) / shortSide * 0.08);
+    if (emoji.move === "hop") { var squash = clamp(-emoji.vy / (shortSide * 1.5), -1, 1); scaleY = 1 + 0.08 * squash; scaleX = 1 - 0.05 * squash; }
+    var move = MOVES[emoji.move];
+    if (move) { scaleX = emoji.mx; scaleY = emoji.my; scale *= emoji.ms; }
+    var x = emoji.x, y = emoji.y, rotation = emoji.rot;
+    if (emoji.act) {  // the emoji face left, so they're flipped to go right
+      scaleX = emoji.head ? emoji.sx : (emoji.turn > 0 ? -1 : 1) * emoji.flip * Math.max(0.4, Math.abs(emoji.turn)) * emoji.sx; scaleY = emoji.sy;
+      x += emoji.dx; y += (1 - scaleY) * emoji.size * 0.45 - emoji.lift;
     }
     // Whatever the others do to it: a wobble, a bump of the ground, a splash.
-    sc *= wobble(o, t);
-    var hp = t - o.hopAt;  // a little hop when it's played with
-    if (hp > 0 && hp < 0.4) y -= Math.sin(hp / 0.4 * Math.PI) * o.size * 0.18;
-    var j = t - o.joltAt, w = t - o.wetAt;
+    scale *= wobble(emoji, t);
+    var hopTime = t - emoji.hopAt;  // a little hop when it's played with
+    if (hopTime > 0 && hopTime < 0.4) y -= Math.sin(hopTime / 0.4 * Math.PI) * emoji.size * 0.18;
+    var j = t - emoji.joltAt, wetTime = t - emoji.wetAt;
     if (j > 0 && j < 0.3) y -= Math.sin(j / 0.3 * Math.PI) * shortSide * 0.03;
-    if (w > 0.2 && w < 1) {
-      rotation += 0.3 * Math.sin(w * 45) * (1 - w);
+    if (wetTime > 0.2 && wetTime < 1) {
+      rotation += 0.3 * Math.sin(wetTime * 45) * (1 - wetTime);
       if (Math.random() < 0.4) sparkle(x, y, "#8fd8ff", 1);
     }
-    if (o.adj) { x += o.ax; y += o.ay; rotation += o.ar; sc *= o.as; alpha *= o.aa; }
-    if (o.merge) { var into = seenAt(o.merge), f = ease((t - o.end) / 0.25); x += (into.x - x) * f; y += (into.y - y) * f; }
-    rotation += o.whirl || 0;  // spun by a bump or a throw
-    var lk = t - o.lookAt;  // leaning toward a newcomer
-    if (lk > 0 && lk < 0.8) rotation += o.lookDir * 0.25 * Math.sin(lk / 0.8 * Math.PI);
-    sc *= o.puff || 1;  // blown up
-    drawEmoji(o.i, x, y, o.size, sc, rotation, alpha, sx, sy, skew);
-    if (mv && mv.draw) mv.draw(o, x, y, sc, alpha);
+    if (emoji.adj) { x += emoji.ax; y += emoji.ay; rotation += emoji.ar; scale *= emoji.as; alpha *= emoji.aa; }
+    if (emoji.merge) { var into = seenAt(emoji.merge), mergeProgress = ease((t - emoji.end) / 0.25); x += (into.x - x) * mergeProgress; y += (into.y - y) * mergeProgress; }
+    rotation += emoji.whirl || 0;  // spun by a bump or a throw
+    var lookTime = t - emoji.lookAt;  // leaning toward a newcomer
+    if (lookTime > 0 && lookTime < 0.8) rotation += emoji.lookDir * 0.25 * Math.sin(lookTime / 0.8 * Math.PI);
+    scale *= emoji.puff || 1;  // blown up
+    drawEmoji(emoji.i, x, y, emoji.size, scale, rotation, alpha, scaleX, scaleY, skew);
+    if (move && move.draw) move.draw(emoji, x, y, scale, alpha);
   }
-  function wobble(o, t) {
-    var u = t - o.pokeAt;
-    return u >= 0 && u < 1.2 ? 1 + 0.3 * Math.exp(-u * 4) * Math.cos(u * 18) : 1;
+  function wobble(emoji, t) {
+    var pokeTime = t - emoji.pokeAt;
+    return pokeTime >= 0 && pokeTime < 1.2 ? 1 + 0.3 * Math.exp(-pokeTime * 4) * Math.cos(pokeTime * 18) : 1;
   }
-  function drawSmall(o, t) {
-    var age = t - o.born, sc = spring(age * 1.4) * wobble(o, t) * (o.left === undefined ? 1 : o.left), alpha = 1;
-    if (!o.show || o.show.kind === "ring") alpha = clamp((o.life - age) / 0.6, 0, 1);
-    if (o.leaveAt) alpha *= clamp((o.leaveAt - t) / LEAVE, 0, 1);
-    drawEmoji(o.i, o.x, o.y - (o.lift || 0), o.size, sc, o.rot, alpha, o.sx, o.sy);
+  function drawSmall(emoji, t) {
+    var age = t - emoji.born, scale = spring(age * 1.4) * wobble(emoji, t) * (emoji.left === undefined ? 1 : emoji.left), alpha = 1;
+    if (!emoji.show || emoji.show.kind === "ring") alpha = clamp((emoji.life - age) / 0.6, 0, 1);
+    if (emoji.leaveAt) alpha *= clamp((emoji.leaveAt - t) / LEAVE, 0, 1);
+    drawEmoji(emoji.i, emoji.x, emoji.y - (emoji.lift || 0), emoji.size, scale, emoji.rot, alpha, emoji.sx, emoji.sy);
   }
 
   // ==================================================================
@@ -7560,12 +7560,12 @@
     while (performance.now() < until && ahead < ALL.length) drawable(ahead++);
   }
   function keep(list, stays) {
-    list.slice().forEach(function (o) {
-      maker = o;
-      if (o.gone || stays(o)) return;
-      o.gone = true;
-      var k = list.indexOf(o);
-      if (k >= 0) list.splice(k, 1);
+    list.slice().forEach(function (small) {
+      maker = small;
+      if (small.gone || stays(small)) return;
+      small.gone = true;
+      var position = list.indexOf(small);
+      if (position >= 0) list.splice(position, 1);
     });
     maker = null;
   }
@@ -7575,9 +7575,9 @@
     last = ms;
     var nowMs = performance.now(), t = nowMs / 1000;
     hands = [];
-    touches.forEach(function (h, id) {
-      h.resting = !h.grab && nowMs - h.since > REST_MS;  // not a finger holding an emoji
-      if (h.resting) hands.push({ x: h.x, y: h.y, r: shortSide * HAND_RADIUS, id: id + ":" + h.since });
+    touches.forEach(function (touch, id) {
+      touch.resting = !touch.grab && nowMs - touch.since > REST_MS;  // not a finger holding an emoji
+      if (touch.resting) hands.push({ x: touch.x, y: touch.y, r: shortSide * HAND_RADIUS, id: id + ":" + touch.since });
     });
 
     // With no taps, emoji pop by themselves for as long as the page is
@@ -7588,13 +7588,13 @@
     }
 
     // They can add to these lists as they go, so the lists are kept as they are.
-    keep(bigs, function (o) { return updateBig(o, t, dt); });
-    bigs.forEach(function (o) { track(o, dt); });
+    keep(bigs, function (emoji) { return updateBig(emoji, t, dt); });
+    bigs.forEach(function (other) { track(other, dt); });
     bumps(t);
-    keep(smalls, function (o) { return updateSmall(o, t, dt); });
-    bits = bits.filter(function (b) {
-      b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - 2 * dt; b.vy *= 1 - 2 * dt;
-      return b.age < b.life;
+    keep(smalls, function (small) { return updateSmall(small, t, dt); });
+    bits = bits.filter(function (bit) {
+      bit.age += dt; bit.x += bit.vx * dt; bit.y += bit.vy * dt; bit.vx *= 1 - 2 * dt; bit.vy *= 1 - 2 * dt;
+      return bit.age < bit.life;
     });
     if (bits.length > MAX_BITS) bits.splice(0, bits.length - MAX_BITS);
     prepare(3);
@@ -7606,35 +7606,35 @@
     ctx.fillStyle = "rgb(" + Math.round(background[0]) + "," + Math.round(background[1]) + "," + Math.round(background[2]) + ")";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    bits.forEach(function (b) {
-      var k = bitEmoji(b.c);
-      if (k[0] >= 0) drawEmoji(k[0], b.x, b.y, b.r * k[1], 1, 0, 1 - b.age / b.life);
+    bits.forEach(function (bit) {
+      var look = bitEmoji(bit.c);
+      if (look[0] >= 0) drawEmoji(look[0], bit.x, bit.y, bit.r * look[1], 1, 0, 1 - bit.age / bit.life);
     });
-    smalls.forEach(function (o) { if (!o.heldBy) drawSmall(o, t); });
-    bigs.forEach(function (o) { if (o.under) drawBig(o, t); });  // hiding behind the others
-    bigs.forEach(function (o) { if (!o.under && !o.top) drawBig(o, t); });
-    bigs.forEach(function (o) { if (o.top) drawBig(o, t); });  // sitting on top of another
-    smalls.forEach(function (o) { if (o.heldBy) drawSmall(o, t); });  // in front of whoever carries it
+    smalls.forEach(function (small) { if (!small.heldBy) drawSmall(small, t); });
+    bigs.forEach(function (other) { if (other.under) drawBig(other, t); });  // hiding behind the others
+    bigs.forEach(function (other) { if (!other.under && !other.top) drawBig(other, t); });
+    bigs.forEach(function (other) { if (other.top) drawBig(other, t); });  // sitting on top of another
+    smalls.forEach(function (small) { if (small.heldBy) drawSmall(small, t); });  // in front of whoever carries it
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
   }
 
   // ---- Input ----
   var touches = new Map();  // fingers and palms now on the screen
-  function down(e) {
-    e.preventDefault();
-    var nowMs = performance.now(), x = e.clientX, y = e.clientY, same = false;
+  function down(event) {
+    event.preventDefault();
+    var nowMs = performance.now(), x = event.clientX, y = event.clientY, same = false;
     // A hand lands as several touches at once, and shifts as it rests.
     // Those near one that's still down are part of it, not new taps.
-    touches.forEach(function (h) {
-      var d = Math.hypot(h.x - x, h.y - y), landing = nowMs - h.since < LAND_MS;
-      if (d < shortSide * (landing ? 0.3 : 0.12)) {
+    touches.forEach(function (touch) {
+      var distance = Math.hypot(touch.x - x, touch.y - y), landing = nowMs - touch.since < LAND_MS;
+      if (distance < shortSide * (landing ? 0.3 : 0.12)) {
         same = true;
-        if (landing && h.grab) release(h, false);  // a whole hand landing, not a finger picking one up
+        if (landing && touch.grab) release(touch, false);  // a whole hand landing, not a finger picking one up
       }
     });
-    var h = { x: x, y: y, since: nowMs, resting: false };
-    touches.set(e.pointerId, h);
+    var touch = { x: x, y: y, since: nowMs, resting: false };
+    touches.set(event.pointerId, touch);
     if (same) return;
     idleAt = nowMs + IDLE_MS;
     if (!running) {  // starts on touching, so a hand that stays down can start it too
@@ -7642,34 +7642,34 @@
       document.getElementById("overlay").className = "hidden";
       initAudio();
     }
-    var o = bigAt(x, y);  // a tap on an emoji plays with it and picks it up; anywhere else pops a new one
-    if (o) { play(o); grab(h, o); } else tapAt(x, y, false);
+    var emoji = bigAt(x, y);  // a tap on an emoji plays with it and picks it up; anywhere else pops a new one
+    if (emoji) { play(emoji); grab(touch, emoji); } else tapAt(x, y, false);
   }
-  function up(e, fling) {  // a lifted finger can throw what it carries; a cancelled one only lets go
-    var h = touches.get(e.pointerId);
-    if (h && h.grab) { h.x = e.clientX; h.y = e.clientY; release(h, fling); }
-    touches.delete(e.pointerId);
+  function up(event, fling) {  // a lifted finger can throw what it carries; a cancelled one only lets go
+    var touch = touches.get(event.pointerId);
+    if (touch && touch.grab) { touch.x = event.clientX; touch.y = event.clientY; release(touch, fling); }
+    touches.delete(event.pointerId);
   }
-  function letGoAll() { touches.forEach(function (h) { if (h.grab) release(h, false); }); touches.clear(); }
+  function letGoAll() { touches.forEach(function (touch) { if (touch.grab) release(touch, false); }); touches.clear(); }
   window.addEventListener("pointerdown", down);
-  window.addEventListener("pointermove", function (e) {
-    var h = touches.get(e.pointerId);
-    if (!h) return;
-    h.x = e.clientX; h.y = e.clientY;
-    if (h.trail) { h.trail.push({ x: h.x, y: h.y, at: performance.now() }); if (h.trail.length > 10) h.trail.shift(); }
+  window.addEventListener("pointermove", function (event) {
+    var touch = touches.get(event.pointerId);
+    if (!touch) return;
+    touch.x = event.clientX; touch.y = event.clientY;
+    if (touch.trail) { touch.trail.push({ x: touch.x, y: touch.y, at: performance.now() }); if (touch.trail.length > 10) touch.trail.shift(); }
   });
-  window.addEventListener("pointerup", function (e) { up(e, true); });
-  window.addEventListener("pointercancel", function (e) { up(e, false); });
+  window.addEventListener("pointerup", function (event) { up(event, true); });
+  window.addEventListener("pointercancel", function (event) { up(event, false); });
   // In case an "up" was missed: no fingers left means no touches.
-  function lifted(e) { if (!e.touches.length) letGoAll(); wakeAudio(); }
+  function lifted(event) { if (!event.touches.length) letGoAll(); wakeAudio(); }
   window.addEventListener("touchend", lifted);
   window.addEventListener("touchcancel", lifted);
   window.addEventListener("blur", letGoAll);
   window.addEventListener("click", wakeAudio);
   // Stop Safari scrolling, zooming or opening menus under small hands.
-  document.addEventListener("touchmove", function (e) { e.preventDefault(); }, { passive: false });
-  document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
-  document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  document.addEventListener("touchmove", function (event) { event.preventDefault(); }, { passive: false });
+  document.addEventListener("gesturestart", function (event) { event.preventDefault(); });
+  document.addEventListener("contextmenu", function (event) { event.preventDefault(); });
 
   requestAnimationFrame(frame);
 })();
