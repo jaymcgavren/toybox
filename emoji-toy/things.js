@@ -1110,13 +1110,14 @@ addVoice("bongo", 0.3, (output, frequency, t) => {
 });
 const BEAT = 0.32;
 const SONG = [0, 2, 4, 2, 4, 5, 4, -1, 2, 4, 5, 7, 5, 4, 2, -1]; // one tune they all know
-// Its own fields: sound, drums, beat.
+// Each has its own voice, so a tap or a poke plays that instrument's sound at once.
+// Its own fields: drums, beat.
 act("music", "🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉 📯 🎧 📻 🔔", {
   voice: "kalimba",
   front: true,
   start(emoji) {
     const glyph = plain(ALL[emoji.index].glyph);
-    emoji.sound = {
+    emoji.voice = {
       "🎷": "sax",
       "🎺": "brass",
       "🪊": "brass",
@@ -1145,12 +1146,12 @@ act("music", "🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉 �
     if (beat !== emoji.beat) {
       emoji.beat = beat;
       if (emoji.drums) {
-        if (beat % 2 === 0 || emoji.sound === "shaker") {
-          sound(emoji.sound, beat % 4 ? 2 : 0, 0.45 * emoji.loud, panAt(emoji.x), 0, true);
+        if (beat % 2 === 0 || emoji.voice === "shaker") {
+          sound(emoji.voice, beat % 4 ? 2 : 0, 0.45 * emoji.loud, panAt(emoji.x), 0, true);
         }
       } else if (SONG[beat % SONG.length] >= 0) {
         sound(
-          emoji.sound,
+          emoji.voice,
           SONG[beat % SONG.length] + (emoji.y < H / 2 ? 2 : 0),
           0.4 * emoji.loud,
           panAt(emoji.x),

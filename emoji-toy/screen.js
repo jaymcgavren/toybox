@@ -59,6 +59,7 @@ function makeBig(i, x, y, idle, group, now) {
     rotation: 0, // radians
     move: moveOf(group), // its way of moving: a name in MOVES, a group move like "hop", or "act"
     group, // its group in GROUPS: color, move and voice
+    voice: undefined, // a voice of its own, like an instrument's, in place of its act's or its group's
     phase: rand(0, TAU), // a random start, so swings and bobs don't all line up
     direction: Math.random() < 0.5 ? -1 : 1, // -1 or 1: which way its move goes
     ground: 0, // the floor of a hop
@@ -487,7 +488,7 @@ function tapAt(x, y, idle) {
   const step = stepAt(y);
   const pan = panAt(x);
   function hear() {
-    sound(actOf[i] ? actOf[i].voice : group.voice, step + big.pitch, loud, pan, 0);
+    sound(voiceOf(big), step + big.pitch, loud, pan, 0);
     for (let k = 0; k < 3; k++) {
       sound("twinkle", randInt(3, 9), FRIEND_LEVEL * loud, pan, 0.06 + k * 0.05, true);
     }

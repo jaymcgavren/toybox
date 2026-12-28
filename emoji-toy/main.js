@@ -74,7 +74,7 @@ function play(emoji) {
     emoji.modeAt -= 0.5;
   }
   function hear() {
-    sound(emoji.act ? emoji.act.voice : emoji.group.voice, step, 1, pan, 0);
+    sound(voiceOf(emoji), step, 1, pan, 0);
     sound("twinkle", randInt(4, 9), FRIEND_LEVEL, pan, 0.06, true);
   }
   if (audioContext && !audioOn()) {
@@ -85,7 +85,8 @@ function play(emoji) {
   }
 }
 function voiceOf(emoji) {
-  return emoji.act ? emoji.act.voice : emoji.group.voice;
+  // its own voice, as an instrument has, or its act's, or its group's
+  return emoji.voice || (emoji.act ? emoji.act.voice : emoji.group.voice);
 }
 function curious(emoji) {
   // animals and people come to a resting hand; plants, flowers and things keep away
