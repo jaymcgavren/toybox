@@ -3188,10 +3188,11 @@ act("rider", "🏇 🚴 🚴~♂! 🚴~♀! 🚵 🚵~♂! 🚵~♀!", {
 });
 
 // ---- Snow sports: zigzags down the slope in a spray of snow, or jumps and spins ----
+// A skier, a snowboarder, and a sled, skis or a skate by themselves, all leaving a trail of ❄️.
 // Modes: hello, ski, jump.
 // Moves on: hello/ski → jump; jump → ski (on getting there).
 // Its own fields: board.
-act("snow", "⛷! 🏂", {
+act("snow", "⛷! 🏂 🛷 🎿 ⛸!", {
   voice: "swish",
   start(emoji) {
     emoji.board = Array.from(ALL[emoji.index].glyph)[0] === "🏂";
@@ -3210,15 +3211,15 @@ act("snow", "⛷! 🏂", {
         emoji.x += Math.cos(modeTime * 2.2) * shortSide * 0.3 * dt;
         emoji.y += shortSide * 0.12 * dt;
         emoji.rotation = -0.25 * wave;
-        if (counts(emoji, Math.floor(modeTime / 0.05))) {
+        if (counts(emoji, Math.floor(modeTime / 0.1))) {
           dot(
             emoji.x,
             emoji.y + emoji.size * 0.4,
             -emoji.face * shortSide * 0.1,
             -shortSide * 0.08,
-            0.5,
-            shortSide * 0.009,
-            "#ffffff"
+            0.6,
+            shortSide * 0.011,
+            BIT.snow
           );
         }
         if (emoji.board && modeTime > 2.5) {
@@ -3232,7 +3233,7 @@ act("snow", "⛷! 🏂", {
           say(emoji, "whee", 0.5);
         }
         if (leap(emoji, emoji.to.x, emoji.to.y, modeTime, 0.8, 0.3)) {
-          sparkle(emoji.x, emoji.y + emoji.size * 0.4, "#ffffff", 10);
+          sparkle(emoji.x, emoji.y + emoji.size * 0.4, BIT.snow, 10);
           say(emoji, "swish", 0.5);
           does(emoji, "ski");
         }
