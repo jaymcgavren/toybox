@@ -201,11 +201,14 @@
   // Every emoji turns up once before any comes round again. A family with
   // more still to show is picked more often, but not in full proportion,
   // so the families with skin tones don't crowd out the rest.
+  // Count only what the families hold: ALL also holds the letter tiles,
+  // which no family deals, so counting them would never start a new round.
+  var DECK = FAMILIES.reduce(function (n, f) { return n + f.items.length; }, 0);
   var unseen = FAMILIES.map(function (f) { return shuffle(f.items); });
-  var left = ALL.length, rounds = 0, shown = new Set();
+  var left = DECK, rounds = 0, shown = new Set();
   function newRound() {
     unseen = FAMILIES.map(function (f) { return shuffle(f.items); });
-    left = ALL.length;
+    left = DECK;
     rounds++;
   }
   var lastGroup = "";
