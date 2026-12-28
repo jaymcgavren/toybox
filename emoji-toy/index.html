@@ -1508,7 +1508,12 @@
   }
   // Head for a place at speed (x shortSide a second). True once there, or when
   // it's taking too long, such as when a hand is in the way.
-  function go(emoji, x, y, speed, dt) {
+  // Where emoji stands beside other, on side (-1 left, 1 right), gap (x their two sizes) apart, kept on screen.
+  function besideX(emoji, other, side, gap) {
+    return insideX(other.x + side * (other.size + emoji.size) * gap, emoji.size * 0.5);
+  }
+  // Walk toward a place at speed (x shortSide a second), facing the way it goes. True once there.
+  function walkTo(emoji, x, y, speed, dt) {
     const dx = x - emoji.x;
     const dy = y - emoji.y;
     const distance = Math.hypot(dx, dy);
@@ -1523,8 +1528,15 @@
     }
     emoji.x += (dx / distance) * far;
     emoji.y += (dy / distance) * far;
+    return false;
+  }
+  function go(emoji, x, y, speed, dt) {
+    if (walkTo(emoji, x, y, speed, dt)) {
+      return true;
+    }
     return clock() - emoji.modeAt > 4;
   }
+
   // Jump from where the mode began to a place, in duration seconds. True on landing.
   function leap(emoji, x, y, modeTime, duration, height) {
     const progress = clamp(modeTime / duration, 0, 1);
@@ -1824,7 +1836,7 @@
       side = 1;
     }
     if (emoji.act.name === "dog") {
-      const targetX = insideX(friend.x + side * (friend.size + emoji.size) * 0.4, emoji.size * 0.5);
+      const targetX = besideX(emoji, friend, side, 0.4);
       go(emoji, targetX, friend.y, 0.5, dt);
     }
     emoji.face = -side;
@@ -2637,21 +2649,10 @@
       emoji.to = spot(emoji, near ?? 0.2, far ?? 0.45);
       emoji.toAt = t;
     }
-    const dx = emoji.to.x - emoji.x;
-    const dy = emoji.to.y - emoji.y;
-    const distance = Math.hypot(dx, dy);
-    const step = speed * shortSide * dt;
-    if (Math.abs(dx) > shortSide * 0.02) {
-      emoji.face = dx > 0 ? 1 : -1;
-    }
-    if (distance <= step) {
-      emoji.x = emoji.to.x;
-      emoji.y = emoji.to.y;
+    if (walkTo(emoji, emoji.to.x, emoji.to.y, speed, dt)) {
       emoji.to = null;
       return true;
     }
-    emoji.x += (dx / distance) * step;
-    emoji.y += (dy / distance) * step;
     return false;
   }
   function bringCheese(emoji) {
@@ -2839,13 +2840,7 @@
           if (counts(emoji, 0)) {
             say(emoji, "oohah", 0.6);
           }
-          go(
-            emoji,
-            insideX(model.x + sideOf(emoji, model) * (model.size + emoji.size) * 0.5, emoji.size * 0.5),
-            model.y,
-            0.6,
-            dt
-          );
+          go(emoji, besideX(emoji, model, sideOf(emoji, model), 0.5), model.y, 0.6, dt);
           emoji.lift = (model.lift / model.size) * emoji.size;
           emoji.rotation = model.rotation;
           emoji.scaleX = model.scaleX;
@@ -3982,7 +3977,7 @@
       return true;
     }
     const side = sideOf(emoji, other);
-    const targetX = insideX(other.x + side * (other.size + emoji.size) * 0.38, emoji.size * 0.5);
+    const targetX = besideX(emoji, other, side, 0.38);
     go(emoji, targetX, other.y, 0.5, dt);
     emoji.face = -side;
     emoji.rotation = -side * (0.12 + 0.04 * Math.sin(modeTime * 4));
@@ -5427,7 +5422,7 @@
             break;
           }
           const side = sideOf(emoji, pal);
-          const targetX = insideX(pal.x + side * (pal.size + emoji.size) * 0.36, emoji.size * 0.5);
+          const targetX = besideX(emoji, pal, side, 0.36);
           go(emoji, targetX, pal.y, 0.3, dt);
           emoji.face = -side;
           emoji.rotation = -side * 0.1;
@@ -5819,7 +5814,7 @@
             break;
           }
           side = sideOf(emoji, pal);
-          const targetX = insideX(pal.x + side * (pal.size + emoji.size) * 0.4, emoji.size * 0.5);
+          const targetX = besideX(emoji, pal, side, 0.4);
           go(emoji, targetX, pal.y, 0.2, dt);
           emoji.face = -side;
           emoji.rotation = -side * 0.3 * Math.sin(clamp(modeTime / 2, 0, 1) * Math.PI);
@@ -6879,7 +6874,7 @@
   function visit(emoji, other, speed, dt) {
     const side = sideOf(emoji, other);
     emoji.face = -side;
-    const targetX = insideX(other.x + side * (other.size + emoji.size) * 0.45, emoji.size * 0.5);
+    const targetX = besideX(emoji, other, side, 0.45);
     return go(emoji, targetX, other.y, speed, dt);
   }
   function stroll(emoji, modeTime, dt, speed) {
@@ -11633,7 +11628,7 @@
             emoji.last = visited;
             if (visited) {
               emoji.to = {
-                x: insideX(visited.x + sideOf(emoji, visited) * (visited.size + emoji.size) * 0.4, emoji.size * 0.5),
+                x: besideX(emoji, visited, sideOf(emoji, visited), 0.4),
                 y: visited.y + visited.size * 0.3,
               };
             } else {
@@ -13795,24 +13790,6 @@
     }
     emoji.under = emoji.top = false;
     emoji.adjectiveX = emoji.adjectiveY = emoji.adjectiveRotation = 0;
-  }
-  function walkTo(emoji, x, y, speed, dt) {
-    // true once there
-    const dx = x - emoji.x;
-    const dy = y - emoji.y;
-    const distance = Math.hypot(dx, dy);
-    const far = speed * shortSide * dt;
-    if (Math.abs(dx) > shortSide * 0.02) {
-      emoji.face = dx > 0 ? 1 : -1;
-    }
-    if (distance <= far) {
-      emoji.x = x;
-      emoji.y = y;
-      return true;
-    }
-    emoji.x += (dx / distance) * far;
-    emoji.y += (dy / distance) * far;
-    return false;
   }
   function tune(emoji, notes, gap, loud) {
     const voiceName = emoji.group.voice === "block" ? "bell" : emoji.group.voice;
