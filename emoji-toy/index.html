@@ -7156,6 +7156,70 @@
     if (audioCtx && !audioOn()) { waiting = { go: hear, at: performance.now() }; wakeAudio(); }
     else hear();
   }
+  function voiceOf(o) { return o.act ? o.act.voice : o.g.voice; }
+
+  // ---- Bumping into each other ----
+  // Moving o also moves the points its move or act goes by, so it carries
+  // on from its new place instead of springing back.
+  var ANCHORS = [["x0", "y0"], ["x1", "y1"], ["cx", "cy"], ["px", "py"], ["hx", "hy"]];
+  function shove(o, dx, dy) {
+    o.x += dx; o.y += dy;
+    ANCHORS.forEach(function (a) { if (o[a[0]] !== undefined) { o[a[0]] += dx; o[a[1]] += dy; } });
+    if (o.move === "hop") o.ground += dy;
+    if (o.held) { o.held.x += dx; o.held.y += dy; }
+  }
+  function track(o, dt) {  // how fast it's going, smoothed, from where it was last frame
+    if (o.lx !== undefined && dt > 0) {
+      var k = Math.min(1, dt * 12), top = S * 4;
+      o.vxs += (clamp((o.x - o.lx) / dt, -top, top) - o.vxs) * k;
+      o.vys += (clamp((o.y - o.ly) / dt, -top, top) - o.vys) * k;
+    } else o.vxs = o.vys = 0;
+    o.lx = o.x; o.ly = o.y;
+  }
+  // Knocked along by a bump (or a throw), slowing down, off the edges.
+  function glide(o, dt, s) {
+    var g = o.glide, r = s * 0.45, k = Math.exp(-2.2 * dt), hit = false;
+    shove(o, g.vx * dt, g.vy * dt);
+    o.whirl = (o.whirl || 0) + g.spin * dt;
+    if ((o.x < r && g.vx < 0) || (o.x > W - r && g.vx > 0)) { g.vx = -g.vx * 0.6; hit = true; }
+    if ((o.y < r && g.vy < 0) || (o.y > H - r && g.vy > 0)) { g.vy = -g.vy * 0.6; hit = true; }
+    shove(o, clamp(o.x, r, W - r) - o.x, clamp(o.y, r, H - r) - o.y);
+    if (hit && Math.hypot(g.vx, g.vy) > S * 0.3) { o.pokeAt = clock(); sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0), 0.3 * o.loud, panAt(o.x), 0, true); }
+    g.vx *= k; g.vy *= k; g.spin *= k;
+    if (Math.hypot(g.vx, g.vy) < S * 0.04) o.glide = null;
+  }
+  function bump(o, p, nx, ny, closing, t) {  // o and p meet, going n from o to p
+    var mo = o.size * o.size, mp = p.size * p.size, j = Math.min(closing, S * 2) * 1.5;
+    [[o, -mp / (mo + mp)], [p, mo / (mo + mp)]].forEach(function (q) {
+      var b = q[0], g = b.glide || { vx: 0, vy: 0, spin: 0 }, v;
+      b.bumpAt = b.pokeAt = t;
+      g.vx += nx * j * q[1]; g.vy += ny * j * q[1]; g.spin += q[1] * rand(2, 5) * (Math.random() < 0.5 ? -1 : 1);
+      v = Math.hypot(g.vx, g.vy);
+      if (v > S * 2) { g.vx *= S * 2 / v; g.vy *= S * 2 / v; }
+      b.glide = g;
+    });
+    sound(voiceOf(o), stepAt(o.y) + (o.pitch || 0), 0.4 * o.loud, panAt(o.x), 0, true);
+    sound(voiceOf(p), stepAt(p.y) + (p.pitch || 0), 0.4 * p.loud, panAt(p.x), 0.07, true);
+    drift("\uD83D\uDCAB", (o.x + p.x) / 2, (o.y + p.y) / 2, 0, -S * 0.12, 0.6, 0.05);  // 💫
+  }
+  function meant(o, p) {  // o is going to p on purpose: to perch on it, play with it, hug it...
+    for (var k in o) if (o[k] === p) return true;
+    return false;
+  }
+  // Two big emoji that run into each other bump apart. Not those passing
+  // slowly, jumping over, or meant to be together (a bird on a head, a
+  // mouse hiding behind, a hug).
+  function bumps(t) {
+    var list = bigs.filter(function (o) { return !o.end && !o.under && !o.top && !o.onHand && !(o.lift > o.size * 0.2); });
+    var seen = list.map(seenAt);
+    for (var a = 0; a < list.length; a++) for (var b = a + 1; b < list.length; b++) {
+      var o = list[a], p = list[b], dx = seen[b].x - seen[a].x, dy = seen[b].y - seen[a].y, d = Math.hypot(dx, dy) || 1;
+      if (d > (o.size + p.size) * 0.32) continue;
+      var nx = dx / d, ny = dy / d, closing = (o.vxs - p.vxs) * nx + (o.vys - p.vys) * ny;  // how fast they come together
+      if (closing < S * 0.3 || t - (o.bumpAt || -9) < 0.5 || t - (p.bumpAt || -9) < 0.5 || meant(o, p) || meant(p, o)) continue;
+      bump(o, p, nx, ny, closing, t);
+    }
+  }
 
   // ---- Moving ----
   function updateBig(o, t, dt) {
@@ -7224,6 +7288,8 @@
         var mv = MOVES[o.move];
         if (mv) { o.mx = o.my = o.ms = 1; mv.step(o, age, dt, t, s); }
     }
+    if (o.glide) glide(o, dt0, s);
+    else if (o.whirl) { o.whirl = Math.atan2(Math.sin(o.whirl), Math.cos(o.whirl)) * Math.exp(-dt0 * 6); if (Math.abs(o.whirl) < 0.01) o.whirl = 0; }
     // A resting hand nudges it aside.
     if (!o.onHand) hands.forEach(function (h) {  // a butterfly may sit on it
       var dx = o.x - h.x, dy = o.y - h.y, d = Math.hypot(dx, dy) || 1, want = h.r + s * 0.45;
@@ -7320,6 +7386,7 @@
       if (Math.random() < 0.4) sparkle(x, y, "#8fd8ff", 1);
     }
     if (o.adj) { x += o.ax; y += o.ay; rot += o.ar; sc *= o.as; alpha *= o.aa; }
+    rot += o.whirl || 0;  // spun by a bump or a throw
     drawEmoji(o.i, x, y, o.size, sc, rot, alpha, sx, sy, skew);
     if (mv && mv.draw) mv.draw(o, x, y, sc, alpha);
   }
@@ -7374,6 +7441,8 @@
 
     // They can add to these lists as they go, so the lists are kept as they are.
     keep(bigs, function (o) { return updateBig(o, t, dt); });
+    bigs.forEach(function (o) { track(o, dt); });
+    bumps(t);
     keep(smalls, function (o) { return updateSmall(o, t, dt); });
     bits = bits.filter(function (b) {
       b.age += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - 2 * dt; b.vy *= 1 - 2 * dt;
