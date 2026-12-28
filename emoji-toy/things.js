@@ -1108,6 +1108,8 @@ addVoice("shaker", 0.2, (output, frequency, t) => {
 addVoice("bongo", 0.3, (output, frequency, t) => {
   tone(output, "sine", 220 + (frequency % 3) * 40, t, 0.002, 0.8, 0.06, [1.3, 1, 0.03]);
 });
+// Music things that don't play along still sound like music when they're tapped, not like a wood block.
+const MUSIC_THINGS = new Set("🎼 🎵 🎶 🎙 🎚 🎛 🎤".split(" ").flatMap((glyph) => versionsOf[bare(glyph)] || []));
 const BEAT = 0.32;
 const SONG = [0, 2, 4, 2, 4, 5, 4, -1, 2, 4, 5, 7, 5, 4, 2, -1]; // one tune they all know
 // Each has its own voice, so a tap or a poke plays that instrument's sound at once.

@@ -227,6 +227,9 @@ function popBig(x, y, i, idle) {
     emoji.move = "pulse";
     emoji.asleep = true;
   }
+  if (MUSIC_THINGS.has(i)) {
+    emoji.voice = "kalimba";
+  }
   emoji.act = actOf[i];
   if (emoji.act) {
     emoji.move = "act";
