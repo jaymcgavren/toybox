@@ -15036,6 +15036,22 @@
     }
   }
 
+  // ---- Resting hands ----
+  // Where thing is from a resting hand: dx and dy from its middle, distance (never 0), and want, how far
+  // apart they'd be if thing (reach from its middle to its edge) just touched the hand.
+  function byHand(thing, hand, reach) {
+    const dx = thing.x - hand.x;
+    const dy = thing.y - hand.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    return { dx, dy, distance, want: hand.radius + reach };
+  }
+  // How far to move thing out of the hand, as [x, y]: amount of the way to just touching it.
+  function outOfHand(near, amount) {
+    const x = (near.dx / near.distance) * (near.want - near.distance) * amount;
+    const y = (near.dy / near.distance) * (near.want - near.distance) * amount;
+    return [x, y];
+  }
+
   // ---- Moving ----
   function updateBig(emoji, t, dt) {
     const size = emoji.size;
@@ -15176,13 +15192,10 @@
     if (!emoji.onHand && !emoji.grab) {
       hands.forEach((hand) => {
         // a butterfly may sit on it
-        const dx = emoji.x - hand.x;
-        const dy = emoji.y - hand.y;
-        const distance = Math.hypot(dx, dy) || 1;
-        const want = hand.radius + size * 0.45;
+        const near = byHand(emoji, hand, size * 0.45);
+        const { dx, dy, distance, want } = near;
         if (distance < want) {
-          const shoveDx = (dx / distance) * (want - distance) * Math.min(1, dt * 6);
-          const shoveDy = (dy / distance) * (want - distance) * Math.min(1, dt * 6);
+          const [shoveDx, shoveDy] = outOfHand(near, Math.min(1, dt * 6));
           shove(emoji, shoveDx, shoveDy);
         } else if (distance < want + shortSide * 0.45 && curious(emoji) && !emoji.end) {
           const step = Math.min(distance - want, shortSide * 0.3 * dt);
@@ -15267,13 +15280,11 @@
     emoji.y += emoji.vy * dt;
     emoji.rotation += emoji.spin * dt;
     hands.forEach((hand) => {
-      const dx = emoji.x - hand.x;
-      const dy = emoji.y - hand.y;
-      const distance = Math.hypot(dx, dy) || 1;
-      const want = hand.radius + emoji.size * 0.4;
-      if (distance < want) {
-        emoji.x += (dx / distance) * (want - distance) * 0.5;
-        emoji.y += (dy / distance) * (want - distance) * 0.5;
+      const near = byHand(emoji, hand, emoji.size * 0.4);
+      if (near.distance < near.want) {
+        const [outX, outY] = outOfHand(near, 0.5);
+        emoji.x += outX;
+        emoji.y += outY;
       }
     });
     return age < emoji.life;
