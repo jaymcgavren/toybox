@@ -329,7 +329,7 @@
         .slice(at + 1)
         .split("|")
         .forEach((familyText) => {
-          const key = group + "/" + FAMILIES.length,
+          const key = `${group}/${FAMILIES.length}`,
             family = { group: group, items: [] };
           familyText.split(" ").forEach((item) => {
             const tones = item.charAt(item.length - 1) === "%";
@@ -438,7 +438,7 @@
   function drawable(i) {
     if (drawableMemo.has(i)) return drawableMemo.get(i);
     const glyph = ALL[i].glyph;
-    probeCtx.font = "30px " + FONT;
+    probeCtx.font = `30px ${FONT}`;
     probeCtx.textAlign = "center";
     probeCtx.textBaseline = "middle";
     if (!referenceWidth) referenceWidth = probeCtx.measureText("\uD83D\uDE00").width || 30;
@@ -540,7 +540,7 @@
   const sprites = new Map();
   function sprite(i, pixels) {
     pixels = Math.max(16, Math.min(MAX_PIXELS, Math.round(pixels / 8) * 8));
-    let key = i + "|" + pixels,
+    let key = `${i}|${pixels}`,
       picture = sprites.get(key);
     if (picture) {
       sprites.delete(key);
@@ -550,7 +550,7 @@
     picture = document.createElement("canvas");
     picture.width = picture.height = Math.ceil(pixels * 1.25);
     const pictureCtx = picture.getContext("2d");
-    pictureCtx.font = pixels + "px " + FONT;
+    pictureCtx.font = `${pixels}px ${FONT}`;
     pictureCtx.textAlign = "center";
     pictureCtx.textBaseline = "middle";
     pictureCtx.fillStyle = "#000000";
@@ -8850,7 +8850,7 @@
             emoji.scaleY = 1 - 0.1 * Math.sin(Math.min(1, cycle * 3) * Math.PI) + (cycle > 0.33 ? 0.06 : 0);
             emoji.rotation = cycle > 0.33 ? 0.03 * Math.sin(modeTime * 30) : 0;
             if (counts(emoji, Math.floor(modeTime / 2))) say(emoji, "stomp", 0.4);
-            if (cycle > 0.33 && cycle < 0.36 && once(emoji, "star" + Math.floor(modeTime / 2)))
+            if (cycle > 0.33 && cycle < 0.36 && once(emoji, `star${Math.floor(modeTime / 2)}`))
               sparkle(emoji.x, emoji.y - emoji.size * 0.5, "#ffe07a", 8);
             if (modeTime > 6) does(emoji, "rest");
           } else {
@@ -9272,7 +9272,7 @@
             emoji.dx = Math.sin(modeTime * 2) * shortSide * 0.03;
           }
           if (counts(emoji, Math.floor(modeTime / 5))) say(emoji, "whoosh", 0.6);
-          if (emoji.y < emoji.size * 0.5 && cycleTime < 2.5 && once(emoji, "star" + Math.floor(modeTime / 5)))
+          if (emoji.y < emoji.size * 0.5 && cycleTime < 2.5 && once(emoji, `star${Math.floor(modeTime / 5)}`))
             sparkle(emoji.x, emoji.y, "#fff6b0", 12);
           break;
         case "copter": // hovering, nose down a little as it moves
@@ -11027,7 +11027,7 @@
           } else {
             emoji.rotation = (emoji.flips + clamp((cycleTime - 2.2) / 0.6, 0, 1)) * Math.PI;
           }
-          if (cycleTime > 2.8 && once(emoji, "flip" + Math.floor(modeTime / 3))) {
+          if (cycleTime > 2.8 && once(emoji, `flip${Math.floor(modeTime / 3)}`)) {
             emoji.flips++;
             emoji.rotation = 0;
             emoji.flips = 0;
@@ -13562,7 +13562,7 @@
     touches.forEach((touch, id) => {
       touch.resting = !touch.grab && nowMs - touch.since > REST_MS; // not a finger holding an emoji
       if (touch.resting)
-        hands.push({ x: touch.x, y: touch.y, radius: shortSide * HAND_RADIUS, id: id + ":" + touch.since });
+        hands.push({ x: touch.x, y: touch.y, radius: shortSide * HAND_RADIUS, id: `${id}:${touch.since}` });
     });
 
     // With no taps, emoji pop by themselves for as long as the page is
@@ -13598,8 +13598,7 @@
     for (let k = 0; k < 3; k++) background[k] += (backgroundTarget[k] - background[k]) * Math.min(1, dt * 1.5);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.fillStyle =
-      "rgb(" + Math.round(background[0]) + "," + Math.round(background[1]) + "," + Math.round(background[2]) + ")";
+    ctx.fillStyle = `rgb(${Math.round(background[0])},${Math.round(background[1])},${Math.round(background[2])})`;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     bits.forEach((bit) => {
