@@ -1131,15 +1131,8 @@
       const gap = shortSide * 0.2;
       const speed = shortSide * 0.32;
       list.forEach((j, k) => {
-        const small = popSmall(
-          direction > 0 ? -gap * (k + 1) : W + gap * (k + 1),
-          y,
-          j,
-          direction * speed,
-          0,
-          60,
-          shortSide * 0.19
-        );
+        const startX = direction > 0 ? -gap * (k + 1) : W + gap * (k + 1);
+        const small = popSmall(startX, y, j, direction * speed, 0, 60, shortSide * 0.19);
         small.drag = 0;
         small.spin = 0;
         small.rotation = 0;
@@ -1524,15 +1517,9 @@
             break;
           }
           side = emoji.x < ball.x ? -1 : 1;
-          if (
-            go(
-              emoji,
-              ball.x + (emoji.head ? 0 : side * emoji.size * 0.4),
-              ball.y - emoji.size * (emoji.head ? 0.3 : 0),
-              0.8,
-              dt
-            )
-          ) {
+          const targetX = ball.x + (emoji.head ? 0 : side * emoji.size * 0.4);
+          const targetY = ball.y - emoji.size * (emoji.head ? 0.3 : 0);
+          if (go(emoji, targetX, targetY, 0.8, dt)) {
             emoji.face = -side;
             ball.heldBy = emoji;
             ball.toss = null;
@@ -1611,7 +1598,8 @@
       side = 1;
     }
     if (emoji.act.name === "dog") {
-      go(emoji, insideX(friend.x + side * (friend.size + emoji.size) * 0.4, emoji.size * 0.5), friend.y, 0.5, dt);
+      const targetX = insideX(friend.x + side * (friend.size + emoji.size) * 0.4, emoji.size * 0.5);
+      go(emoji, targetX, friend.y, 0.5, dt);
     }
     emoji.face = -side;
     emoji.rotation = -side * (0.12 + 0.05 * Math.sin(modeTime * 4));
@@ -1766,15 +1754,9 @@
           }
           emoji.lift = Math.sin(((cycleTime % 0.2) / 0.2) * Math.PI) * emoji.size * 0.28;
           emoji.scaleY = 1 + (0.12 * emoji.lift) / emoji.size;
-          if (
-            go(
-              emoji,
-              carrot.x + (emoji.head ? 0 : (emoji.x < carrot.x ? -1 : 1) * emoji.size * 0.45),
-              carrot.y - (emoji.head ? emoji.size * 0.35 : 0),
-              0.55,
-              dt
-            )
-          ) {
+          const targetX = carrot.x + (emoji.head ? 0 : (emoji.x < carrot.x ? -1 : 1) * emoji.size * 0.45);
+          const targetY = carrot.y - (emoji.head ? emoji.size * 0.35 : 0);
+          if (go(emoji, targetX, targetY, 0.55, dt)) {
             emoji.face = emoji.x < carrot.x ? 1 : -1;
             emoji.meal = carrot;
             does(emoji, "nibble");
@@ -1997,13 +1979,8 @@
       emoji.brood = [];
       emoji.face = emoji.x < W / 2 ? 1 : -1;
       for (let k = 0; k < 4; k++) {
-        const thing = bring(
-          emoji,
-          "🐥",
-          emoji.x - emoji.face * (emoji.size * 0.5 + (k + 1) * shortSide * 0.06),
-          emoji.y + emoji.size * 0.3,
-          shortSide * 0.075
-        );
+        const dropX = emoji.x - emoji.face * (emoji.size * 0.5 + (k + 1) * shortSide * 0.06);
+        const thing = bring(emoji, "🐥", dropX, emoji.y + emoji.size * 0.3, shortSide * 0.075);
         if (!thing) {
           break;
         }
@@ -2502,15 +2479,9 @@
             break;
           } // whiskers twitch
           trot(emoji, modeTime, 30, 0.05);
-          if (
-            go(
-              emoji,
-              cheese.x + (emoji.head ? 0 : (emoji.x < cheese.x ? -1 : 1) * emoji.size * 0.4),
-              cheese.y - (emoji.head ? emoji.size * 0.3 : 0),
-              0.9,
-              dt
-            )
-          ) {
+          const targetX = cheese.x + (emoji.head ? 0 : (emoji.x < cheese.x ? -1 : 1) * emoji.size * 0.4);
+          const targetY = cheese.y - (emoji.head ? emoji.size * 0.3 : 0);
+          if (go(emoji, targetX, targetY, 0.9, dt)) {
             emoji.face = emoji.x < cheese.x ? 1 : -1;
             does(emoji, "nibble");
           }
@@ -2586,7 +2557,8 @@
           break;
         case "climb": // up to the top
           trot(emoji, modeTime, 14, 0.08);
-          if (go(emoji, emoji.x + emoji.direction * shortSide * 0.1, emoji.size * 0.6, 0.7, dt)) {
+          const targetX = emoji.x + emoji.direction * shortSide * 0.1;
+          if (go(emoji, targetX, emoji.size * 0.6, 0.7, dt)) {
             does(emoji, "swing");
           }
           break;
@@ -2804,15 +2776,9 @@
           }
           emoji.rotation = 0.05 * Math.sin(modeTime * 4);
           emoji.lift = Math.abs(Math.sin(modeTime * 4)) * emoji.size * 0.025;
-          if (
-            go(
-              emoji,
-              flower.x + (emoji.head ? 0 : (emoji.x < flower.x ? -1 : 1) * emoji.size * 0.45),
-              flower.y - (emoji.head ? emoji.size * 0.3 : 0),
-              0.12,
-              dt
-            )
-          ) {
+          const targetX = flower.x + (emoji.head ? 0 : (emoji.x < flower.x ? -1 : 1) * emoji.size * 0.45);
+          const targetY = flower.y - (emoji.head ? emoji.size * 0.3 : 0);
+          if (go(emoji, targetX, targetY, 0.12, dt)) {
             emoji.face = emoji.x < flower.x ? 1 : -1;
             emoji.meal = flower;
             does(emoji, "munch");
@@ -2942,15 +2908,9 @@
             }
             break;
           }
-          if (
-            go(
-              emoji,
-              apple.x + (emoji.head ? 0 : (emoji.x < apple.x ? -1 : 1) * emoji.size * 0.4),
-              apple.y - (emoji.head ? emoji.size * 0.3 : 0),
-              0.25,
-              dt
-            )
-          ) {
+          const targetX = apple.x + (emoji.head ? 0 : (emoji.x < apple.x ? -1 : 1) * emoji.size * 0.4);
+          const targetY = apple.y - (emoji.head ? emoji.size * 0.3 : 0);
+          if (go(emoji, targetX, targetY, 0.25, dt)) {
             emoji.meal = apple;
             does(emoji, "eat");
           }
@@ -3436,13 +3396,8 @@
           if (lead && lead.born < emoji.born) {
             // swim along with the first fish
             gap = (lead.school.length + 2) * 0.03 + 0.12;
-            go(
-              emoji,
-              lead.x - lead.face * shortSide * gap,
-              lead.y + (emoji.born % 2 > 1 ? 1 : -1) * shortSide * 0.12,
-              0.4,
-              dt
-            );
+            const targetY = lead.y + (emoji.born % 2 > 1 ? 1 : -1) * shortSide * 0.12;
+            go(emoji, lead.x - lead.face * shortSide * gap, targetY, 0.4, dt);
           } else {
             wander(emoji, dt, 0.18, 0.3, 0.6);
           }
@@ -3581,9 +3536,8 @@
             does(emoji, "plod");
             break;
           }
-          if (
-            go(emoji, rider.x + (emoji.x < rider.x ? -1 : 1) * emoji.size * 0.2, rider.y + emoji.size * 0.15, 0.08, dt)
-          ) {
+          const targetX = rider.x + (emoji.x < rider.x ? -1 : 1) * emoji.size * 0.2;
+          if (go(emoji, targetX, rider.y + emoji.size * 0.15, 0.08, dt)) {
             toss(rider, emoji.x, emoji.y - emoji.size * 0.36, 0.4, 0.1);
             rider.riding = true;
             say(emoji, "peep", 0.5);
@@ -3703,7 +3657,15 @@
             say(emoji, "flutter", 0.4);
           }
           if (go(emoji, emoji.to.x, emoji.to.y, 0.3, dt)) {
-            does(emoji, hand ? "rest" : flowers ? "sip" : "choose");
+            let nextMode;
+            if (hand) {
+              nextMode = "rest";
+            } else if (flowers) {
+              nextMode = "sip";
+            } else {
+              nextMode = "choose";
+            }
+            does(emoji, nextMode);
           }
           break;
         case "rest": // sitting on the hand, wings slowly opening and closing
@@ -3749,13 +3711,9 @@
   });
   // Up to a thing on the ground: beside it, or just above it for a face.
   function reach(emoji, thing, speed, dt) {
-    const ok = go(
-      emoji,
-      thing.x + (emoji.head ? 0 : (emoji.x < thing.x ? -1 : 1) * emoji.size * 0.42),
-      thing.y - (emoji.head ? emoji.size * 0.32 : 0),
-      speed,
-      dt
-    );
+    const targetX = thing.x + (emoji.head ? 0 : (emoji.x < thing.x ? -1 : 1) * emoji.size * 0.42);
+    const targetY = thing.y - (emoji.head ? emoji.size * 0.32 : 0);
+    const ok = go(emoji, targetX, targetY, speed, dt);
     if (ok) {
       emoji.face = emoji.x < thing.x ? 1 : -1;
     }
@@ -3791,7 +3749,8 @@
       return true;
     }
     const side = emoji.x < other.x ? -1 : 1;
-    go(emoji, insideX(other.x + side * (other.size + emoji.size) * 0.38, emoji.size * 0.5), other.y, 0.5, dt);
+    const targetX = insideX(other.x + side * (other.size + emoji.size) * 0.38, emoji.size * 0.5);
+    go(emoji, targetX, other.y, 0.5, dt);
     emoji.face = -side;
     emoji.rotation = -side * (0.12 + 0.04 * Math.sin(modeTime * 4));
     if (counts(emoji, 0)) {
@@ -4074,7 +4033,13 @@
               color: "#e8d2a6",
             });
           }
-          if (go(emoji, emoji.direction > 0 ? W - emoji.size * 0.6 : emoji.size * 0.6, emoji.y, 1.1, dt)) {
+          let targetX;
+          if (emoji.direction > 0) {
+            targetX = W - emoji.size * 0.6;
+          } else {
+            targetX = emoji.size * 0.6;
+          }
+          if (go(emoji, targetX, emoji.y, 1.1, dt)) {
             does(emoji, "nap");
           }
           break;
@@ -4349,9 +4314,8 @@
             }
             break;
           }
-          if (
-            go(emoji, tree.x + (emoji.x < tree.x ? -1 : 1) * emoji.size * 0.3, tree.y + emoji.size * 0.55, 0.15, dt)
-          ) {
+          const targetX = tree.x + (emoji.x < tree.x ? -1 : 1) * emoji.size * 0.3;
+          if (go(emoji, targetX, tree.y + emoji.size * 0.55, 0.15, dt)) {
             emoji.face = emoji.x < tree.x ? 1 : -1;
             does(emoji, "stretch");
           }
@@ -4658,7 +4622,8 @@
         case "bury": // dig, dig, and pat it down
           emoji.rotation = emoji.face * 0.3;
           if (counts(emoji, Math.floor(modeTime / 0.2))) {
-            sparkle(emoji.x + emoji.face * emoji.size * 0.35, emoji.y + emoji.size * 0.35, "#a0703a", 3);
+            const sparkleX = emoji.x + emoji.face * emoji.size * 0.35;
+            sparkle(sparkleX, emoji.y + emoji.size * 0.35, "#a0703a", 3);
             if (there(acorn)) {
               acorn.left -= 0.2;
             }
@@ -5198,7 +5163,8 @@
         case "juggle": // up, and catch it, and up again
           wander(emoji, dt, 0.06, 0.15, 0.3);
           if (there(shell) && !shell.toss) {
-            toss(shell, emoji.x + emoji.face * emoji.size * 0.15, emoji.y - emoji.size * 0.35, 0.8, 0.22, 6);
+            const landX = emoji.x + emoji.face * emoji.size * 0.15;
+            toss(shell, landX, emoji.y - emoji.size * 0.35, 0.8, 0.22, 6);
             if (modeTime > 0.2) {
               say(emoji, "pop", 0.35);
               poke(emoji);
@@ -5227,7 +5193,8 @@
             break;
           }
           const side = emoji.x < pal.x ? -1 : 1;
-          go(emoji, insideX(pal.x + side * (pal.size + emoji.size) * 0.36, emoji.size * 0.5), pal.y, 0.3, dt);
+          const targetX = insideX(pal.x + side * (pal.size + emoji.size) * 0.36, emoji.size * 0.5);
+          go(emoji, targetX, pal.y, 0.3, dt);
           emoji.face = -side;
           emoji.rotation = -side * 0.1;
           if (counts(emoji, Math.floor(modeTime / 1.6)) && side < 0) {
@@ -5617,7 +5584,8 @@
             break;
           }
           side = emoji.x < pal.x ? -1 : 1;
-          go(emoji, insideX(pal.x + side * (pal.size + emoji.size) * 0.4, emoji.size * 0.5), pal.y, 0.2, dt);
+          const targetX = insideX(pal.x + side * (pal.size + emoji.size) * 0.4, emoji.size * 0.5);
+          go(emoji, targetX, pal.y, 0.2, dt);
           emoji.face = -side;
           emoji.rotation = -side * 0.3 * Math.sin(clamp(modeTime / 2, 0, 1) * Math.PI);
           if (modeTime > 1.2 && counts(emoji, 0) && side < 0) {
@@ -6151,7 +6119,8 @@
           emoji.rotation = -emoji.face * 0.25 + 0.05 * Math.sin(modeTime * 5);
           if (modeTime > 2.5) {
             ball.onNose = false;
-            toss(ball, emoji.x + emoji.face * emoji.size * 0.35, emoji.y - emoji.size * 0.55, 0.9, 0.35, 5);
+            const landX = emoji.x + emoji.face * emoji.size * 0.35;
+            toss(ball, landX, emoji.y - emoji.size * 0.55, 0.9, 0.35, 5);
             say(emoji, "boing", 0.5);
             does(emoji, "catch");
           }
@@ -6676,7 +6645,8 @@
   function visit(emoji, other, speed, dt) {
     const side = emoji.x < other.x ? -1 : 1;
     emoji.face = -side;
-    return go(emoji, insideX(other.x + side * (other.size + emoji.size) * 0.45, emoji.size * 0.5), other.y, speed, dt);
+    const targetX = insideX(other.x + side * (other.size + emoji.size) * 0.45, emoji.size * 0.5);
+    return go(emoji, targetX, other.y, speed, dt);
   }
   function stroll(emoji, modeTime, dt, speed) {
     emoji.lift = Math.abs(Math.sin(modeTime * 8)) * emoji.size * 0.04;
@@ -7147,7 +7117,8 @@
             car.scaleX = car.x < W / 2 ? 1 : -1;
           }
           if (there(car) && once(emoji, "go")) {
-            toss(car, car.x < W / 2 ? -shortSide * 0.3 : W + shortSide * 0.3, car.y, 1.2, 0.02);
+            const landX = car.x < W / 2 ? -shortSide * 0.3 : W + shortSide * 0.3;
+            toss(car, landX, car.y, 1.2, 0.02);
           }
           if (there(car) && !car.toss) {
             car.left = 0;
@@ -7807,7 +7778,8 @@
               car.x = emoji.direction > 0 ? W - car.size : car.size;
               car.y = emoji.y + emoji.size * 0.1;
               car.scaleX = emoji.direction > 0 ? 1 : -1;
-              toss(car, emoji.x + emoji.direction * shortSide * 0.3, car.y, 1.2, 0);
+              const landX = emoji.x + emoji.direction * shortSide * 0.3;
+              toss(car, landX, car.y, 1.2, 0);
             }
           }
           if (modeTime > 0.9 && once(emoji, "whistle")) {
@@ -7818,13 +7790,8 @@
           if (modeTime > 1.6) {
             emoji.brood = [];
             for (let k = 0; k < 3; k++) {
-              const thing = bring(
-                emoji,
-                "🐥",
-                emoji.x - emoji.direction * (k + 1) * shortSide * 0.07,
-                emoji.y + emoji.size * 0.3,
-                shortSide * 0.065
-              );
+              const dropX = emoji.x - emoji.direction * (k + 1) * shortSide * 0.07;
+              const thing = bring(emoji, "🐥", dropX, emoji.y + emoji.size * 0.3, shortSide * 0.065);
               if (thing) {
                 thing.toss = null;
                 thing.x = emoji.x - emoji.direction * (k + 1) * shortSide * 0.07;
@@ -8250,7 +8217,8 @@
             ball = emoji.ball = bring(emoji, pick(["🏐", "⚽", "🏀", "🎾"]), emoji.x, emoji.y, shortSide * 0.07);
           }
           if (there(ball) && !ball.toss) {
-            toss(ball, emoji.x + emoji.face * emoji.size * 0.42, emoji.y + emoji.size * 0.2, 0.6, 0.2, 5);
+            const landX = emoji.x + emoji.face * emoji.size * 0.42;
+            toss(ball, landX, emoji.y + emoji.size * 0.2, 0.6, 0.2, 5);
             if (modeTime > 0.2) {
               say(emoji, "boing", 0.35);
             }
@@ -8493,24 +8461,25 @@
             if (modeTime < 0.5) {
               break;
             }
-            does(
-              emoji,
-              kind === "🙍" || kind === "🙎"
-                ? "glum"
-                : kind === "🙅"
-                  ? "nope"
-                  : kind === "🙆"
-                    ? "joy"
-                    : kind === "💁"
-                      ? "give"
-                      : kind === "🙋"
-                        ? "me"
-                        : kind === "🧏"
-                          ? "sign"
-                          : kind === "🙇"
-                            ? "bow"
-                            : "think"
-            );
+            let nextMode;
+            if (kind === "🙍" || kind === "🙎") {
+              nextMode = "glum";
+            } else if (kind === "🙅") {
+              nextMode = "nope";
+            } else if (kind === "🙆") {
+              nextMode = "joy";
+            } else if (kind === "💁") {
+              nextMode = "give";
+            } else if (kind === "🙋") {
+              nextMode = "me";
+            } else if (kind === "🧏") {
+              nextMode = "sign";
+            } else if (kind === "🙇") {
+              nextMode = "bow";
+            } else {
+              nextMode = "think";
+            }
+            does(emoji, nextMode);
             break;
           case "glum": // hearts float over, and the frown turns upside down
             emoji.scaleY = 0.96;
@@ -9106,7 +9075,8 @@
           emoji.rotation = emoji.face * 0.12 * Math.abs(Math.sin(modeTime * 10));
           if (counts(emoji, Math.floor(modeTime / 0.3))) {
             say(emoji, "block", 0.45);
-            sparkle(emoji.x + emoji.face * emoji.size * 0.45, emoji.y + emoji.size * 0.3, "#ffe07a", 2);
+            const sparkleX = emoji.x + emoji.face * emoji.size * 0.45;
+            sparkle(sparkleX, emoji.y + emoji.size * 0.3, "#ffe07a", 2);
           }
           if (modeTime > 1.5) {
             thing = bring(
@@ -9499,7 +9469,8 @@
           emoji.x += emoji.direction * shortSide * 0.1 * dt;
           if (counts(emoji, Math.floor(modeTime / 0.52))) {
             say(emoji, "tap", 0.4);
-            sparkle(emoji.x + emoji.direction * emoji.size * 0.45, emoji.y + emoji.size * 0.45, "#ffffff", 2);
+            const sparkleX = emoji.x + emoji.direction * emoji.size * 0.45;
+            sparkle(sparkleX, emoji.y + emoji.size * 0.45, "#ffffff", 2);
           }
           if (atEdge(emoji, emoji.direction) || modeTime > 5) {
             does(emoji, "pause");
@@ -9618,7 +9589,8 @@
           wander(emoji, dt, emoji.kind === "float" ? 0.05 : 0.1, 0.15, 0.3);
           if (modeTime > 3) {
             emoji.to = spot(emoji, 0.2, 0.3);
-            does(emoji, emoji.kind === "ballet" ? "leap" : "pose");
+            const nextMode = emoji.kind === "ballet" ? "leap" : "pose";
+            does(emoji, nextMode);
           }
           break;
         case "leap": // a grand leap, legs out
@@ -9921,7 +9893,8 @@
             emoji.lift = Math.abs(Math.sin(modeTime * 5)) * shortSide * 0.015;
             emoji.rotation = 0.08 * Math.sin(modeTime * 5);
             if (counts(emoji, Math.floor(modeTime / 0.6))) {
-              sparkle(emoji.x + emoji.direction * emoji.size * 0.3, emoji.y, "#a8e4ff", 5);
+              const sparkleX = emoji.x + emoji.direction * emoji.size * 0.3;
+              sparkle(sparkleX, emoji.y, "#a8e4ff", 5);
               if (emoji.count % 2) {
                 say(emoji, "splash", 0.3);
               }
@@ -9994,13 +9967,8 @@
             if (counts(emoji, Math.floor(modeTime / 0.33))) {
               nextBall = emoji.balls[emoji.juggleTurn % emoji.balls.length];
               if (there(nextBall)) {
-                toss(
-                  nextBall,
-                  emoji.x + (emoji.juggleTurn % 2 ? 1 : -1) * emoji.size * 0.4,
-                  emoji.y + emoji.size * 0.1,
-                  0.95,
-                  0.35
-                );
+                const landX = emoji.x + (emoji.juggleTurn % 2 ? 1 : -1) * emoji.size * 0.4;
+                toss(nextBall, landX, emoji.y + emoji.size * 0.1, 0.95, 0.35);
                 say(emoji, "pop", 0.25);
               }
               emoji.juggleTurn++;
@@ -10010,7 +9978,8 @@
           if (there(ball) && !ball.toss) {
             // dribble: down to the floor and back up to the hand
             low = ball.y > emoji.y + emoji.size * 0.3;
-            toss(ball, emoji.x + emoji.face * emoji.size * 0.4, emoji.y + emoji.size * (low ? 0.1 : 0.45), 0.25, 0);
+            const landY = emoji.y + emoji.size * (low ? 0.1 : 0.45);
+            toss(ball, emoji.x + emoji.face * emoji.size * 0.4, landY, 0.25, 0);
             if (!low) {
               say(emoji, "boing", 0.3);
             }
@@ -10365,12 +10334,8 @@
           break;
         case "stop": // red, red, ... green, go!
           if (there(light)) {
-            sparkle(
-              light.x,
-              light.y - light.size * (modeTime < 1.3 ? 0.25 : -0.25),
-              modeTime < 1.3 ? "#ff5a5a" : "#5aff7a",
-              1
-            );
+            const sparkleY = light.y - light.size * (modeTime < 1.3 ? 0.25 : -0.25);
+            sparkle(light.x, sparkleY, modeTime < 1.3 ? "#ff5a5a" : "#5aff7a", 1);
           }
           if (modeTime > 1.3 && once(emoji, "go")) {
             say(emoji, "toot", 0.6);
@@ -10390,13 +10355,14 @@
       emoji.face = emoji.direction;
       emoji.cars = [];
       for (let k = 0; k < 2; k++) {
-        const thing = bring(
-          emoji,
-          ALL[emoji.index].glyph === "🚂" ? "🚃" : ALL[emoji.index].glyph,
-          emoji.x - emoji.direction * (k + 1) * emoji.size * 0.6,
-          emoji.y + emoji.size * 0.15,
-          emoji.size * 0.55
-        );
+        let bringGlyph;
+        if (ALL[emoji.index].glyph === "🚂") {
+          bringGlyph = "🚃";
+        } else {
+          bringGlyph = ALL[emoji.index].glyph;
+        }
+        const dropX = emoji.x - emoji.direction * (k + 1) * emoji.size * 0.6;
+        const thing = bring(emoji, bringGlyph, dropX, emoji.y + emoji.size * 0.15, emoji.size * 0.55);
         if (!thing) {
           break;
         }
@@ -10767,7 +10733,8 @@
         case "rain":
         case "snow": // drifting along, raining or snowing
           emoji.x += Math.sin(t * 0.5 + emoji.born) * shortSide * 0.05 * dt;
-          if (counts(emoji, Math.floor(modeTime / (emoji.kind === "rain" ? 0.12 : 0.35)))) {
+          const step = Math.floor(modeTime / (emoji.kind === "rain" ? 0.12 : 0.35));
+          if (counts(emoji, step)) {
             drops(emoji, emoji.kind === "rain" ? "💧" : "❄️", 1, emoji.kind === "snow");
           }
           if (emoji.kind === "rain" && counts(emoji, 0)) {
@@ -10991,13 +10958,8 @@
               if (guest) {
                 guest.x = place.x;
                 guest.y = place.y;
-                toss(
-                  guest,
-                  emoji.x + (place.x < emoji.x ? -1 : 1) * emoji.size * 0.4,
-                  emoji.y + emoji.size * 0.2,
-                  1,
-                  0.12
-                );
+                const landX = emoji.x + (place.x < emoji.x ? -1 : 1) * emoji.size * 0.4;
+                toss(guest, landX, emoji.y + emoji.size * 0.2, 1, 0.12);
               }
               does(emoji, "eat");
             }
@@ -11657,7 +11619,8 @@
             piece = bring(emoji, pick(["🍬", "🍭", "🍫", "🎊"]), emoji.x, emoji.y + emoji.size * 0.3, shortSide * 0.05);
             if (piece) {
               const place = spot(emoji, 0.15, 0.3);
-              toss(piece, place.x, Math.max(place.y, emoji.y + emoji.size * 0.3), 0.8, 0.1, 6);
+              const landY = Math.max(place.y, emoji.y + emoji.size * 0.3);
+              toss(piece, place.x, landY, 0.8, 0.1, 6);
             }
             say(emoji, "pop", 0.3);
           }
@@ -11668,13 +11631,8 @@
             if (piece) {
               piece.x = emoji.x;
               piece.y = emoji.y;
-              toss(
-                piece,
-                insideX(emoji.x + emoji.count * emoji.size * 0.5, shortSide * 0.05),
-                emoji.y + emoji.size * 0.2,
-                0.5,
-                0.1
-              );
+              const landX = insideX(emoji.x + emoji.count * emoji.size * 0.5, shortSide * 0.05);
+              toss(piece, landX, emoji.y + emoji.size * 0.2, 0.5, 0.1);
             }
             sound("pop", 0, 0.4, panAt(emoji.x), 0, true);
           }
@@ -11683,7 +11641,8 @@
           if (counts(emoji, Math.floor(modeTime / 0.7)) && emoji.count <= 4 && modeTime > 0.4) {
             piece = bring(emoji, "🧱", emoji.x, emoji.y + emoji.size, emoji.size * 0.8);
             if (piece) {
-              toss(piece, emoji.x, emoji.y - emoji.count * emoji.size * 0.45, 0.5, 0.1);
+              const landY = emoji.y - emoji.count * emoji.size * 0.45;
+              toss(piece, emoji.x, landY, 0.5, 0.1);
             }
             say(emoji, "block", 0.5);
           }
@@ -12203,7 +12162,8 @@
             break;
           }
           emoji.scaleX = emoji.scaleY = 0.6;
-          go(emoji, winner.x, winner.y - winner.size * 0.6 - (winner.lift || 0), 0.8, dt);
+          const targetY = winner.y - winner.size * 0.6 - (winner.lift || 0);
+          go(emoji, winner.x, targetY, 0.8, dt);
           if (once(emoji, "won")) {
             sound("fanfare", 6, 0.4, panAt(emoji.x), 0.5, true);
           }
@@ -12425,16 +12385,8 @@
             emoji.size = wearer.size * fit.scale;
             if (emoji.mode === "hop") {
               // a jump up onto the face
-              if (
-                !leap(
-                  emoji,
-                  wearer.x + wearer.dx,
-                  wearer.y + fit.y * wearer.size - (wearer.lift || 0),
-                  modeTime,
-                  0.5,
-                  0.15
-                )
-              ) {
+              const targetY = wearer.y + fit.y * wearer.size - (wearer.lift || 0);
+              if (!leap(emoji, wearer.x + wearer.dx, targetY, modeTime, 0.5, 0.15)) {
                 emoji.top = true;
                 break;
               }
@@ -12675,7 +12627,8 @@
               if (shownThing) {
                 shownThing.x = emoji.x;
                 shownThing.y = emoji.y + emoji.size * 0.7;
-                toss(shownThing, emoji.x, emoji.y + emoji.size * 0.7 + shortSide * 0.16, 0.6, 0.35);
+                const landY = emoji.y + emoji.size * 0.7 + shortSide * 0.16;
+                toss(shownThing, emoji.x, landY, 0.6, 0.35);
               }
               sound("fanfare", 5, 0.5 * emoji.loud, panAt(emoji.x), 0, true);
               sparkle(emoji.x, emoji.y + emoji.size * 0.9, "#ffe07a", 14);
@@ -13174,15 +13127,8 @@
           emoji.dust += dt * 1.5;
           if (emoji.dust > 1) {
             emoji.dust -= 1;
-            drift(
-              "\uD83D\uDCA8",
-              emoji.x - Math.sign(emoji.vx) * size * 0.4,
-              floor + size * 0.35,
-              -emoji.vx * 0.3,
-              0,
-              0.6,
-              0.04
-            );
+            const driftX = emoji.x - Math.sign(emoji.vx) * size * 0.4;
+            drift("\uD83D\uDCA8", driftX, floor + size * 0.35, -emoji.vx * 0.3, 0, 0.6, 0.04);
           } // 💨
         }
         emoji.x += emoji.vx * dt;
@@ -13916,10 +13862,12 @@
         const angle = rand(0, TAU);
         emoji.adjectiveX = Math.sin(modeTime * 40) * shortSide * 0.003;
         if (every(emoji, 0.4, t)) {
+          const driftX = emoji.x + Math.cos(angle) * emoji.size * 0.5;
+          const driftY = emoji.y + Math.sin(angle) * emoji.size * 0.5;
           drift(
             "\uD83D\uDCA5",
-            emoji.x + Math.cos(angle) * emoji.size * 0.5,
-            emoji.y + Math.sin(angle) * emoji.size * 0.5,
+            driftX,
+            driftY,
             Math.cos(angle) * shortSide * 0.2,
             Math.sin(angle) * shortSide * 0.2,
             0.35,
@@ -14667,7 +14615,9 @@
       glide.vy = -glide.vy * 0.6;
       hit = true;
     }
-    shove(emoji, clamp(emoji.x, radius, W - radius) - emoji.x, clamp(emoji.y, radius, H - radius) - emoji.y);
+    const shoveDx = clamp(emoji.x, radius, W - radius) - emoji.x;
+    const shoveDy = clamp(emoji.y, radius, H - radius) - emoji.y;
+    shove(emoji, shoveDx, shoveDy);
     if (hit && Math.hypot(glide.vx, glide.vy) > shortSide * 0.3) {
       emoji.pokeAt = clock();
       sound(voiceOf(emoji), stepAt(emoji.y) + (emoji.pitch || 0), 0.3 * emoji.loud, panAt(emoji.x), 0, true);
@@ -14740,7 +14690,9 @@
       emoji.held.at += dt;
     }
     const blend = Math.min(1, dt * 25);
-    shove(emoji, (grab.x + grab.offsetX - emoji.x) * blend, (grab.y + grab.offsetY - emoji.y) * blend);
+    const shoveDx = (grab.x + grab.offsetX - emoji.x) * blend;
+    const shoveDy = (grab.y + grab.offsetY - emoji.y) * blend;
+    shove(emoji, shoveDx, shoveDy);
     emoji.whirl = (emoji.whirl || 0) * Math.exp(-dt * 6);
     // Held still, it starts to blow up like a balloon. Moving the finger stops it.
     if (Math.hypot(grab.x - grab.scaleX, grab.y - grab.scaleY) > shortSide * 0.04) {
@@ -15097,11 +15049,9 @@
         const distance = Math.hypot(dx, dy) || 1;
         const want = hand.radius + size * 0.45;
         if (distance < want) {
-          shove(
-            emoji,
-            (dx / distance) * (want - distance) * Math.min(1, dt * 6),
-            (dy / distance) * (want - distance) * Math.min(1, dt * 6)
-          );
+          const shoveDx = (dx / distance) * (want - distance) * Math.min(1, dt * 6);
+          const shoveDy = (dy / distance) * (want - distance) * Math.min(1, dt * 6);
+          shove(emoji, shoveDx, shoveDy);
         } else if (distance < want + shortSide * 0.45 && curious(emoji) && !emoji.end) {
           const step = Math.min(distance - want, shortSide * 0.3 * dt);
           shove(emoji, (-dx / distance) * step, (-dy / distance) * step);
@@ -15113,7 +15063,13 @@
             emoji.sniffed = hand.id;
             emoji.pokeAt = t;
             sound(voiceOf(emoji), stepAt(emoji.y) + (emoji.pitch || 0), 0.35 * emoji.loud, panAt(emoji.x), 0, true);
-            puff(emoji, emoji.group === GROUPS["people-body"] ? "\uD83D\uDC4B" : "\uD83D\uDC95", 1); // 👋 or 💕
+            let puffGlyph;
+            if (emoji.group === GROUPS["people-body"]) {
+              puffGlyph = "\uD83D\uDC4B";
+            } else {
+              puffGlyph = "\uD83D\uDC95";
+            }
+            puff(emoji, puffGlyph, 1); // 👋 or 💕
           }
         }
       });
