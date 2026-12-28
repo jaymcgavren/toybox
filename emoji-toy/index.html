@@ -1048,23 +1048,62 @@
     backgroundTarget = group.background;
     return emoji;
   }
-  function popSmall(x, y, i, vx, vy, life, size) {
-    const small = {
-      index: i,
+  // A small emoji: a neighbor that bursts out with a tap, one in a parade, or a thing an animal brings. Every
+  // field is listed here, with the acts that keep one for themselves.
+  function makeSmall(i, x, y, vx, vy, life, size) {
+    return {
+      index: i, // where its emoji is in ALL
       x,
       y,
-      vx,
+      vx, // speed in pixels a second
       vy,
-      size: size || shortSide * SMALL * rand(0.8, 1.15),
-      born: performance.now() / 1000,
-      life,
-      rotation: rand(-0.3, 0.3),
-      spin: rand(-1.5, 1.5),
-      drag: 1.6,
-      fall: 0,
-      show: null,
-      batch: maker ? maker.batch : newestBatch,
+      size: size || shortSide * SMALL * rand(0.8, 1.15), // in pixels
+      born: performance.now() / 1000, // seconds
+      life, // seconds it stays
+      rotation: rand(-0.3, 0.3), // radians
+      spin: rand(-1.5, 1.5), // how fast it turns
+      drag: 1.6, // how fast it slows down
+      fall: 0, // how fast it falls
+      show: null, // its place in a parade, shower or ring
+      batch: maker ? maker.batch : newestBatch, // the batch it belongs to: its maker's, or the latest
+      leaveAt: undefined, // when it will have faded away, once its batch is old
+      gone: undefined, // pushed out to make room
+      scaleX: undefined, // squash and stretch
+      scaleY: undefined,
+      pokeAt: undefined, // when it was last poked, so it wobbles
+      // A thing an animal brings (see bring())
+      owner: undefined, // the big emoji it belongs to, and leaves with
+      tagOf: undefined, // the big emoji it's a tag() of, like a cloud over it
+      step: undefined, // its own step each frame, in place of drifting
+      also: undefined, // more to do each frame, after its step
+      lift: undefined, // how high it is off its place, in pixels
+      left: undefined, // how much is left, from 1 down to 0 as it's eaten
+      heldBy: undefined, // the big emoji carrying it
+      toss: undefined, // where it's being tossed: { x0, y0, x, y, at, duration, height, roll }
+      to: undefined, // where it's going, or the emoji a 💕 goes to
+      direction: undefined, // -1 or 1: which way it goes
+      angle: undefined, // its place round its owner
+      center: undefined, // the middle of a plane's loop
+      slot: undefined, // a fish's place in a school: { angle, radius }
+      laid: undefined, // an egg: when it was laid
+      stage: undefined, // an egg: 0 whole, 1 cracked, 2 hatched
+      grown: undefined, // a bud or a seed has grown
+      crumb: undefined, // a crumb it dropped, for a bird
+      hit: undefined, // a ball has hit its goal
+      passed: undefined, // a traffic light a car has passed
+      waits: undefined, // a lamb waiting for the others
+      seen: undefined, // a footprint the detective has seen
+      sniffed: undefined, // a flower the skunk has sniffed
+      onNose: undefined, // a ball on a seal's nose
+      riding: undefined, // a rider on a horse
+      spinning: undefined, // a cake on the cook's turntable
+      safe: undefined, // a cat the firefighter has saved
+      snow: undefined, // a snowflake, not a raindrop
     };
+  }
+
+  function popSmall(x, y, i, vx, vy, life, size) {
+    const small = makeSmall(i, x, y, vx, vy, life, size);
     // Made by one that's already leaving.
     if (small.batch < newestBatch - OLD_BATCHES) {
       small.leaveAt = small.born + LEAVE;
