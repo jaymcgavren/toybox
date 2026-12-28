@@ -356,7 +356,18 @@ function sparkle(x, y, color, count) {
   }
 }
 // A sparkle, a puff or a drop is drawn as a small emoji: the colored
-// circle nearest its color, or ✨ for white and pale colors.
+// circle nearest its color, or ✨ for white and pale colors. A bit can
+// also be given an emoji of its own in place of a color, from BIT, for
+// what it really is: a wave behind a boat, dust behind a car.
+const BIT = {
+  wave: "🌊",
+  drop: "💧",
+  dust: "💨",
+  snow: "❄️",
+  cloud: "☁️",
+  fire: "🔥",
+  track: "🛤️",
+};
 const CIRCLES = {
   red: "\uD83D\uDD34",
   orange: "\uD83D\uDFE0",
@@ -372,6 +383,10 @@ function bitEmoji(color) {
   // [index in ALL, size compared with the dot]; index -1 if none can be drawn
   if (bitEmojiMemo[color]) {
     return bitEmojiMemo[color];
+  }
+  if (color && color[0] !== "#") {
+    // an emoji of its own
+    return (bitEmojiMemo[color] = [emojiIndex(color), 3]);
   }
   const match = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(color || "");
   let glyph = "\u2728";
