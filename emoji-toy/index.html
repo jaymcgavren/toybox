@@ -1116,21 +1116,24 @@
     }
     return small;
   }
+  // One sparkle, puff or drop, drawn as the small emoji nearest its color (see bitEmoji).
+  function dot(x, y, vx, vy, life, radius, color) {
+    bits.push({ x, y, vx, vy, life, age: 0, radius, color });
+  }
   function sparkle(x, y, color, count) {
     count = Math.ceil(count / 2); // half as many as asked for, to save drawing
     for (let k = 0; k < count; k++) {
       const angle = rand(0, TAU);
       const speed = shortSide * rand(0.3, 0.8);
-      bits.push({
+      dot(
         x,
         y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        life: rand(0.4, 0.8),
-        age: 0,
-        radius: shortSide * rand(0.006, 0.012),
-        color,
-      });
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        rand(0.4, 0.8),
+        shortSide * rand(0.006, 0.012),
+        color
+      );
     }
     if (bits.length > MAX_BITS) {
       bits.splice(0, bits.length - MAX_BITS);
@@ -2318,16 +2321,15 @@
           emoji.lift = Math.sin(modeTime * 3) * shortSide * 0.015;
           emoji.rotation = 0.04 * Math.sin(modeTime * 3);
           if (counts(emoji, Math.floor(modeTime / 0.12))) {
-            bits.push({
-              x: emoji.x - emoji.face * emoji.size * 0.3,
-              y: emoji.y + emoji.size * 0.4,
-              vx: -emoji.face * shortSide * 0.05,
-              vy: rand(-0.02, 0.05) * shortSide,
-              life: 0.8,
-              age: 0,
-              radius: shortSide * 0.007,
-              color: "#a8e4ff",
-            });
+            dot(
+              emoji.x - emoji.face * emoji.size * 0.3,
+              emoji.y + emoji.size * 0.4,
+              -emoji.face * shortSide * 0.05,
+              rand(-0.02, 0.05) * shortSide,
+              0.8,
+              shortSide * 0.007,
+              "#a8e4ff"
+            );
           }
           if (go(emoji, emoji.to.x, emoji.to.y, 0.33, dt)) {
             across();
@@ -2969,16 +2971,15 @@
             say(emoji, "clop", 0.4);
           }
           if (emoji.unicorn) {
-            bits.push({
-              x: emoji.x - emoji.face * emoji.size * 0.4,
-              y: emoji.y - emoji.lift + rand(-0.1, 0.1) * emoji.size,
-              vx: -emoji.face * shortSide * 0.1,
-              vy: 0,
-              life: 0.9,
-              age: 0,
-              radius: shortSide * 0.012,
-              color: RAINBOW[Math.floor(t * 12) % 6],
-            });
+            dot(
+              emoji.x - emoji.face * emoji.size * 0.4,
+              emoji.y - emoji.lift + rand(-0.1, 0.1) * emoji.size,
+              -emoji.face * shortSide * 0.1,
+              0,
+              0.9,
+              shortSide * 0.012,
+              RAINBOW[Math.floor(t * 12) % 6]
+            );
           }
           if (go(emoji, emoji.to.x, emoji.to.y, 0.55, dt)) {
             does(emoji, "graze");
@@ -3524,16 +3525,15 @@
           emoji.face = emoji.direction;
           emoji.x += emoji.direction * shortSide * 0.75 * dt * progress;
           if (counts(emoji, Math.floor(modeTime / 0.08))) {
-            bits.push({
-              x: emoji.x - emoji.direction * emoji.size * 0.4,
-              y: emoji.y + emoji.size * 0.3,
-              vx: -emoji.direction * shortSide * 0.1,
-              vy: rand(-0.05, 0.05) * shortSide,
-              life: 0.6,
-              age: 0,
-              radius: shortSide * 0.008,
-              color: "#e4f7ff",
-            });
+            dot(
+              emoji.x - emoji.direction * emoji.size * 0.4,
+              emoji.y + emoji.size * 0.3,
+              -emoji.direction * shortSide * 0.1,
+              rand(-0.05, 0.05) * shortSide,
+              0.6,
+              shortSide * 0.008,
+              "#e4f7ff"
+            );
           }
           others(emoji).forEach((other) => {
             // anyone in the way gets carried along
@@ -4273,16 +4273,15 @@
           trot(emoji, modeTime, 22, 0.1);
           emoji.rotation = emoji.face * 0.08;
           if (counts(emoji, Math.floor(modeTime / 0.05))) {
-            bits.push({
-              x: emoji.x - emoji.face * emoji.size * 0.4,
-              y: emoji.y + emoji.size * 0.35,
-              vx: -emoji.face * shortSide * 0.15,
-              vy: -shortSide * 0.05,
-              life: 0.5,
-              age: 0,
-              radius: shortSide * 0.01,
-              color: "#e8d2a6",
-            });
+            dot(
+              emoji.x - emoji.face * emoji.size * 0.4,
+              emoji.y + emoji.size * 0.35,
+              -emoji.face * shortSide * 0.15,
+              -shortSide * 0.05,
+              0.5,
+              shortSide * 0.01,
+              "#e8d2a6"
+            );
           }
           let targetX;
           if (emoji.direction > 0) {
@@ -4661,16 +4660,15 @@
           if (counts(emoji, 0)) {
             say(emoji, "snort", 0.7);
             for (let k = 0; k < 6; k++) {
-              bits.push({
-                x: emoji.x + emoji.face * emoji.size * 0.45,
-                y: emoji.y,
-                vx: emoji.face * shortSide * rand(0.1, 0.25),
-                vy: -shortSide * rand(0, 0.1),
-                life: 0.6,
-                age: 0,
-                radius: shortSide * 0.012,
-                color: "#e8e0d0",
-              });
+              dot(
+                emoji.x + emoji.face * emoji.size * 0.45,
+                emoji.y,
+                emoji.face * shortSide * rand(0.1, 0.25),
+                -shortSide * rand(0, 0.1),
+                0.6,
+                shortSide * 0.012,
+                "#e8e0d0"
+              );
             }
           }
           if (modeTime > 0.6 && counts(emoji, 1) && there(bird)) {
@@ -4935,16 +4933,15 @@
               say(emoji, "crunch", 0.35);
             }
             for (let k = 0; k < 2; k++) {
-              bits.push({
-                x: log.x,
-                y: log.y,
-                vx: rand(-0.3, 0.3) * shortSide,
-                vy: -shortSide * rand(0.1, 0.35),
-                life: 0.6,
-                age: 0,
-                radius: shortSide * 0.009,
-                color: "#c89a5a",
-              });
+              dot(
+                log.x,
+                log.y,
+                rand(-0.3, 0.3) * shortSide,
+                -shortSide * rand(0.1, 0.35),
+                0.6,
+                shortSide * 0.009,
+                "#c89a5a"
+              );
             }
           }
           if (modeTime > 1.6) {
@@ -5193,16 +5190,15 @@
           emoji.rotation = (emoji.direction * fade * Math.PI) / 2;
           emoji.x += emoji.direction * shortSide * 0.5 * dt * fade;
           if (counts(emoji, Math.floor(modeTime / 0.08))) {
-            bits.push({
-              x: emoji.x - emoji.direction * emoji.size * 0.4,
-              y: emoji.y + emoji.size * 0.3,
-              vx: -emoji.direction * shortSide * 0.1,
-              vy: rand(-0.05, 0.05) * shortSide,
-              life: 0.6,
-              age: 0,
-              radius: shortSide * 0.009,
-              color: "#ffffff",
-            });
+            dot(
+              emoji.x - emoji.direction * emoji.size * 0.4,
+              emoji.y + emoji.size * 0.3,
+              -emoji.direction * shortSide * 0.1,
+              rand(-0.05, 0.05) * shortSide,
+              0.6,
+              shortSide * 0.009,
+              "#ffffff"
+            );
           }
           if (modeTime > 2) {
             say(emoji, "boing", 0.5);
@@ -5611,16 +5607,15 @@
           }
           if (modeTime < 1.6 && counts(emoji, Math.floor(modeTime / 0.1))) {
             const angle = -Math.PI / 2 + rand(-1.1, 1.1);
-            bits.push({
-              x: emoji.x + Math.cos(angle) * emoji.size * 0.5,
-              y: emoji.y + Math.sin(angle) * emoji.size * 0.5,
-              vx: Math.cos(angle) * shortSide * 0.12,
-              vy: Math.sin(angle) * shortSide * 0.12,
-              life: 0.7,
-              age: 0,
-              radius: shortSide * 0.012,
-              color: pick(["#c8742a", "#e8b04a", "#8a4a1a"]),
-            });
+            dot(
+              emoji.x + Math.cos(angle) * emoji.size * 0.5,
+              emoji.y + Math.sin(angle) * emoji.size * 0.5,
+              Math.cos(angle) * shortSide * 0.12,
+              Math.sin(angle) * shortSide * 0.12,
+              0.7,
+              shortSide * 0.012,
+              pick(["#c8742a", "#e8b04a", "#8a4a1a"])
+            );
           }
           if (modeTime > 2) {
             does(emoji, "strut");
@@ -5801,16 +5796,15 @@
         case "hello":
         case "glide":
           if (counts(emoji, Math.floor(modeTime / 0.2))) {
-            bits.push({
-              x: emoji.x - emoji.face * emoji.size * 0.35,
-              y: emoji.y + emoji.size * 0.35,
-              vx: -emoji.face * shortSide * 0.04,
-              vy: 0,
-              life: 1.2,
-              age: 0,
-              radius: shortSide * 0.008,
-              color: "#c8ecff",
-            });
+            dot(
+              emoji.x - emoji.face * emoji.size * 0.35,
+              emoji.y + emoji.size * 0.35,
+              -emoji.face * shortSide * 0.04,
+              0,
+              1.2,
+              shortSide * 0.008,
+              "#c8ecff"
+            );
           }
           wander(emoji, dt, 0.1, 0.2, 0.4);
           emoji.rotation = 0.04 * Math.sin(modeTime * 2);
@@ -5984,16 +5978,15 @@
           }
           if (fade > 0.5 && counts(emoji, Math.floor(modeTime / 0.04) + 1)) {
             angle = -Math.PI / 2 + rand(-1.3, 1.3);
-            bits.push({
-              x: emoji.x + Math.cos(angle) * emoji.size * 0.6,
-              y: emoji.y + Math.sin(angle) * emoji.size * 0.6,
-              vx: Math.cos(angle) * shortSide * 0.03,
-              vy: Math.sin(angle) * shortSide * 0.03,
-              life: 0.6,
-              age: 0,
-              radius: shortSide * 0.012,
-              color: pick(["#1fb8a8", "#2a7ae0", "#7bd35a", "#ffd84a"]),
-            });
+            dot(
+              emoji.x + Math.cos(angle) * emoji.size * 0.6,
+              emoji.y + Math.sin(angle) * emoji.size * 0.6,
+              Math.cos(angle) * shortSide * 0.03,
+              Math.sin(angle) * shortSide * 0.03,
+              0.6,
+              shortSide * 0.012,
+              pick(["#1fb8a8", "#2a7ae0", "#7bd35a", "#ffd84a"])
+            );
           }
           if (modeTime > 2.6) {
             does(emoji, "strut");
@@ -6622,16 +6615,15 @@
         case "slide":
           emoji.scaleX = 1 + 0.04 * Math.sin(modeTime * 3);
           if (counts(emoji, Math.floor(modeTime / 0.15))) {
-            bits.push({
-              x: emoji.x - emoji.face * emoji.size * 0.3,
-              y: emoji.y + emoji.size * 0.35,
-              vx: 0,
-              vy: 0,
-              life: 2.5,
-              age: 0,
-              radius: shortSide * 0.006,
-              color: "#e0f0ff",
-            });
+            dot(
+              emoji.x - emoji.face * emoji.size * 0.3,
+              emoji.y + emoji.size * 0.35,
+              0,
+              0,
+              2.5,
+              shortSide * 0.006,
+              "#e0f0ff"
+            );
           }
           if (there(leaf)) {
             if (reach(emoji, leaf, 0.04, dt)) {
@@ -7184,16 +7176,15 @@
           emoji.face = emoji.direction;
           emoji.x += emoji.direction * shortSide * 0.1 * dt;
           if (counts(emoji, Math.floor(modeTime / 0.1))) {
-            bits.push({
-              x: emoji.x + emoji.direction * emoji.size * 0.4,
-              y: emoji.y + emoji.size * 0.1,
-              vx: emoji.direction * shortSide * 0.05,
-              vy: shortSide * 0.3,
-              life: 0.5,
-              age: 0,
-              radius: shortSide * 0.007,
-              color: "#8fd8ff",
-            });
+            dot(
+              emoji.x + emoji.direction * emoji.size * 0.4,
+              emoji.y + emoji.size * 0.1,
+              emoji.direction * shortSide * 0.05,
+              shortSide * 0.3,
+              0.5,
+              shortSide * 0.007,
+              "#8fd8ff"
+            );
           }
           emoji.row.forEach((plant) => {
             // each one it passes comes up
@@ -7557,16 +7548,15 @@
           }
           if (there(tube) && modeTime < 1.6 && counts(emoji, Math.floor(modeTime / 0.07))) {
             color = RAINBOW[emoji.count % RAINBOW.length];
-            bits.push({
-              x: tube.x,
-              y: tube.y - tube.size * 0.4,
-              vx: rand(-0.15, 0.15) * shortSide,
-              vy: -shortSide * rand(0.2, 0.45),
-              life: 1,
-              age: 0,
-              radius: shortSide * rand(0.01, 0.02),
-              color,
-            });
+            dot(
+              tube.x,
+              tube.y - tube.size * 0.4,
+              rand(-0.15, 0.15) * shortSide,
+              -shortSide * rand(0.2, 0.45),
+              1,
+              shortSide * rand(0.01, 0.02),
+              color
+            );
           }
           if (modeTime > 0.5 && once(emoji, "rainbow")) {
             puff(emoji, pick(["🌈", "🫧", "✨"]), 1);
@@ -7684,16 +7674,15 @@
           if (progress < 1 && counts(emoji, Math.floor(modeTime / 0.05))) {
             RAINBOW.forEach((color, index) => {
               const bandRadius = radius - index * shortSide * 0.022;
-              bits.push({
-                x: cx + Math.cos(angle) * bandRadius,
-                y: cy + Math.sin(angle) * bandRadius,
-                vx: 0,
-                vy: 0,
-                life: 2.4,
-                age: 0,
-                radius: shortSide * 0.012,
-                color,
-              });
+              dot(
+                cx + Math.cos(angle) * bandRadius,
+                cy + Math.sin(angle) * bandRadius,
+                0,
+                0,
+                2.4,
+                shortSide * 0.012,
+                color
+              );
             });
           }
           if (progress < 1 && !(t - emoji.swishAt < 0.6)) {
@@ -7746,16 +7735,7 @@
       plane.rotation = plane.direction * (Math.PI / 4 - 0.1);
     }
     if (Math.random() < 0.4) {
-      bits.push({
-        x: plane.x - plane.direction * plane.size * 0.4,
-        y: plane.y,
-        vx: 0,
-        vy: 0,
-        life: 1,
-        age: 0,
-        radius: shortSide * 0.012,
-        color: "#ffffff",
-      });
+      dot(plane.x - plane.direction * plane.size * 0.4, plane.y, 0, 0, 1, shortSide * 0.012, "#ffffff");
     }
     plane.scaleX = plane.direction > 0 ? 1 : -1;
     return age < plane.life && plane.x > -plane.size && plane.x < W + plane.size;
@@ -7799,16 +7779,15 @@
     rocket.y -= shortSide * (0.1 + age * 0.6) * dt;
     rocket.rotation = -Math.PI / 4; // the emoji points up and to the right
     if (Math.random() < 0.7) {
-      bits.push({
-        x: rocket.x - rocket.size * 0.1,
-        y: rocket.y + rocket.size * 0.45,
-        vx: rand(-0.05, 0.05) * shortSide,
-        vy: shortSide * 0.2,
-        life: 0.6,
-        age: 0,
-        radius: shortSide * rand(0.008, 0.016),
-        color: pick(["#ffe07a", "#ff9a3a", "#ffffff"]),
-      });
+      dot(
+        rocket.x - rocket.size * 0.1,
+        rocket.y + rocket.size * 0.45,
+        rand(-0.05, 0.05) * shortSide,
+        shortSide * 0.2,
+        0.6,
+        shortSide * rand(0.008, 0.016),
+        pick(["#ffe07a", "#ff9a3a", "#ffffff"])
+      );
     }
     return rocket.y > -rocket.size;
   }
@@ -8390,16 +8369,15 @@
     kite.y += (owner.y - shortSide * 0.35 + Math.sin(t * 2.1) * shortSide * 0.04 - kite.y) * Math.min(1, dt * 2);
     kite.rotation = 0.3 * Math.sin(t * 2);
     if (Math.random() < 0.5) {
-      bits.push({
-        x: owner.x + (kite.x - owner.x) * Math.random(),
-        y: owner.y - owner.size * 0.2 + (kite.y - owner.y + owner.size * 0.2) * Math.random(),
-        vx: 0,
-        vy: 0,
-        life: 0.15,
-        age: 0,
-        radius: shortSide * 0.004,
-        color: "#ffffff",
-      });
+      dot(
+        owner.x + (kite.x - owner.x) * Math.random(),
+        owner.y - owner.size * 0.2 + (kite.y - owner.y + owner.size * 0.2) * Math.random(),
+        0,
+        0,
+        0.15,
+        shortSide * 0.004,
+        "#ffffff"
+      );
     }
     return true;
   }
@@ -8647,16 +8625,15 @@
           }
           emoji.rotation = emoji.face * 0.1 * Math.abs(Math.sin(modeTime * 5));
           if (counts(emoji, Math.floor(modeTime / 0.3)) && modeTime < 1.5) {
-            bits.push({
-              x: emoji.x + emoji.face * emoji.size * 0.4,
-              y: emoji.y + emoji.size * 0.2,
-              vx: rand(-0.1, 0.1) * shortSide,
-              vy: shortSide * 0.15,
-              life: 0.6,
-              age: 0,
-              radius: shortSide * 0.006,
-              color: "#e8c890",
-            });
+            dot(
+              emoji.x + emoji.face * emoji.size * 0.4,
+              emoji.y + emoji.size * 0.2,
+              rand(-0.1, 0.1) * shortSide,
+              shortSide * 0.15,
+              0.6,
+              shortSide * 0.006,
+              "#e8c890"
+            );
           }
           if (modeTime > 1.5 && !(t - emoji.chirpAt < 0.9)) {
             emoji.chirpAt = t;
@@ -9082,16 +9059,15 @@
             say(emoji, "whoosh", 0.6);
           }
           if (Math.random() < 0.5) {
-            bits.push({
-              x: emoji.x - emoji.direction * emoji.size * 0.5,
-              y: emoji.y - emoji.lift,
-              vx: -emoji.direction * shortSide * 0.1,
-              vy: 0,
-              life: 0.5,
-              age: 0,
-              radius: shortSide * 0.01,
-              color: pick(RAINBOW),
-            });
+            dot(
+              emoji.x - emoji.direction * emoji.size * 0.5,
+              emoji.y - emoji.lift,
+              -emoji.direction * shortSide * 0.1,
+              0,
+              0.5,
+              shortSide * 0.01,
+              pick(RAINBOW)
+            );
           }
           if (atEdge(emoji, emoji.direction) || modeTime > 2.5) {
             poke(emoji);
@@ -9144,16 +9120,15 @@
           }
           if (modeTime < 1 && counts(emoji, Math.floor(modeTime / 0.05))) {
             const angle = modeTime * 12;
-            bits.push({
-              x: emoji.x + Math.cos(angle) * shortSide * 0.2,
-              y: emoji.y + Math.sin(angle) * shortSide * 0.12,
-              vx: 0,
-              vy: -shortSide * 0.05,
-              life: 0.8,
-              age: 0,
-              radius: shortSide * 0.01,
-              color: pick(RAINBOW),
-            });
+            dot(
+              emoji.x + Math.cos(angle) * shortSide * 0.2,
+              emoji.y + Math.sin(angle) * shortSide * 0.12,
+              0,
+              -shortSide * 0.05,
+              0.8,
+              shortSide * 0.01,
+              pick(RAINBOW)
+            );
           }
           if (modeTime > 1 && once(emoji, "poof")) {
             // ...the little things nearby change
@@ -9194,16 +9169,15 @@
       emoji.scaleX = 1 - 0.12 * Math.abs(Math.sin(t * 14)); // wings
       emoji.lift = Math.sin(t * 3) * shortSide * 0.03;
       if (Math.random() < 0.3) {
-        bits.push({
-          x: emoji.x + rand(-0.2, 0.2) * emoji.size,
-          y: emoji.y + emoji.size * 0.3,
-          vx: 0,
-          vy: shortSide * 0.1,
-          life: 0.8,
-          age: 0,
-          radius: shortSide * 0.007,
-          color: pick(["#fff6b0", "#ffd0f0", "#c8f0ff"]),
-        });
+        dot(
+          emoji.x + rand(-0.2, 0.2) * emoji.size,
+          emoji.y + emoji.size * 0.3,
+          0,
+          shortSide * 0.1,
+          0.8,
+          shortSide * 0.007,
+          pick(["#fff6b0", "#ffd0f0", "#c8f0ff"])
+        );
       }
       switch (emoji.mode) {
         case "hello":
@@ -9374,16 +9348,15 @@
           emoji.scaleX = emoji.scaleY = Math.max(0.05, grow);
           emoji.rotation = (1 - grow) * 4;
           if (counts(emoji, Math.floor(modeTime / 0.05)) && modeTime < 1.2) {
-            bits.push({
-              x: emoji.x + Math.cos(modeTime * 15) * shortSide * 0.12 * grow,
-              y: emoji.y + emoji.size * 0.4 - grow * emoji.size * 0.6,
-              vx: 0,
-              vy: -shortSide * 0.05,
-              life: 0.6,
-              age: 0,
-              radius: shortSide * 0.012,
-              color: "#b8a0ff",
-            });
+            dot(
+              emoji.x + Math.cos(modeTime * 15) * shortSide * 0.12 * grow,
+              emoji.y + emoji.size * 0.4 - grow * emoji.size * 0.6,
+              0,
+              -shortSide * 0.05,
+              0.6,
+              shortSide * 0.012,
+              "#b8a0ff"
+            );
           }
           if (modeTime > 1.3) {
             say(emoji, "shimmer", 0.6);
@@ -9579,16 +9552,15 @@
           emoji.face = emoji.direction;
           emoji.x += emoji.direction * shortSide * 0.55 * dt;
           if (counts(emoji, Math.floor(modeTime / 0.06))) {
-            bits.push({
-              x: emoji.x - emoji.direction * emoji.size * 0.3,
-              y: emoji.y + emoji.size * 0.4,
-              vx: -emoji.direction * shortSide * 0.1,
-              vy: -shortSide * 0.04,
-              life: 0.4,
-              age: 0,
-              radius: shortSide * 0.008,
-              color: "#e8d2a6",
-            });
+            dot(
+              emoji.x - emoji.direction * emoji.size * 0.3,
+              emoji.y + emoji.size * 0.4,
+              -emoji.direction * shortSide * 0.1,
+              -shortSide * 0.04,
+              0.4,
+              shortSide * 0.008,
+              "#e8d2a6"
+            );
           }
           obstacle = others(emoji).filter((x) => {
             return (
@@ -9744,16 +9716,15 @@
           emoji.x += emoji.direction * shortSide * 0.3 * dt;
           emoji.rotation = 0.02 * Math.sin(modeTime * 10);
           if (counts(emoji, Math.floor(modeTime / 0.15))) {
-            bits.push({
-              x: emoji.x - emoji.direction * emoji.size * 0.35,
-              y: emoji.y + emoji.size * 0.42,
-              vx: -emoji.direction * shortSide * 0.05,
-              vy: 0,
-              life: 0.4,
-              age: 0,
-              radius: shortSide * 0.006,
-              color: "#ffffff",
-            });
+            dot(
+              emoji.x - emoji.direction * emoji.size * 0.35,
+              emoji.y + emoji.size * 0.42,
+              -emoji.direction * shortSide * 0.05,
+              0,
+              0.4,
+              shortSide * 0.006,
+              "#ffffff"
+            );
           }
           if (atEdge(emoji, emoji.direction) || modeTime > 3.5) {
             does(emoji, "spin");
@@ -9985,16 +9956,15 @@
           emoji.y += shortSide * 0.12 * dt;
           emoji.rotation = -0.25 * wave;
           if (counts(emoji, Math.floor(modeTime / 0.05))) {
-            bits.push({
-              x: emoji.x,
-              y: emoji.y + emoji.size * 0.4,
-              vx: -emoji.face * shortSide * 0.1,
-              vy: -shortSide * 0.08,
-              life: 0.5,
-              age: 0,
-              radius: shortSide * 0.009,
-              color: "#ffffff",
-            });
+            dot(
+              emoji.x,
+              emoji.y + emoji.size * 0.4,
+              -emoji.face * shortSide * 0.1,
+              -shortSide * 0.08,
+              0.5,
+              shortSide * 0.009,
+              "#ffffff"
+            );
           }
           if (emoji.board && modeTime > 2.5) {
             emoji.to = { x: insideX(emoji.x + emoji.face * shortSide * 0.3, emoji.size * 0.5), y: emoji.y };
@@ -10110,16 +10080,15 @@
             emoji.rotation = -emoji.direction * 0.25 * Math.cos(modeTime * 2.5);
             emoji.x += emoji.direction * shortSide * 0.3 * dt;
             if (Math.random() < 0.5) {
-              bits.push({
-                x: emoji.x - emoji.direction * emoji.size * 0.3,
-                y: emoji.y + emoji.size * 0.4 - emoji.lift,
-                vx: -emoji.direction * shortSide * 0.15,
-                vy: -shortSide * 0.1,
-                life: 0.6,
-                age: 0,
-                radius: shortSide * 0.009,
-                color: "#c8ecff",
-              });
+              dot(
+                emoji.x - emoji.direction * emoji.size * 0.3,
+                emoji.y + emoji.size * 0.4 - emoji.lift,
+                -emoji.direction * shortSide * 0.15,
+                -shortSide * 0.1,
+                0.6,
+                shortSide * 0.009,
+                "#c8ecff"
+              );
             }
           } else if (emoji.kind === "row") {
             // pull, glide, pull, glide
@@ -10437,16 +10406,15 @@
           say(emoji, "chatter", 0.5);
         }
         if (Math.random() < 0.25) {
-          bits.push({
-            x: emoji.x - emoji.size * 0.45,
-            y: emoji.y + rand(-0.1, 0.1) * emoji.size,
-            vx: -shortSide * 0.2,
-            vy: rand(-0.05, 0.05) * shortSide,
-            life: 0.5,
-            age: 0,
-            radius: shortSide * 0.007,
-            color: "#ffffff",
-          });
+          dot(
+            emoji.x - emoji.size * 0.45,
+            emoji.y + rand(-0.1, 0.1) * emoji.size,
+            -shortSide * 0.2,
+            rand(-0.05, 0.05) * shortSide,
+            0.5,
+            shortSide * 0.007,
+            "#ffffff"
+          );
         }
         return;
       }
@@ -10484,19 +10452,10 @@
     const y = emoji.y + emoji.size * 0.45;
     if (rails) {
       [-1, 1].forEach((side) => {
-        bits.push({
-          x,
-          y: y + side * shortSide * 0.012,
-          vx: 0,
-          vy: 0,
-          life: 2.5,
-          age: 0,
-          radius: shortSide * 0.005,
-          color: "#c8c8c8",
-        });
+        dot(x, y + side * shortSide * 0.012, 0, 0, 2.5, shortSide * 0.005, "#c8c8c8");
       });
     } else {
-      bits.push({ x, y, vx: 0, vy: 0, life: 2.5, age: 0, radius: shortSide * 0.007, color: "#ffffff" });
+      dot(x, y, 0, 0, 2.5, shortSide * 0.007, "#ffffff");
     }
   }
   function turnBack(emoji) {
@@ -10668,16 +10627,15 @@
       emoji.rotation = 0.06 * Math.sin(t * 2 + emoji.born);
       emoji.x += emoji.direction * shortSide * 0.15 * emoji.fast * dt;
       if (Math.random() < 0.3 * emoji.fast) {
-        bits.push({
-          x: emoji.x - emoji.direction * emoji.size * 0.4,
-          y: emoji.y + emoji.size * 0.4,
-          vx: -emoji.direction * shortSide * 0.05,
-          vy: rand(-0.02, 0.02) * shortSide,
-          life: 1,
-          age: 0,
-          radius: shortSide * 0.008,
-          color: "#c8ecff",
-        });
+        dot(
+          emoji.x - emoji.direction * emoji.size * 0.4,
+          emoji.y + emoji.size * 0.4,
+          -emoji.direction * shortSide * 0.05,
+          rand(-0.02, 0.02) * shortSide,
+          1,
+          shortSide * 0.008,
+          "#c8ecff"
+        );
       }
       if (counts(emoji, Math.floor(modeTime / 3.5))) {
         say(emoji, emoji.fast > 1.2 ? "toot" : "horn", 0.4);
@@ -10739,16 +10697,7 @@
           }
           emoji.scaleX = emoji.direction > 0 ? 1 : -1;
           if (Math.random() < 0.5) {
-            bits.push({
-              x: emoji.x - emoji.direction * emoji.size * 0.3,
-              y: emoji.y,
-              vx: 0,
-              vy: 0,
-              life: 1.2,
-              age: 0,
-              radius: shortSide * 0.012,
-              color: "#ffffff",
-            });
+            dot(emoji.x - emoji.direction * emoji.size * 0.3, emoji.y, 0, 0, 1.2, shortSide * 0.012, "#ffffff");
           }
           if (counts(emoji, Math.floor(modeTime / 2.5))) {
             say(emoji, "whoosh", 0.4);
@@ -10763,16 +10712,15 @@
           if (cycleTime < 2.5) {
             emoji.y -= shortSide * (0.1 + cycleTime * 0.3) * dt;
             if (Math.random() < 0.7) {
-              bits.push({
-                x: emoji.x,
-                y: emoji.y + emoji.size * 0.45,
-                vx: rand(-0.05, 0.05) * shortSide,
-                vy: shortSide * 0.2,
-                life: 0.6,
-                age: 0,
-                radius: shortSide * rand(0.008, 0.016),
-                color: pick(["#ffe07a", "#ff9a3a", "#ffffff"]),
-              });
+              dot(
+                emoji.x,
+                emoji.y + emoji.size * 0.45,
+                rand(-0.05, 0.05) * shortSide,
+                shortSide * 0.2,
+                0.6,
+                shortSide * rand(0.008, 0.016),
+                pick(["#ffe07a", "#ff9a3a", "#ffffff"])
+              );
             }
           } else {
             emoji.y += shortSide * 0.15 * dt;
@@ -10820,16 +10768,15 @@
           emoji.lift = Math.sin(t * 2) * shortSide * 0.02;
           wander(emoji, dt, 0.1, 0.2, 0.4);
           if (Math.random() < 0.3) {
-            bits.push({
-              x: emoji.x + rand(-0.15, 0.15) * emoji.size,
-              y: emoji.y + emoji.size * 0.4,
-              vx: 0,
-              vy: shortSide * 0.2,
-              life: 0.6,
-              age: 0,
-              radius: shortSide * 0.008,
-              color: "#c8f0ff",
-            });
+            dot(
+              emoji.x + rand(-0.15, 0.15) * emoji.size,
+              emoji.y + emoji.size * 0.4,
+              0,
+              shortSide * 0.2,
+              0.6,
+              shortSide * 0.008,
+              "#c8f0ff"
+            );
           }
           if (counts(emoji, Math.floor(modeTime / 2))) {
             say(emoji, "glass", 0.3);
@@ -10844,16 +10791,15 @@
     for (let k = 0; k < count; k++) {
       const angle = rand(0, TAU);
       const speed = shortSide * rand(0.2, 0.7);
-      bits.push({
+      dot(
         x,
         y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        life: rand(0.8, 1.4),
-        age: 0,
-        radius: shortSide * rand(0.008, 0.014),
-        color: pick(RAINBOW),
-      });
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        rand(0.8, 1.4),
+        shortSide * rand(0.008, 0.014),
+        pick(RAINBOW)
+      );
     }
   }
 
@@ -10961,16 +10907,15 @@
           emoji.scaleX = emoji.scaleY = 1 + 0.04 * Math.sin(t * 2);
           if (Math.random() < 0.4) {
             angle = rand(0, TAU);
-            bits.push({
-              x: emoji.x + Math.cos(angle) * emoji.size * 0.5,
-              y: emoji.y + Math.sin(angle) * emoji.size * 0.5,
-              vx: Math.cos(angle) * shortSide * 0.15,
-              vy: Math.sin(angle) * shortSide * 0.15,
-              life: 0.7,
-              age: 0,
-              radius: shortSide * 0.01,
-              color: "#ffe07a",
-            });
+            dot(
+              emoji.x + Math.cos(angle) * emoji.size * 0.5,
+              emoji.y + Math.sin(angle) * emoji.size * 0.5,
+              Math.cos(angle) * shortSide * 0.15,
+              Math.sin(angle) * shortSide * 0.15,
+              0.7,
+              shortSide * 0.01,
+              "#ffe07a"
+            );
           }
           emoji.y -= shortSide * 0.01 * dt;
           break;
@@ -11010,16 +10955,15 @@
             }
           });
           if (Math.random() < 0.3) {
-            bits.push({
-              x: emoji.x + emoji.size * 0.4,
-              y: emoji.y + rand(-0.2, 0.2) * emoji.size,
-              vx: shortSide * 0.4,
-              vy: 0,
-              life: 0.8,
-              age: 0,
-              radius: shortSide * 0.006,
-              color: "#e0f0ff",
-            });
+            dot(
+              emoji.x + emoji.size * 0.4,
+              emoji.y + rand(-0.2, 0.2) * emoji.size,
+              shortSide * 0.4,
+              0,
+              0.8,
+              shortSide * 0.006,
+              "#e0f0ff"
+            );
           }
           break;
         case "spin":
@@ -11034,16 +10978,15 @@
           if (counts(emoji, Math.floor(modeTime / 0.3))) {
             RAINBOW.forEach((color, index) => {
               const angle = Math.PI + rand(0, Math.PI);
-              bits.push({
-                x: emoji.x + Math.cos(angle) * (emoji.size * 0.7 - index * shortSide * 0.012),
-                y: emoji.y + emoji.size * 0.2 + Math.sin(angle) * (emoji.size * 0.7 - index * shortSide * 0.012),
-                vx: 0,
-                vy: 0,
-                life: 1.2,
-                age: 0,
-                radius: shortSide * 0.01,
-                color,
-              });
+              dot(
+                emoji.x + Math.cos(angle) * (emoji.size * 0.7 - index * shortSide * 0.012),
+                emoji.y + emoji.size * 0.2 + Math.sin(angle) * (emoji.size * 0.7 - index * shortSide * 0.012),
+                0,
+                0,
+                1.2,
+                shortSide * 0.01,
+                color
+              );
             });
           }
           if (counts(emoji, 0)) {
@@ -11287,16 +11230,15 @@
         case "fry": // sizzle, sizzle
           emoji.rotation = 0.04 * Math.sin(t * 9);
           if (Math.random() < 0.3) {
-            bits.push({
-              x: emoji.x + rand(-0.3, 0.3) * emoji.size,
-              y: emoji.y - emoji.size * 0.2,
-              vx: rand(-0.1, 0.1) * shortSide,
-              vy: -shortSide * rand(0.1, 0.3),
-              life: 0.4,
-              age: 0,
-              radius: shortSide * 0.006,
-              color: "#fff6d0",
-            });
+            dot(
+              emoji.x + rand(-0.3, 0.3) * emoji.size,
+              emoji.y - emoji.size * 0.2,
+              rand(-0.1, 0.1) * shortSide,
+              -shortSide * rand(0.1, 0.3),
+              0.4,
+              shortSide * 0.006,
+              "#fff6d0"
+            );
           }
           if (counts(emoji, Math.floor(modeTime / 1.4))) {
             say(emoji, "sizzle", 0.4);
@@ -11772,16 +11714,15 @@
           emoji.lift = -Math.sin(cycle * Math.PI) * shortSide * 0.3;
           emoji.rotation = modeTime * 12;
           for (let n = 0; n < 4; n++) {
-            bits.push({
-              x: emoji.x,
-              y: emoji.y - emoji.size * 0.5 + (-emoji.lift * n) / 4 - shortSide * 0.1,
-              vx: 0,
-              vy: 0,
-              life: 0.05,
-              age: 0,
-              radius: shortSide * 0.004,
-              color: "#ffffff",
-            });
+            dot(
+              emoji.x,
+              emoji.y - emoji.size * 0.5 + (-emoji.lift * n) / 4 - shortSide * 0.1,
+              0,
+              0,
+              0.05,
+              shortSide * 0.004,
+              "#ffffff"
+            );
           }
           if (counts(emoji, Math.floor(modeTime / 1.4))) {
             say(emoji, "whee", 0.3);
@@ -11793,16 +11734,15 @@
           emoji.lift = Math.sin(t * 2.1) * shortSide * 0.04;
           emoji.rotation = 0.3 * Math.sin(t * 2);
           if (Math.random() < 0.6) {
-            bits.push({
-              x: emoji.x + emoji.dx * Math.random(),
-              y: emoji.y + emoji.size * 0.4 + Math.random() * shortSide * 0.4,
-              vx: 0,
-              vy: 0,
-              life: 0.1,
-              age: 0,
-              radius: shortSide * 0.004,
-              color: "#ffffff",
-            });
+            dot(
+              emoji.x + emoji.dx * Math.random(),
+              emoji.y + emoji.size * 0.4 + Math.random() * shortSide * 0.4,
+              0,
+              0,
+              0.1,
+              shortSide * 0.004,
+              "#ffffff"
+            );
           }
           if (counts(emoji, Math.floor(modeTime / 2))) {
             say(emoji, "whoo", 0.3);
@@ -11886,16 +11826,15 @@
           emoji.rotation += dt * 2;
           if (Math.random() < 0.6) {
             angle = rand(0, TAU);
-            bits.push({
-              x: emoji.x,
-              y: emoji.y,
-              vx: Math.cos(angle) * shortSide * 0.6,
-              vy: Math.sin(angle) * shortSide * 0.6,
-              life: 0.8,
-              age: 0,
-              radius: shortSide * 0.008,
-              color: pick(RAINBOW),
-            });
+            dot(
+              emoji.x,
+              emoji.y,
+              Math.cos(angle) * shortSide * 0.6,
+              Math.sin(angle) * shortSide * 0.6,
+              0.8,
+              shortSide * 0.008,
+              pick(RAINBOW)
+            );
           }
           if (counts(emoji, Math.floor(modeTime / BEAT))) {
             sound(
@@ -11945,7 +11884,7 @@
     star.x += star.vx * dt;
     star.y += star.vy * dt;
     if (Math.random() < 0.8) {
-      bits.push({ x: star.x, y: star.y, vx: 0, vy: 0, life: 0.6, age: 0, radius: shortSide * 0.008, color: "#fff6b0" });
+      dot(star.x, star.y, 0, 0, 0.6, shortSide * 0.008, "#fff6b0");
     }
     return star.x > -star.size && star.x < W + star.size && star.y < H;
   }
@@ -12044,16 +11983,15 @@
           emoji.x += emoji.direction * shortSide * 0.4 * dt;
           emoji.y += shortSide * 0.08 * dt;
           if (Math.random() < 0.8) {
-            bits.push({
-              x: emoji.x - emoji.direction * emoji.size * 0.3,
-              y: emoji.y - emoji.size * 0.1,
-              vx: 0,
-              vy: 0,
-              life: 0.8,
-              age: 0,
-              radius: shortSide * 0.01,
-              color: "#fff6b0",
-            });
+            dot(
+              emoji.x - emoji.direction * emoji.size * 0.3,
+              emoji.y - emoji.size * 0.1,
+              0,
+              0,
+              0.8,
+              shortSide * 0.01,
+              "#fff6b0"
+            );
           }
           if (atEdge(emoji, emoji.direction)) {
             emoji.direction = -emoji.direction;
@@ -12146,16 +12084,15 @@
           emoji.rotation = emoji.direction * 0.4 + 0.1 * Math.sin(modeTime * 10);
           if (counts(emoji, Math.floor(modeTime / 0.03))) {
             for (k = 0; k < 2; k++) {
-              bits.push({
-                x: emoji.x - emoji.direction * emoji.size * 0.3,
-                y: emoji.y + emoji.size * 0.35 + (k - 0.5) * shortSide * 0.015,
-                vx: 0,
-                vy: 0,
-                life: 3,
-                age: 0,
-                radius: shortSide * 0.012,
-                color: emoji.color,
-              });
+              dot(
+                emoji.x - emoji.direction * emoji.size * 0.3,
+                emoji.y + emoji.size * 0.35 + (k - 0.5) * shortSide * 0.015,
+                0,
+                0,
+                3,
+                shortSide * 0.012,
+                emoji.color
+              );
             }
           }
           if (!(t - emoji.swishAt < 0.6)) {
@@ -12209,16 +12146,15 @@
         case "saw": // back and forth, sawdust flying
           emoji.dx = Math.sin(modeTime * 12) * emoji.size * 0.15;
           if (Math.random() < 0.6) {
-            bits.push({
-              x: emoji.x,
-              y: emoji.y + emoji.size * 0.3,
-              vx: rand(-0.2, 0.2) * shortSide,
-              vy: -shortSide * rand(0, 0.2),
-              life: 0.5,
-              age: 0,
-              radius: shortSide * 0.007,
-              color: "#e8c890",
-            });
+            dot(
+              emoji.x,
+              emoji.y + emoji.size * 0.3,
+              rand(-0.2, 0.2) * shortSide,
+              -shortSide * rand(0, 0.2),
+              0.5,
+              shortSide * 0.007,
+              "#e8c890"
+            );
           }
           if (counts(emoji, Math.floor((modeTime * 12) / Math.PI))) {
             say(emoji, "swish", 0.25);
@@ -12228,16 +12164,15 @@
           emoji.rotation = 0.6 * Math.sin(modeTime * 4);
           if (counts(emoji, Math.floor((modeTime * 4) / Math.PI)) && emoji.count % 2) {
             for (k = 0; k < 5; k++) {
-              bits.push({
-                x: emoji.x,
-                y: emoji.y + emoji.size * 0.4,
-                vx: rand(-0.3, 0.3) * shortSide,
-                vy: -shortSide * rand(0.2, 0.5),
-                life: 0.7,
-                age: 0,
-                radius: shortSide * 0.01,
-                color: "#8a5a2b",
-              });
+              dot(
+                emoji.x,
+                emoji.y + emoji.size * 0.4,
+                rand(-0.3, 0.3) * shortSide,
+                -shortSide * rand(0.2, 0.5),
+                0.7,
+                shortSide * 0.01,
+                "#8a5a2b"
+              );
             }
           }
           break;
@@ -12291,16 +12226,15 @@
           for (k = 0; k < 3; k++) {
             reach = rand(0.2, 1);
             const spread = rand(-0.18, 0.18);
-            bits.push({
-              x: emoji.x + Math.sin(angle + spread) * shortSide * 0.6 * reach,
-              y: emoji.y - Math.cos(angle + spread) * shortSide * 0.6 * reach,
-              vx: 0,
-              vy: 0,
-              life: 0.15,
-              age: 0,
-              radius: shortSide * 0.02 * reach,
-              color: "#fff6b0",
-            });
+            dot(
+              emoji.x + Math.sin(angle + spread) * shortSide * 0.6 * reach,
+              emoji.y - Math.cos(angle + spread) * shortSide * 0.6 * reach,
+              0,
+              0,
+              0.15,
+              shortSide * 0.02 * reach,
+              "#fff6b0"
+            );
           }
           break;
         case "fireworks": // whoosh up... pop! colors everywhere
@@ -12310,16 +12244,15 @@
             const color = pick(RAINBOW);
             for (k = 0; k < 24; k++) {
               angle = (k / 24) * TAU;
-              bits.push({
+              dot(
                 x,
                 y,
-                vx: Math.cos(angle) * shortSide * 0.5,
-                vy: Math.sin(angle) * shortSide * 0.5,
-                life: 1,
-                age: 0,
-                radius: shortSide * 0.01,
-                color: k % 3 ? color : "#ffffff",
-              });
+                Math.cos(angle) * shortSide * 0.5,
+                Math.sin(angle) * shortSide * 0.5,
+                1,
+                shortSide * 0.01,
+                k % 3 ? color : "#ffffff"
+              );
             }
             sound("pop", 0, 0.5, panAt(x), 0, true);
             sound("twinkle", 8, 0.3, panAt(x), 0.15, true);
@@ -12469,16 +12402,15 @@
             }
           });
           if (Math.random() < 0.4) {
-            bits.push({
-              x: emoji.x + emoji.direction * emoji.size * 0.3,
-              y: emoji.y - emoji.size * 0.2,
-              vx: emoji.direction * shortSide * 0.1,
-              vy: -shortSide * 0.15,
-              life: 0.5,
-              age: 0,
-              radius: shortSide * 0.009,
-              color: "#e0f4ff",
-            });
+            dot(
+              emoji.x + emoji.direction * emoji.size * 0.3,
+              emoji.y - emoji.size * 0.2,
+              emoji.direction * shortSide * 0.1,
+              -shortSide * 0.15,
+              0.5,
+              shortSide * 0.009,
+              "#e0f4ff"
+            );
           }
           if (counts(emoji, Math.floor(modeTime / 1.5))) {
             say(emoji, "whoo", 0.3);
@@ -12734,16 +12666,7 @@
           cycleTime = modeTime % 3;
           if (cycleTime < 2.2) {
             if (Math.random() < 0.4) {
-              bits.push({
-                x: emoji.x,
-                y: emoji.y,
-                vx: 0,
-                vy: shortSide * 0.15,
-                life: 0.4,
-                age: 0,
-                radius: shortSide * 0.006,
-                color: "#f0d890",
-              });
+              dot(emoji.x, emoji.y, 0, shortSide * 0.15, 0.4, shortSide * 0.006, "#f0d890");
             }
             emoji.rotation = emoji.flips * Math.PI;
           } else {
