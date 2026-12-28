@@ -317,8 +317,8 @@
     return out;
   }
   function withTones(glyph) {
-    let codePoints = Array.from(glyph);
-    let first = codePoints[0];
+    const codePoints = Array.from(glyph);
+    const first = codePoints[0];
     let rest = codePoints.slice(1);
     if (rest[0] === "\uFE0F") {
       rest = rest.slice(1);
@@ -435,7 +435,7 @@
   const probeCtx = probe.getContext("2d", { willReadFrequently: true });
   probe.width = probe.height = 40;
   let referenceWidth = 0;
-  let drawableMemo = new Map();
+  const drawableMemo = new Map();
   let skipped = 0;
   function looks(glyph, color) {
     probeCtx.clearRect(0, 0, 40, 40);
@@ -456,8 +456,8 @@
     }
     let ok = probeCtx.measureText(glyph).width < referenceWidth * 1.4;
     if (ok) {
-      let redPixels = looks(glyph, "#ff0000");
-      let bluePixels = looks(glyph, "#0000ff");
+      const redPixels = looks(glyph, "#ff0000");
+      const bluePixels = looks(glyph, "#0000ff");
       let same = true;
       let ink = false;
       for (let k = 0; k < redPixels.length; k += 4) {
@@ -492,7 +492,7 @@
   });
   let left = DECK;
   let rounds = 0;
-  let shown = new Set();
+  const shown = new Set();
   function newRound() {
     unseen = FAMILIES.map((family) => {
       return shuffle(family.items);
@@ -570,7 +570,7 @@
   const sprites = new Map();
   function sprite(i, pixels) {
     pixels = Math.max(16, Math.min(MAX_PIXELS, Math.round(pixels / 8) * 8));
-    let key = `${i}|${pixels}`;
+    const key = `${i}|${pixels}`;
     let picture = sprites.get(key);
     if (picture) {
       sprites.delete(key);
@@ -815,12 +815,12 @@
   window.addEventListener("resize", resize);
   resize();
 
-  let bigs = [];
-  let smalls = [];
+  const bigs = [];
+  const smalls = [];
   let bits = [];
   let newestBatch = 0; // the number of the latest batch
   let maker = null; // whichever emoji is moving now: what it makes joins its batch
-  let background = [20, 20, 40];
+  const background = [20, 20, 40];
   let backgroundTarget = [40, 24, 70];
 
   function spring(t) {
@@ -978,7 +978,7 @@
     if (bitEmojiMemo[color]) {
       return bitEmojiMemo[color];
     }
-    let match = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(color || "");
+    const match = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(color || "");
     let glyph = "\u2728";
     let hex;
     if (match) {
@@ -1492,7 +1492,7 @@
       }
     },
     step(emoji, modeTime, dt, t) {
-      let ball = emoji.ball;
+      const ball = emoji.ball;
       let side;
       switch (emoji.mode) {
         case "hello":
@@ -1615,7 +1615,7 @@
       emoji.pounces = 0;
     },
     step(emoji, modeTime, dt, t) {
-      let y = emoji.yarn;
+      const y = emoji.yarn;
       let stretch;
       let place;
       let cat;
@@ -2086,7 +2086,7 @@
       }
     },
     step(emoji, modeTime, dt, t) {
-      let sinceCroak = t - emoji.croakAt;
+      const sinceCroak = t - emoji.croakAt;
       let freePads;
       let other;
       let dx;
@@ -2260,7 +2260,7 @@
           fade = Math.min(1, modeTime / 0.3, Math.max(0, (1.5 - modeTime) / 0.3));
           emoji.rotation = emoji.face * -0.2 * fade;
           if (modeTime > 0.3 && modeTime < 1.2 && counts(emoji, Math.floor((modeTime - 0.3) / 0.06))) {
-            let i = placeOf["💧"];
+            const i = placeOf["💧"];
             let small;
             if (emoji.count === 1) {
               say(emoji, "trumpet", 0.5);
@@ -2544,7 +2544,7 @@
       emoji.direction = emoji.x < W / 2 ? 1 : -1;
     },
     step(emoji, modeTime, dt, t) {
-      let banana = emoji.banana;
+      const banana = emoji.banana;
       let wave;
       let place;
       let model;
@@ -2864,7 +2864,7 @@
       }
     },
     step(emoji, modeTime, dt, t) {
-      let mud = emoji.mud;
+      const mud = emoji.mud;
       let progress;
       let place;
       let apple;
@@ -2987,7 +2987,7 @@
       }
     },
     step(emoji, modeTime, dt, t) {
-      let fence = emoji.fence;
+      const fence = emoji.fence;
       let step;
       let side;
       if (!there(fence)) {
@@ -3070,7 +3070,7 @@
       emoji.leader = null;
       return false;
     }
-    let position = leader.line.indexOf(emoji);
+    const position = leader.line.indexOf(emoji);
     let ahead = position > 0 ? leader.line[position - 1] : leader;
     if (ahead.end || ahead.gone) {
       ahead = leader;
@@ -3391,7 +3391,7 @@
       }
     },
     step(emoji, modeTime, dt, t) {
-      let lead = others(emoji, "fish").sort((other, second) => {
+      const lead = others(emoji, "fish").sort((other, second) => {
         return other.born - second.born;
       })[0];
       let gap;
@@ -3455,7 +3455,7 @@
     step(emoji, modeTime, dt, t) {
       let ball = emoji.ball;
       let progress;
-      let sea = H - emoji.size * 0.45;
+      const sea = H - emoji.size * 0.45;
       switch (emoji.mode) {
         case "hello":
           emoji.rotation = 0.12 * Math.sin(modeTime * 14);
@@ -3538,7 +3538,7 @@
       };
     },
     step(emoji, modeTime, dt, t) {
-      let rider = emoji.rider;
+      const rider = emoji.rider;
       let swell;
       switch (emoji.mode) {
         case "hello":
@@ -3774,7 +3774,7 @@
       emoji.size *= 1.15;
     },
     step(emoji, modeTime, dt, t) {
-      let banana = emoji.banana;
+      const banana = emoji.banana;
       let place;
       switch (emoji.mode) {
         case "hello":
@@ -3846,7 +3846,7 @@
     front: "🦊",
     start: leafPile,
     step(emoji, modeTime, dt, t) {
-      let pileAt = emoji.pileAt;
+      const pileAt = emoji.pileAt;
       let progress;
       switch (emoji.mode) {
         case "hello":
@@ -3994,7 +3994,7 @@
       emoji.bats = 0;
     },
     step(emoji, modeTime, dt, t) {
-      let ball = emoji.ball;
+      const ball = emoji.ball;
       let stretch;
       let place;
       if (emoji.leader && behind(emoji, t, dt)) {
@@ -4303,7 +4303,7 @@
       emoji.tree = bring(emoji, pick(["🌳", "🌴"]), place.x, Math.min(place.y, H * 0.35), shortSide * 0.2);
     },
     step(emoji, modeTime, dt, t) {
-      let tree = emoji.tree;
+      const tree = emoji.tree;
       let fade;
       switch (emoji.mode) {
         case "hello":
@@ -4452,7 +4452,7 @@
       }
     },
     step(emoji, modeTime, dt, t) {
-      let pond = emoji.pond;
+      const pond = emoji.pond;
       let swell;
       switch (emoji.mode) {
         case "hello":
@@ -4494,7 +4494,7 @@
             if (emoji.count === 1) {
               say(emoji, "splash", 0.7);
             }
-            let i = placeOf["💧"];
+            const i = placeOf["💧"];
             let small;
             if (drawable(i)) {
               small = popSmall(
@@ -4582,7 +4582,7 @@
   act("squirrel", "🐿!", {
     voice: "chitter",
     step(emoji, modeTime, dt, t) {
-      let acorn = emoji.acorn;
+      const acorn = emoji.acorn;
       let place;
       let cycleTime;
       switch (emoji.mode) {
@@ -4744,7 +4744,7 @@
       emoji.size *= 0.85;
     },
     step(emoji, modeTime, dt, t) {
-      let apple = emoji.apple;
+      const apple = emoji.apple;
       let place;
       let progress;
       switch (emoji.mode) {
@@ -4803,8 +4803,8 @@
       emoji.tree = bring(emoji, pick(["🌲", "🌳"]), place.x, place.y, shortSide * 0.2);
     },
     step(emoji, modeTime, dt, t) {
-      let tree = emoji.tree;
-      let honey = emoji.honey;
+      const tree = emoji.tree;
+      const honey = emoji.honey;
       let place;
       switch (emoji.mode) {
         case "hello":
@@ -4900,7 +4900,7 @@
           break;
         case "snow": // flakes fall, and the bear runs to catch them
           if (counts(emoji, Math.floor(modeTime / 0.5)) && modeTime < 3) {
-            let i = placeOf["❄"];
+            const i = placeOf["❄"];
             let small;
             if (i !== undefined && drawable(i)) {
               small = popSmall(
@@ -4970,7 +4970,7 @@
       emoji.tree = bring(emoji, "🌳", place.x, place.y, shortSide * 0.22);
     },
     step(emoji, modeTime, dt, t) {
-      let tree = emoji.tree;
+      const tree = emoji.tree;
       let side;
       if (!there(tree)) {
         wander(emoji, dt, 0.08);
@@ -5139,7 +5139,7 @@
       emoji.shell = bring(emoji, pick(["🐚", "🪨"]), emoji.x, emoji.y - shortSide * 0.1, shortSide * 0.06);
     },
     step(emoji, modeTime, dt, t) {
-      let shell = emoji.shell;
+      const shell = emoji.shell;
       let pal;
       emoji.lift = Math.sin(t * 2 + emoji.born) * emoji.size * 0.04; // bobbing on the water
       if (emoji.mode !== "hold" && emoji.mode !== "hello") {
@@ -5919,7 +5919,7 @@
       }
     },
     step(emoji, modeTime, dt, t) {
-      let tree = emoji.tree;
+      const tree = emoji.tree;
       let place;
       let fade;
       let cycleTime;
@@ -6035,7 +6035,7 @@
             if (emoji.count === 1) {
               say(emoji, "splash", 0.7);
             }
-            let i = placeOf["💧"];
+            const i = placeOf["💧"];
             let small;
             if (drawable(i)) {
               small = popSmall(
@@ -6350,7 +6350,7 @@
       emoji.leaf = bring(emoji, "🍃", place.x, place.y, shortSide * 0.08);
     },
     step(emoji, modeTime, dt, t) {
-      let leaf = emoji.leaf;
+      const leaf = emoji.leaf;
       let tucker;
       if (emoji.mode !== "tuck" && !(t - emoji.tuckAt < 4)) {
         tucker = others(emoji).filter((x) => {
@@ -6739,7 +6739,7 @@
       emoji.tosses = 0;
     },
     step(emoji, modeTime, dt, t) {
-      let cap = emoji.cap;
+      const cap = emoji.cap;
       let book = emoji.book;
       switch (emoji.mode) {
         case "hello":
@@ -6996,7 +6996,7 @@
     },
     step(emoji, modeTime, dt, t) {
       let cake = emoji.cake;
-      let pan = emoji.pan;
+      const pan = emoji.pan;
       let diner;
       switch (emoji.mode) {
         case "hello":
@@ -7281,7 +7281,7 @@
       }
     },
     step(emoji, modeTime, dt, t) {
-      let tube = emoji.tube;
+      const tube = emoji.tube;
       let color;
       switch (emoji.mode) {
         case "hello":
@@ -7470,8 +7470,8 @@
 
   // ---- Pilot: a plane takes off, loops the loop with a trail of clouds, and lands ----
   function stepPlane(plane, t, dt) {
-    let owner = plane.owner;
-    let age = t - plane.born;
+    const owner = plane.owner;
+    const age = t - plane.born;
     let k;
     let angle;
     if (owner.end || owner.gone) {
@@ -7634,7 +7634,7 @@
             if (emoji.count === 1) {
               say(emoji, "splash", 0.6);
             }
-            let i = placeOf["💧"];
+            const i = placeOf["💧"];
             let small;
             if (drawable(i)) {
               small = popSmall(
@@ -8262,7 +8262,7 @@
       front: true,
       step(emoji, modeTime, dt, t) {
         let pal = emoji.pal;
-        let ball = emoji.ball;
+        const ball = emoji.ball;
         let distance;
         switch (emoji.mode) {
           case "hello":
@@ -8452,7 +8452,7 @@
       },
       step(emoji, modeTime, dt, t) {
         let other;
-        let kind = emoji.kind;
+        const kind = emoji.kind;
         switch (emoji.mode) {
           case "hello":
             if (modeTime < 0.5) {
@@ -9942,7 +9942,7 @@
       emoji.juggleTurn = 0;
     },
     step(emoji, modeTime, dt, t) {
-      let ball = emoji.balls[0];
+      const ball = emoji.balls[0];
       let nextBall;
       let low;
       switch (emoji.mode) {
@@ -12853,7 +12853,7 @@
       step(emoji, age, dt, t, size) {
         emoji.x += emoji.vx * dt;
         emoji.y += emoji.vy * dt;
-        let radius = size * 0.45;
+        const radius = size * 0.45;
         let hit = false;
         if (emoji.x < radius || emoji.x > W - radius) {
           emoji.vx = -emoji.vx;
@@ -12984,8 +12984,8 @@
         emoji.high = clamp(emoji.y0 - size * 0.6, shortSide * 0.1, shortSide * 0.35);
       },
       step(emoji, age, dt, t, size) {
-        let cycleTime = age % 2;
-        let cycleCount = Math.floor(age / 2);
+        const cycleTime = age % 2;
+        const cycleCount = Math.floor(age / 2);
         let height = 0;
         if (cycleTime < 0.4) {
           const rise = Math.sin(((Math.PI / 2) * cycleTime) / 0.4);
@@ -13264,8 +13264,8 @@
     flip: {
       // a quick somersault on the spot, landing with a bump
       step(emoji, age, dt, t, size) {
-        let cycleTime = age % 1.8;
-        let cycleCount = Math.floor(age / 1.8);
+        const cycleTime = age % 1.8;
+        const cycleCount = Math.floor(age / 1.8);
         let height = 0;
         emoji.rotation = 0;
         if (cycleTime < 0.25) {
@@ -14525,9 +14525,9 @@
   }
   // Knocked along by a bump (or a throw), slowing down, off the edges.
   function glide(emoji, dt, size) {
-    let glide = emoji.glide;
-    let radius = size * 0.45;
-    let decay = Math.exp(-2.2 * dt);
+    const glide = emoji.glide;
+    const radius = size * 0.45;
+    const decay = Math.exp(-2.2 * dt);
     let hit = false;
     shove(emoji, glide.vx * dt, glide.vy * dt);
     emoji.whirl = (emoji.whirl || 0) + glide.spin * dt;
@@ -14560,8 +14560,8 @@
       [emoji, -massOfSecond / (massOfFirst + massOfSecond)],
       [other, massOfFirst / (massOfFirst + massOfSecond)],
     ].forEach((pair) => {
-      let body = pair[0];
-      let glide = body.glide || { vx: 0, vy: 0, spin: 0 };
+      const body = pair[0];
+      const glide = body.glide || { vx: 0, vy: 0, spin: 0 };
       let distance;
       body.bumpAt = body.pokeAt = t;
       if (body.grab) {
@@ -14688,8 +14688,8 @@
     }
   }
   function release(hand, fling) {
-    let grabbed = hand.grab;
-    let now = performance.now();
+    const grabbed = hand.grab;
+    const now = performance.now();
     let vx = 0;
     let vy = 0;
     hand.grab = null;
@@ -15086,7 +15086,7 @@
     ctx.drawImage(picture, -width / 2, -width / 2, width, width);
   }
   function drawBig(emoji, t) {
-    let age = t - emoji.born;
+    const age = t - emoji.born;
     let scale = spring(age);
     let alpha = 1;
     let scaleX = 1;
@@ -15190,8 +15190,8 @@
     return pokeTime >= 0 && pokeTime < 1.2 ? 1 + 0.3 * Math.exp(-pokeTime * 4) * Math.cos(pokeTime * 18) : 1;
   }
   function drawSmall(emoji, t) {
-    let age = t - emoji.born;
-    let scale = spring(age * 1.4) * wobble(emoji, t) * (emoji.left === undefined ? 1 : emoji.left);
+    const age = t - emoji.born;
+    const scale = spring(age * 1.4) * wobble(emoji, t) * (emoji.left === undefined ? 1 : emoji.left);
     let alpha = 1;
     if (!emoji.show || emoji.show.kind === "ring") {
       alpha = clamp((emoji.life - age) / 0.6, 0, 1);
@@ -15335,9 +15335,9 @@
   const touches = new Map(); // fingers and palms now on the screen
   function down(event) {
     event.preventDefault();
-    let nowMs = performance.now();
-    let x = event.clientX;
-    let y = event.clientY;
+    const nowMs = performance.now();
+    const x = event.clientX;
+    const y = event.clientY;
     let same = false;
     // A hand lands as several touches at once, and shifts as it rests.
     // Those near one that's still down are part of it, not new taps.
