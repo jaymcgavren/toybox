@@ -86,6 +86,8 @@
   var LAND_MS      = 400;    // a hand may take this long to settle on the screen
   var REST_MS      = 700;    // a touch held this long is a resting hand
   var HAND_R       = 0.08;   // emoji drift out of the way of a resting hand this big (x S)
+  var BLOW_MS      = 500;    // a finger held still this long on an emoji starts blowing it up
+  var BLOW_MAX     = 2.2;    // it pops at this many times its size
   var FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif';
 
   var KEPT = "smileys-emotion:😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 🫫 😉 😊 😇|🥰 😍 🤩 😘 😗 ☺! 😚 😙 🥲|😋 😛 😜 🤪 😝 🤑|🤗 🤭 🫢 🫣 🤫 🤔 🫡|🤐 🤨 😐 😑 😶 🫥 😶~🌫! 😏 😒 🙄 😬 😮~💨 🤥 🫨 🙂~↔! 🙂~↕!|😌 😔 😪 🤤 😴 🫩|😷 🤒 🤕 🤧 🥵 🥶 🥴 😵 😵~💫|🤠 🥳 🥸|😎 🤓 🧐|😕 🫤 😟 🙁 ☹! 😮 😯 😲 😳 🫪 🥺 🥹 😦 😧 😰 😥 😢 😭 😖 😣 😞 😓 😩 😫 🥱|😤|💩 👾 🤖|😺 😸 😹 😻 😼 😽 🙀 😿 😾|🙈 🙉 🙊|💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣! 💔 ❤!~🔥 ❤!~🩹 ❤! 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍|💋 💯 💢 💥 💫 💨 🕳! 💬 🗨! 🗯! 💭 💤;people-body:👋% 🤚% 🖐!% ✋% 🖖% 🫱% 🫲% 🫳% 🫴% 🫷% 🫸%|👌% 🤌% 🤏% ✌!% 🤞% 🫰% 🤟% 🤘% 🤙%|👈% 👉% 👆% 👇% ☝!% 🫵%|👍% 👎% 🫹% 🫺% ✊% 🤛% 🤜%|👏% 🙌% 🫶% 👐% 🤲% 🤝 🤝v 🤝w 🤝x 🤝y 🤝z 🫱v~🫲w 🫱v~🫲x 🫱v~🫲y 🫱v~🫲z 🫱w~🫲v 🫱w~🫲x 🫱w~🫲y 🫱w~🫲z 🫱x~🫲v 🫱x~🫲w 🫱x~🫲y 🫱x~🫲z 🫱y~🫲v 🫱y~🫲w 🫱y~🫲x 🫱y~🫲z 🫱z~🫲v 🫱z~🫲w 🫱z~🫲x 🫱z~🫲y 🙏%|✍!% 💅% 🤳%|💪% 🦾 🦿 🦵% 🦶% 👂% 🦻% 👃% 🦷 🦴 👀 👅 👄|👶% 🧒% 👦% 👧% 🧑% 👱% 👨% 🧔% 🧔~♂!% 🧔~♀!% 👨~🦰% 👨~🦱% 👨~🦳% 👨~🦲% 👩% 👩~🦰% 🧑~🦰% 👩~🦱% 🧑~🦱% 👩~🦳% 🧑~🦳% 👩~🦲% 🧑~🦲% 👱~♀!% 👱~♂!% 🧓% 👴% 👵%|🙍% 🙍~♂!% 🙍~♀!% 🙎% 🙎~♂!% 🙎~♀!% 🙅% 🙅~♂!% 🙅~♀!% 🙆% 🙆~♂!% 🙆~♀!% 💁% 💁~♂!% 💁~♀!% 🙋% 🙋~♂!% 🙋~♀!% 🧏% 🧏~♂!% 🧏~♀!% 🙇% 🙇~♂!% 🙇~♀!% 🤦% 🤦~♂!% 🤦~♀!% 🤷% 🤷~♂!% 🤷~♀!%|🧑~⚕!% 👨~⚕!% 👩~⚕!% 🧑~🎓% 👨~🎓% 👩~🎓% 🧑~🏫% 👨~🏫% 👩~🏫% 🧑~⚖!% 👨~⚖!% 👩~⚖!% 🧑~🌾% 👨~🌾% 👩~🌾% 🧑~🍳% 👨~🍳% 👩~🍳% 🧑~🔧% 👨~🔧% 👩~🔧% 🧑~🏭% 👨~🏭% 👩~🏭% 🧑~💼% 👨~💼% 👩~💼% 🧑~🔬% 👨~🔬% 👩~🔬% 🧑~💻% 👨~💻% 👩~💻% 🧑~🎤% 👨~🎤% 👩~🎤% 🧑~🎨% 👨~🎨% 👩~🎨% 🧑~✈!% 👨~✈!% 👩~✈!% 🧑~🚀% 👨~🚀% 👩~🚀% 🧑~🚒% 👨~🚒% 👩~🚒% 👮% 👮~♂!% 👮~♀!% 🕵!% 🕵!~♂!% 🕵!~♀!% 💂% 💂~♂!% 💂~♀!% 🥷% 👷% 👷~♂!% 👷~♀!% 🫅% 🤴% 👸% 👳% 👳~♂!% 👳~♀!% 👲% 🧕% 🤵% 🤵~♂!% 🤵~♀!% 👰% 👰~♂!% 👰~♀!% 🤰% 🫃% 🫄% 🤱% 👩~🍼% 👨~🍼% 🧑~🍼%|👼% 🎅% 🤶% 🧑~🎄% 🦸% 🦸~♂!% 🦸~♀!% 🧙% 🧙~♂!% 🧙~♀!% 🧚% 🧚~♂!% 🧚~♀!% 🧜% 🧜~♂!% 🧜~♀!% 🧝% 🧝~♂!% 🧝~♀!% 🧞 🧞~♂! 🧞~♀!|💆% 💆~♂!% 💆~♀!% 💇% 💇~♂!% 💇~♀!% 🚶% 🚶~♂!% 🚶~♀!% 🚶~➡!% 🚶~♀!~➡!% 🚶~♂!~➡!% 🧍% 🧍~♂!% 🧍~♀!% 🧎% 🧎~♂!% 🧎~♀!% 🧎~➡!% 🧎~♀!~➡!% 🧎~♂!~➡!% 🧑~🦯% 🧑~🦯~➡!% 👨~🦯% 👨~🦯~➡!% 👩~🦯% 👩~🦯~➡!% 🧑~🦼% 🧑~🦼~➡!% 👨~🦼% 👨~🦼~➡!% 👩~🦼% 👩~🦼~➡!% 🧑~🦽% 🧑~🦽~➡!% 👨~🦽% 👨~🦽~➡!% 👩~🦽% 👩~🦽~➡!% 🏃% 🏃~♂!% 🏃~♀!% 🏃~➡!% 🏃~♀!~➡!% 🏃~♂!~➡!% 🧑~🩰% 💃% 🕺% 🕴!% 👯 👯v 👯w 👯x 👯y 👯z 🧑v~🐰~🧑w 🧑v~🐰~🧑x 🧑v~🐰~🧑y 🧑v~🐰~🧑z 🧑w~🐰~🧑v 🧑w~🐰~🧑x 🧑w~🐰~🧑y 🧑w~🐰~🧑z 🧑x~🐰~🧑v 🧑x~🐰~🧑w 🧑x~🐰~🧑y 🧑x~🐰~🧑z 🧑y~🐰~🧑v 🧑y~🐰~🧑w 🧑y~🐰~🧑x 🧑y~🐰~🧑z 🧑z~🐰~🧑v 🧑z~🐰~🧑w 🧑z~🐰~🧑x 🧑z~🐰~🧑y 👯~♂! 👨v~🐰~👨w 👨v~🐰~👨x 👨v~🐰~👨y 👨v~🐰~👨z 👨w~🐰~👨v 👨w~🐰~👨x 👨w~🐰~👨y 👨w~🐰~👨z 👨x~🐰~👨v 👨x~🐰~👨w 👨x~🐰~👨y 👨x~🐰~👨z 👨y~🐰~👨v 👨y~🐰~👨w 👨y~🐰~👨x 👨y~🐰~👨z 👨z~🐰~👨v 👨z~🐰~👨w 👨z~🐰~👨x 👨z~🐰~👨y 👯v~♂! 👯w~♂! 👯x~♂! 👯y~♂! 👯z~♂! 👯~♀! 👩v~🐰~👩w 👩v~🐰~👩x 👩v~🐰~👩y 👩v~🐰~👩z 👩w~🐰~👩v 👩w~🐰~👩x 👩w~🐰~👩y 👩w~🐰~👩z 👩x~🐰~👩v 👩x~🐰~👩w 👩x~🐰~👩y 👩x~🐰~👩z 👩y~🐰~👩v 👩y~🐰~👩w 👩y~🐰~👩x 👩y~🐰~👩z 👩z~🐰~👩v 👩z~🐰~👩w 👩z~🐰~👩x 👩z~🐰~👩y 👯v~♀! 👯w~♀! 👯x~♀! 👯y~♀! 👯z~♀! 🧖% 🧖~♂!% 🧖~♀!% 🧗% 🧗~♂!% 🧗~♀!%|🏇% ⛷! 🏂% 🏌!% 🏌!~♂!% 🏌!~♀!% 🏄% 🏄~♂!% 🏄~♀!% 🚣% 🚣~♂!% 🚣~♀!% 🏊% 🏊~♂!% 🏊~♀!% ⛹!% ⛹!~♂!% ⛹!~♀!% 🏋!% 🏋!~♂!% 🏋!~♀!% 🚴% 🚴~♂!% 🚴~♀!% 🚵% 🚵~♂!% 🚵~♀!% 🤸% 🤸~♂!% 🤸~♀!% 🤼 🤼v 🤼w 🤼x 🤼y 🤼z 🧑v~🫯~🧑w 🧑v~🫯~🧑x 🧑v~🫯~🧑y 🧑v~🫯~🧑z 🧑w~🫯~🧑v 🧑w~🫯~🧑x 🧑w~🫯~🧑y 🧑w~🫯~🧑z 🧑x~🫯~🧑v 🧑x~🫯~🧑w 🧑x~🫯~🧑y 🧑x~🫯~🧑z 🧑y~🫯~🧑v 🧑y~🫯~🧑w 🧑y~🫯~🧑x 🧑y~🫯~🧑z 🧑z~🫯~🧑v 🧑z~🫯~🧑w 🧑z~🫯~🧑x 🧑z~🫯~🧑y 🤼~♂! 👨v~🫯~👨w 👨v~🫯~👨x 👨v~🫯~👨y 👨v~🫯~👨z 👨w~🫯~👨v 👨w~🫯~👨x 👨w~🫯~👨y 👨w~🫯~👨z 👨x~🫯~👨v 👨x~🫯~👨w 👨x~🫯~👨y 👨x~🫯~👨z 👨y~🫯~👨v 👨y~🫯~👨w 👨y~🫯~👨x 👨y~🫯~👨z 👨z~🫯~👨v 👨z~🫯~👨w 👨z~🫯~👨x 👨z~🫯~👨y 🤼v~♂! 🤼w~♂! 🤼x~♂! 🤼y~♂! 🤼z~♂! 🤼~♀! 👩v~🫯~👩w 👩v~🫯~👩x 👩v~🫯~👩y 👩v~🫯~👩z 👩w~🫯~👩v 👩w~🫯~👩x 👩w~🫯~👩y 👩w~🫯~👩z 👩x~🫯~👩v 👩x~🫯~👩w 👩x~🫯~👩y 👩x~🫯~👩z 👩y~🫯~👩v 👩y~🫯~👩w 👩y~🫯~👩x 👩y~🫯~👩z 👩z~🫯~👩v 👩z~🫯~👩w 👩z~🫯~👩x 👩z~🫯~👩y 🤼v~♀! 🤼w~♀! 🤼x~♀! 🤼y~♀! 🤼z~♀! 🤽% 🤽~♂!% 🤽~♀!% 🤾% 🤾~♂!% 🤾~♀!% 🤹% 🤹~♂!% 🤹~♀!%|🧘% 🧘~♂!% 🧘~♀!% 🛀% 🛌%|🧑~🤝~🧑 🧑v~🤝~🧑v 🧑v~🤝~🧑w 🧑v~🤝~🧑x 🧑v~🤝~🧑y 🧑v~🤝~🧑z 🧑w~🤝~🧑v 🧑w~🤝~🧑w 🧑w~🤝~🧑x 🧑w~🤝~🧑y 🧑w~🤝~🧑z 🧑x~🤝~🧑v 🧑x~🤝~🧑w 🧑x~🤝~🧑x 🧑x~🤝~🧑y 🧑x~🤝~🧑z 🧑y~🤝~🧑v 🧑y~🤝~🧑w 🧑y~🤝~🧑x 🧑y~🤝~🧑y 🧑y~🤝~🧑z 🧑z~🤝~🧑v 🧑z~🤝~🧑w 🧑z~🤝~🧑x 🧑z~🤝~🧑y 🧑z~🤝~🧑z 👭 👭v 👭w 👭x 👭y 👭z 👩v~🤝~👩w 👩v~🤝~👩x 👩v~🤝~👩y 👩v~🤝~👩z 👩w~🤝~👩v 👩w~🤝~👩x 👩w~🤝~👩y 👩w~🤝~👩z 👩x~🤝~👩v 👩x~🤝~👩w 👩x~🤝~👩y 👩x~🤝~👩z 👩y~🤝~👩v 👩y~🤝~👩w 👩y~🤝~👩x 👩y~🤝~👩z 👩z~🤝~👩v 👩z~🤝~👩w 👩z~🤝~👩x 👩z~🤝~👩y 👫 👫v 👫w 👫x 👫y 👫z 👩v~🤝~👨w 👩v~🤝~👨x 👩v~🤝~👨y 👩v~🤝~👨z 👩w~🤝~👨v 👩w~🤝~👨x 👩w~🤝~👨y 👩w~🤝~👨z 👩x~🤝~👨v 👩x~🤝~👨w 👩x~🤝~👨y 👩x~🤝~👨z 👩y~🤝~👨v 👩y~🤝~👨w 👩y~🤝~👨x 👩y~🤝~👨z 👩z~🤝~👨v 👩z~🤝~👨w 👩z~🤝~👨x 👩z~🤝~👨y 👬 👬v 👬w 👬x 👬y 👬z 👨v~🤝~👨w 👨v~🤝~👨x 👨v~🤝~👨y 👨v~🤝~👨z 👨w~🤝~👨v 👨w~🤝~👨x 👨w~🤝~👨y 👨w~🤝~👨z 👨x~🤝~👨v 👨x~🤝~👨w 👨x~🤝~👨y 👨x~🤝~👨z 👨y~🤝~👨v 👨y~🤝~👨w 👨y~🤝~👨x 👨y~🤝~👨z 👨z~🤝~👨v 👨z~🤝~👨w 👨z~🤝~👨x 👨z~🤝~👨y 💏 💏v 💏w 💏x 💏y 💏z 🧑v~❤!~💋~🧑w 🧑v~❤!~💋~🧑x 🧑v~❤!~💋~🧑y 🧑v~❤!~💋~🧑z 🧑w~❤!~💋~🧑v 🧑w~❤!~💋~🧑x 🧑w~❤!~💋~🧑y 🧑w~❤!~💋~🧑z 🧑x~❤!~💋~🧑v 🧑x~❤!~💋~🧑w 🧑x~❤!~💋~🧑y 🧑x~❤!~💋~🧑z 🧑y~❤!~💋~🧑v 🧑y~❤!~💋~🧑w 🧑y~❤!~💋~🧑x 🧑y~❤!~💋~🧑z 🧑z~❤!~💋~🧑v 🧑z~❤!~💋~🧑w 🧑z~❤!~💋~🧑x 🧑z~❤!~💋~🧑y 👩~❤!~💋~👨 👩v~❤!~💋~👨v 👩v~❤!~💋~👨w 👩v~❤!~💋~👨x 👩v~❤!~💋~👨y 👩v~❤!~💋~👨z 👩w~❤!~💋~👨v 👩w~❤!~💋~👨w 👩w~❤!~💋~👨x 👩w~❤!~💋~👨y 👩w~❤!~💋~👨z 👩x~❤!~💋~👨v 👩x~❤!~💋~👨w 👩x~❤!~💋~👨x 👩x~❤!~💋~👨y 👩x~❤!~💋~👨z 👩y~❤!~💋~👨v 👩y~❤!~💋~👨w 👩y~❤!~💋~👨x 👩y~❤!~💋~👨y 👩y~❤!~💋~👨z 👩z~❤!~💋~👨v 👩z~❤!~💋~👨w 👩z~❤!~💋~👨x 👩z~❤!~💋~👨y 👩z~❤!~💋~👨z 👨~❤!~💋~👨 👨v~❤!~💋~👨v 👨v~❤!~💋~👨w 👨v~❤!~💋~👨x 👨v~❤!~💋~👨y 👨v~❤!~💋~👨z 👨w~❤!~💋~👨v 👨w~❤!~💋~👨w 👨w~❤!~💋~👨x 👨w~❤!~💋~👨y 👨w~❤!~💋~👨z 👨x~❤!~💋~👨v 👨x~❤!~💋~👨w 👨x~❤!~💋~👨x 👨x~❤!~💋~👨y 👨x~❤!~💋~👨z 👨y~❤!~💋~👨v 👨y~❤!~💋~👨w 👨y~❤!~💋~👨x 👨y~❤!~💋~👨y 👨y~❤!~💋~👨z 👨z~❤!~💋~👨v 👨z~❤!~💋~👨w 👨z~❤!~💋~👨x 👨z~❤!~💋~👨y 👨z~❤!~💋~👨z 👩~❤!~💋~👩 👩v~❤!~💋~👩v 👩v~❤!~💋~👩w 👩v~❤!~💋~👩x 👩v~❤!~💋~👩y 👩v~❤!~💋~👩z 👩w~❤!~💋~👩v 👩w~❤!~💋~👩w 👩w~❤!~💋~👩x 👩w~❤!~💋~👩y 👩w~❤!~💋~👩z 👩x~❤!~💋~👩v 👩x~❤!~💋~👩w 👩x~❤!~💋~👩x 👩x~❤!~💋~👩y 👩x~❤!~💋~👩z 👩y~❤!~💋~👩v 👩y~❤!~💋~👩w 👩y~❤!~💋~👩x 👩y~❤!~💋~👩y 👩y~❤!~💋~👩z 👩z~❤!~💋~👩v 👩z~❤!~💋~👩w 👩z~❤!~💋~👩x 👩z~❤!~💋~👩y 👩z~❤!~💋~👩z 💑 💑v 💑w 💑x 💑y 💑z 🧑v~❤!~🧑w 🧑v~❤!~🧑x 🧑v~❤!~🧑y 🧑v~❤!~🧑z 🧑w~❤!~🧑v 🧑w~❤!~🧑x 🧑w~❤!~🧑y 🧑w~❤!~🧑z 🧑x~❤!~🧑v 🧑x~❤!~🧑w 🧑x~❤!~🧑y 🧑x~❤!~🧑z 🧑y~❤!~🧑v 🧑y~❤!~🧑w 🧑y~❤!~🧑x 🧑y~❤!~🧑z 🧑z~❤!~🧑v 🧑z~❤!~🧑w 🧑z~❤!~🧑x 🧑z~❤!~🧑y 👩~❤!~👨 👩v~❤!~👨v 👩v~❤!~👨w 👩v~❤!~👨x 👩v~❤!~👨y 👩v~❤!~👨z 👩w~❤!~👨v 👩w~❤!~👨w 👩w~❤!~👨x 👩w~❤!~👨y 👩w~❤!~👨z 👩x~❤!~👨v 👩x~❤!~👨w 👩x~❤!~👨x 👩x~❤!~👨y 👩x~❤!~👨z 👩y~❤!~👨v 👩y~❤!~👨w 👩y~❤!~👨x 👩y~❤!~👨y 👩y~❤!~👨z 👩z~❤!~👨v 👩z~❤!~👨w 👩z~❤!~👨x 👩z~❤!~👨y 👩z~❤!~👨z 👨~❤!~👨 👨v~❤!~👨v 👨v~❤!~👨w 👨v~❤!~👨x 👨v~❤!~👨y 👨v~❤!~👨z 👨w~❤!~👨v 👨w~❤!~👨w 👨w~❤!~👨x 👨w~❤!~👨y 👨w~❤!~👨z 👨x~❤!~👨v 👨x~❤!~👨w 👨x~❤!~👨x 👨x~❤!~👨y 👨x~❤!~👨z 👨y~❤!~👨v 👨y~❤!~👨w 👨y~❤!~👨x 👨y~❤!~👨y 👨y~❤!~👨z 👨z~❤!~👨v 👨z~❤!~👨w 👨z~❤!~👨x 👨z~❤!~👨y 👨z~❤!~👨z 👩~❤!~👩 👩v~❤!~👩v 👩v~❤!~👩w 👩v~❤!~👩x 👩v~❤!~👩y 👩v~❤!~👩z 👩w~❤!~👩v 👩w~❤!~👩w 👩w~❤!~👩x 👩w~❤!~👩y 👩w~❤!~👩z 👩x~❤!~👩v 👩x~❤!~👩w 👩x~❤!~👩x 👩x~❤!~👩y 👩x~❤!~👩z 👩y~❤!~👩v 👩y~❤!~👩w 👩y~❤!~👩x 👩y~❤!~👩y 👩y~❤!~👩z 👩z~❤!~👩v 👩z~❤!~👩w 👩z~❤!~👩x 👩z~❤!~👩y 👩z~❤!~👩z 👨~👩~👦 👨~👩~👧 👨~👩~👧~👦 👨~👩~👦~👦 👨~👩~👧~👧 👨~👨~👦 👨~👨~👧 👨~👨~👧~👦 👨~👨~👦~👦 👨~👨~👧~👧 👩~👩~👦 👩~👩~👧 👩~👩~👧~👦 👩~👩~👦~👦 👩~👩~👧~👧 👨~👦 👨~👦~👦 👨~👧 👨~👧~👦 👨~👧~👧 👩~👦 👩~👦~👦 👩~👧 👩~👧~👦 👩~👧~👧|🗣! 👤 👥 🫂 👪 🧑~🧑~🧒 🧑~🧑~🧒~🧒 🧑~🧒 🧑~🧒~🧒 👣 🫆;component:v w x y z|🦰 🦱 🦳 🦲;animals-nature:🐵 🐒 🦍 🦧 🐶 🐕 🦮 🐕~🦺 🐩 🦊 🦝 🐱 🐈 🐈~⬛ 🦁 🐯 🐅 🐆 🐴 🫎 🫏 🐎 🦄 🦓 🦌 🦬 🐮 🐂 🐃 🐄 🐷 🐖 🐗 🐽 🐏 🐑 🐐 🐪 🐫 🦙 🦒 🐘 🦣 🦏 🦛 🐭 🐁 🐀 🐹 🐰 🐇 🐿! 🦫 🦔 🐻 🐻~❄! 🐨 🐼 🦥 🦦 🦨 🦘 🦡 🐾|🦃 🐔 🐓 🐣 🐤 🐥 🐦 🐧 🕊! 🦅 🦆 🦢 🦉 🦤 🪶 🦩 🦚 🦜 🪽 🐦~⬛ 🪿 🐦~🔥|🐸|🐢 🦎 🦕 🦖|🐳 🐋 🐬 🫍 🦭 🐟 🐠 🐡 🐙 🐚 🪸 🪼 🦀 🦞 🦐 🦑 🦪|🐌 🦋 🫌 🐛 🐜 🐝 🪲 🐞 🦗|💐 🌸 💮 🪷 🏵! 🌹 🥀 🌺 🌻 🌼 🌷 🪻|🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘! 🍀 🍁 🍂 🍃 🪹 🪺 🍄 🪾;food-drink:🍇 🍈 🍉 🍊 🍋 🍋~🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍒 🍓 🫐 🥝 🍅 🫒 🥥|🥑 🥔 🥕 🌽 🌶! 🫑 🥒 🫝 🥬 🥦 🧄 🧅 🥜 🫘 🌰 🫚 🫛 🍄~🟫 🫜|🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🧀 🍖 🍗 🥩 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🫔 🥙 🧆 🥚 🍳 🥘 🍲 🫕 🥣 🥗 🍿 🧈 🧂 🥫|🍱 🍘 🍙 🍚 🍛 🍜 🍝 🍠 🍢 🍣 🍤 🍥 🥮 🍡 🥟 🥠 🥡|🍦 🍧 🍨 🍩 🍪 🎂 🍰 🧁 🥧 🍫 🍬 🍭 🍮 🍯|🍼 🥛 ☕ 🫖 🍵 🫗 🥤 🧋 🧃 🧉 🧊|🥢 🍽! 🍴 🥄 🫙 🏺;travel-places:🌍 🌎 🌏 🌐 🗺! 🗾 🧭|🏔! ⛰! 🗻 🏕! 🏖! 🏜! 🏝! 🏞!|🏟! 🏛! 🏗! 🧱 🪨 🪵 🛖 🏘! 🏠 🏡 🏢 🏣 🏤 🏥 🏦 🏨 🏪 🏫 🏬 🏭 🏯 🏰 💒 🗼 🗽|⛪ 🕌 🛕 🕍 ⛩! 🕋|⛲ ⛺ 🌁 🌃 🏙! 🌄 🌅 🌆 🌇 🌉 ♨! 🎠 🛝 🎡 🎢 💈 🎪|🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚉 🚊 🚝 🚞 🚋 🚌 🚍 🚎 🚐 🚑 🚒 🚓 🚔 🚕 🚖 🚗 🚘 🚙 🛻 🚚 🚛 🚜 🏎! 🏍! 🛵 🦽 🦼 🛺 🚲 🛴 🛹 🛼 🚏 🛣! 🛤! 🛢! ⛽ 🛞 🚨 🚥 🚦 🛑|🛙 ⚓ 🛟 ⛵ 🛶 🚤 🛳! ⛴! 🛥! 🚢|✈! 🛩! 🛫 🛬 🪂 💺 🚁 🚟 🚠 🚡 🛰! 🚀 🛸|🛎! 🧳|⌛ ⏳ ⌚ ⏰ ⏱! ⏲! 🕰! 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦|🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 🌡! ☀! 🌝 🌞 🪐 ⭐ 🌟 🌠 🌌 ☁! ⛅ ⛈! 🌤! 🌥! 🌦! 🌧! 🌨! 🌩! 🌫! 🌬! 🌀 🌈 🌂 ☂! ☔ ⛱! ❄! ☃! ⛄ ☄! 🪋 🔥 💧 🌊;activities:🎃 🎄 🎆 🎇 🧨 ✨ 🎈 🎉 🎊 🎋 🎍 🎎 🎏 🎐 🎑 🧧 🎀 🎁 🎗! 🎟! 🎫|🎖! 🏆 🏅 🥇 🥈 🥉|⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥋 🥅 ⛳ ⛸! 🎣 🤿 🎽 🎿 🛷 🥌|🎯 🪀 🪁 🎱 🔮 🪄 🎮 🕹! 🎲 🧩 🧸 🪅 🪩 🪆 ♠! ♥! ♦! ♣! ♟! 🃏 🀄 🎴|🎭 🖼! 🎨 🧵 🪡 🧶 🪢;objects:👓 🕶! 🥽 🥼 🦺 👔 👕 👖 🧣 🧤 🧥 🧦 👗 👘 🥻 🩱 🩲 🩳 👙 👚 🪭 👛 👜 👝 🛍! 🎒 🩴 👞 👟 🥾 🥿 👠 👡 🩰 👢 🪮 👑 👒 🎩 🎓 🧢 🪖 ⛑! 📿 💄 💍 💎|🔇 🔈 🔉 🔊 📢 📣 📯 🔔 🔕|🎼 🎵 🎶 🎙! 🎚! 🎛! 🎤 🎧 📻|🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉|📱 📲 ☎! 📞 📟 📠|🔋 🪫 🔌 💻 🖥! 🖨! ⌨! 🖱! 🖲! 💽 💾 💿 📀 🧮|🎥 🎞! 📽! 🎬 📺 📷 📸 📹 📼 🔍 🔎 🕯! 💡 🔦 🏮 🪔|📔 📕 📖 📗 📘 📙 📚 📓 📒 📃 📜 📄 📰 🗞! 📑 🔖 🏷!|🪙 💰 🪎 💴 💵 💶 💷 💸 💳 🧾 💹|✉! 📧 📨 📩 📤 📥 📦 📫 📪 📬 📭 📮 🗳!|✏! ✒! 🖋! 🖊! 🖌! 🖍! 📝 🪌|💼 📁 📂 🗂! 📅 📆 🗒! 🗓! 📇 📈 📉 📊 📋 📎 🖇! 📏 📐 ✂! 🗃! 🗄! 🗑!|🔒 🔓 🔏 🔐 🔑 🗝!|🪍 🔨 ⛏! ⚒! 🛠! 🪃 🛡! 🪚 🔧 🪛 🔩 ⚙! 🗜! ⚖! 🦯 🔗 ⛓!~💥 ⛓! 🪝 🧰 🧲 🪜 🪏|⚗! 🧪 🧫 🧬 🔬 🔭 📡|🩹 🩼 🩺|🚪 🛗 🪞 🪟 🛏! 🛋! 🪑 🚽 🪠 🚿 🛁 🪤 🪒 🧴 🧷 🧹 🧺 🧻 🪣 🧼 🫧 🪥 🧽 🧯 🛒|🧿 🪬 🗿 🪧 🪪;symbols:🏧 🚮 🚰 ♿ 🚹 🚺 🚻 🚼 🚾 🛂 🛃 🛄 🛅|🚸 ⛔ 🚫 🚳 🚯 🚱 🚷 📵|⬆! ↗! ➡! ↘! ⬇! ↙! ⬅! ↖! ↕! ↔! ↩! ↪! ⤴! ⤵! 🔃 🔄 🔙 🔚 🔛 🔜 🔝|🛐 ⚛! 🕉! ✡! ☸! ☯! ✝! ☦! ☪! ☮! 🕎 🔯 🪯|♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ ⛎|🔀 🔁 🔂 ▶! ⏩ ⏭! ⏯! ◀! ⏪ ⏮! 🔼 ⏫ 🔽 ⏬ ⏸! ⏹! ⏺! ⏏! 🎦 🔅 🔆 📶 🛜 📳 📴|♀! ♂! ⚧!|✖! ➕ ➖ ➗ 🟰 ♾!|‼! ⁉! ❓ ❔ ❕ ❗ 〰!|💱 💲|⚕! ♻! ⚜! 🔱 📛 🔰 ⭕ ✅ ☑! ✔! ❌ ❎ ➰ ➿ 〽! ✳! ✴! ❇! ©! ®! ™! 🫟|#!⃣ *!⃣ 0!⃣ 1!⃣ 2!⃣ 3!⃣ 4!⃣ 5!⃣ 6!⃣ 7!⃣ 8!⃣ 9!⃣ 🔟|🔠 🔡 🔢 🔣 🔤 🅰! 🆎 🅱! 🆑 🆒 🆓 ℹ! 🆔 Ⓜ! 🆕 🆖 🅾! 🆗 🅿! 🆘 🆙 🆚 🈁 🈂! 🈷! 🈶 🈯 🉐 🈹 🈚 🈲 🉑 🈸 🈴 🈳 ㊗! ㊙! 🈺 🈵|🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 🟫 ⬛ ⬜ ◼! ◻! ◾ ◽ ▪! ▫! 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 🔳 🔲;flags:🏁 🚩 🎌 🏴 🏳! 🏳!~🌈 🏳!~⚧!|AC AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CP CQ CR CU CV CW CX CY CZ DE DG DJ DK DM DO DZ EA EC EE EG EH ER ES ET EU FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU IC ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TA TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM UN US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW|🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿";
@@ -7131,7 +7133,7 @@
     return { x: x, y: y };
   }
   function reachOf(o) {  // how far from its middle a finger still touches it
-    return o.size * 0.42 * (MOVES[o.move] ? Math.abs(o.ms) : 1) * (o.adj ? o.as : 1);
+    return o.size * 0.42 * (MOVES[o.move] ? Math.abs(o.ms) : 1) * (o.adj ? o.as : 1) * (o.puff || 1);
   }
   function bigAt(x, y) {  // the emoji on top at this spot, if any, in the order they're drawn
     var order = bigs.filter(function (o) { return o.under; }).concat(
@@ -7214,6 +7216,7 @@
   function grab(h, o) {
     var p = seenAt(o);
     h.grab = o; h.ox = p.x - h.x; h.oy = p.y - h.y; h.trail = [{ x: h.x, y: h.y, at: h.since }];
+    h.sx = h.x; h.sy = h.y; h.stillAt = h.since; h.blowing = false;
     o.grab = h; o.glide = null;
   }
   function carry(o, t, dt) {  // instead of its own move, while a finger holds it
@@ -7224,6 +7227,44 @@
     var k = Math.min(1, dt * 25);
     shove(o, (h.x + h.ox - o.x) * k, (h.y + h.oy - o.y) * k);
     o.whirl = (o.whirl || 0) * Math.exp(-dt * 6);
+    // Held still, it starts to blow up like a balloon. Moving the finger stops it.
+    if (Math.hypot(h.x - h.sx, h.y - h.sy) > S * 0.04) { h.sx = h.x; h.sy = h.y; h.stillAt = t * 1000; h.blowing = false; }
+    else if (t * 1000 - h.stillAt > BLOW_MS) h.blowing = true;
+    if (h.blowing) inflate(o, t, dt);
+  }
+
+  // ---- Blown up like a balloon ----
+  function inflate(o, t, dt) {
+    o.puff = Math.min(BLOW_MAX, (o.puff || 1) + dt * 0.75);
+    var k = (o.puff - 1) / (BLOW_MAX - 1), n = Math.floor(k * 10);
+    if (n !== o.puffN) { o.puffN = n; sound("twinkle", n, 0.3, panAt(o.x), 0, true); }  // higher and higher
+    o.whirl = 0.12 * k * k * Math.sin(t * 40);  // trembles as it gets near
+    if (o.puff >= BLOW_MAX) blowUp(o, t);
+  }
+  function blowUp(o, t) {  // too big: it pops in a burst of its family
+    var f = ALL[o.i].fam, p = seenAt(o), pan = panAt(p.x), n = 10;
+    for (var k = 0; k < n; k++) {
+      var j = draw(f, false);
+      if (j < 0) break;
+      var a = k / n * TAU + rand(-0.2, 0.2), sp = S * rand(1.1, 1.6);
+      popSmall(p.x, p.y, j, Math.cos(a) * sp, Math.sin(a) * sp, rand(2, 2.8));
+    }
+    sparkle(p.x, p.y, o.g.dot, 24);
+    drift("\uD83D\uDCA5", p.x, p.y, 0, 0, 0.5, 0.2, 0, 0.5);  // 💥
+    sound("pop", 0, 1, pan, 0);
+    sound(voiceOf(o), stepAt(p.y) + (o.pitch || 0), 0.8, pan, 0.05, true);
+    for (var q = 0; q < 4; q++) sound("twinkle", randInt(4, 9), FRIEND_LEVEL, pan, 0.1 + q * 0.05, true);
+    o.popAt = o.end = t;
+    if (o.grab) { o.grab.grab = null; o.grab = null; }
+  }
+  function deflate(o, dt) {  // let go too soon: it goes back down with a pfft
+    if (o.puff > 1.25 && !o.pfft) {
+      o.pfft = true;
+      drift("\uD83D\uDCA8", o.x + o.size * 0.4, o.y + o.size * 0.2, S * 0.3, 0, 0.6, 0.06);  // 💨
+      sound(voiceOf(o), 0, 0.3 * o.loud, panAt(o.x), 0, true);
+    }
+    o.puff = 1 + (o.puff - 1) * Math.exp(-dt * 4);
+    if (o.puff < 1.01) { o.puff = 1; o.pfft = false; }
   }
   function release(h, fling) {
     var o = h.grab, now = performance.now(), vx = 0, vy = 0;
@@ -7333,6 +7374,7 @@
         if (mv) { o.mx = o.my = o.ms = 1; mv.step(o, age, dt, t, s); }
     }
     if (o.glide && !o.grab) glide(o, dt0, s);
+    if (o.puff > 1 && !(o.grab && o.grab.blowing)) deflate(o, dt0);
     else if (o.whirl) { o.whirl = Math.atan2(Math.sin(o.whirl), Math.cos(o.whirl)) * Math.exp(-dt0 * 6); if (Math.abs(o.whirl) < 0.01) o.whirl = 0; }
     // A resting hand nudges it aside. Animals and people come over first
     // for a sniff, and stay close.
@@ -7438,6 +7480,7 @@
     }
     if (o.adj) { x += o.ax; y += o.ay; rot += o.ar; sc *= o.as; alpha *= o.aa; }
     rot += o.whirl || 0;  // spun by a bump or a throw
+    sc *= o.puff || 1;  // blown up
     drawEmoji(o.i, x, y, o.size, sc, rot, alpha, sx, sy, skew);
     if (mv && mv.draw) mv.draw(o, x, y, sc, alpha);
   }
