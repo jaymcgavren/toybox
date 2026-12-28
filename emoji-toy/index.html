@@ -7119,6 +7119,44 @@
     return list.length ? ADJ[pick(list)] : null;
   }
 
+  // ==================================================================
+  //  PLAYING WITH WHAT'S THERE
+  //  A tap on an emoji already on the screen plays with it, instead of
+  //  popping a new one. A tap on empty space still pops a new one.
+  // ==================================================================
+  function seenAt(o) {  // where o is drawn, which can be off its x and y while it hops or leans
+    var x = o.x, y = o.y;
+    if (o.act) { x += o.dx || 0; y += (1 - (o.sy || 1)) * o.size * 0.45 - (o.lift || 0); }
+    if (o.adj) { x += o.ax; y += o.ay; }
+    return { x: x, y: y };
+  }
+  function reachOf(o) {  // how far from its middle a finger still touches it
+    return o.size * 0.42 * (MOVES[o.move] ? Math.abs(o.ms) : 1) * (o.adj ? o.as : 1);
+  }
+  function bigAt(x, y) {  // the emoji on top at this spot, if any, in the order they're drawn
+    var order = bigs.filter(function (o) { return o.under; }).concat(
+      bigs.filter(function (o) { return !o.under && !o.top; }), bigs.filter(function (o) { return o.top; }));
+    for (var k = order.length - 1; k >= 0; k--) {
+      var o = order[k], p = seenAt(o);
+      if (!o.end && Math.hypot(p.x - x, p.y - y) < reachOf(o)) return o;
+    }
+    return null;
+  }
+  // A tap on it: it wobbles, hops, says its sound and gets on with what
+  // it's doing. Playing with it keeps it about a little longer.
+  function play(o) {
+    var t = clock(), step = stepAt(o.y) + (o.pitch || 0), pan = panAt(o.x);
+    o.pokeAt = t; o.hopAt = t; o.loud = 1;
+    o.life = Math.max(o.life, t - o.born + 3);
+    if (o.act && o.mode === "hello") o.modeAt -= 0.5;  // done saying hello sooner
+    function hear() {
+      sound(o.act ? o.act.voice : o.g.voice, step, 1, pan, 0);
+      sound("twinkle", randInt(4, 9), FRIEND_LEVEL, pan, 0.06, true);
+    }
+    if (audioCtx && !audioOn()) { waiting = { go: hear, at: performance.now() }; wakeAudio(); }
+    else hear();
+  }
+
   // ---- Moving ----
   function updateBig(o, t, dt) {
     var s = o.size, a = o.adj, dt0 = dt;
@@ -7273,6 +7311,8 @@
     }
     // Whatever the others do to it: a wobble, a bump of the ground, a splash.
     sc *= wobble(o, t);
+    var hp = t - o.hopAt;  // a little hop when it's played with
+    if (hp > 0 && hp < 0.4) y -= Math.sin(hp / 0.4 * Math.PI) * o.size * 0.18;
     var j = t - o.joltAt, w = t - o.wetAt;
     if (j > 0 && j < 0.3) y -= Math.sin(j / 0.3 * Math.PI) * S * 0.03;
     if (w > 0.2 && w < 1) {
@@ -7381,7 +7421,8 @@
       document.getElementById("overlay").className = "hidden";
       initAudio();
     }
-    tapAt(x, y, false);
+    var o = bigAt(x, y);  // a tap on an emoji plays with it; anywhere else pops a new one
+    if (o) play(o); else tapAt(x, y, false);
   }
   function up(e) { touches.delete(e.pointerId); }
   window.addEventListener("pointerdown", down);
