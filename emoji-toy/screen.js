@@ -59,6 +59,7 @@ function makeBig(i, x, y, idle, group, now) {
     rotation: 0, // radians
     move: moveOf(group), // its way of moving: a name in MOVES, a group move like "hop", or "act"
     group, // its group in GROUPS: color, move and voice
+    voice: undefined, // a voice of its own, like an instrument's, in place of its act's or its group's
     phase: rand(0, TAU), // a random start, so swings and bobs don't all line up
     direction: Math.random() < 0.5 ? -1 : 1, // -1 or 1: which way its move goes
     ground: 0, // the floor of a hop
@@ -67,6 +68,7 @@ function makeBig(i, x, y, idle, group, now) {
     loud: idle ? IDLE_LEVEL : 1, // how loud its sounds are
     t0: now, // when its move or adjective started
     pitch: 0, // notes added to its sounds
+    left: undefined, // how much of a food is left after bites, from 1 down; it's drawn that much smaller
     adjective: Math.random() < ADJECTIVE_SHARE ? adjectiveFor(i) : null, // its entry in ADJECTIVES, or null
     // How a move in MOVES or a group move is going
     moveScaleX: undefined, // stretch across, from the move
@@ -114,6 +116,7 @@ function makeBig(i, x, y, idle, group, now) {
     scaleY: undefined,
     top: undefined, // drawn over the others, like a hat on a head
     under: undefined, // drawn under the others, like a mouse behind a bigger emoji
+    asleep: undefined, // sleeping, so it stays where it is (see asleep())
     to: undefined, // a place it's heading for
     toAt: undefined, // when wander() picked that place
     // Kept by several acts
@@ -219,6 +222,14 @@ function popBig(x, y, i, idle) {
   }
   if (emoji.move === "zoom") {
     emoji.direction = x < W / 2 ? 1 : -1;
+  }
+  if (SLEEPERS.has(i) && !actOf[i]) {
+    // 💤 just breathes where it is
+    emoji.move = "pulse";
+    emoji.asleep = true;
+  }
+  if (MUSIC_THINGS.has(i)) {
+    emoji.voice = "kalimba";
   }
   emoji.act = actOf[i];
   if (emoji.act) {
@@ -345,7 +356,19 @@ function sparkle(x, y, color, count) {
   }
 }
 // A sparkle, a puff or a drop is drawn as a small emoji: the colored
-// circle nearest its color, or ✨ for white and pale colors.
+// circle nearest its color, or ✨ for white and pale colors. A bit can
+// also be given an emoji of its own in place of a color, from BIT, for
+// what it really is: a wave behind a boat, dust behind a car.
+const BIT = {
+  wave: "🌊",
+  drop: "💧",
+  dust: "💨",
+  snow: "❄️",
+  sweat: "💦",
+  cloud: "☁️",
+  fire: "🔥",
+  track: "🛤️",
+};
 const CIRCLES = {
   red: "\uD83D\uDD34",
   orange: "\uD83D\uDFE0",
@@ -361,6 +384,10 @@ function bitEmoji(color) {
   // [index in ALL, size compared with the dot]; index -1 if none can be drawn
   if (bitEmojiMemo[color]) {
     return bitEmojiMemo[color];
+  }
+  if (color && color[0] !== "#") {
+    // an emoji of its own
+    return (bitEmojiMemo[color] = [emojiIndex(color), 3]);
   }
   const match = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(color || "");
   let glyph = "\u2728";
@@ -481,7 +508,7 @@ function tapAt(x, y, idle) {
   const step = stepAt(y);
   const pan = panAt(x);
   function hear() {
-    sound(actOf[i] ? actOf[i].voice : group.voice, step + big.pitch, loud, pan, 0);
+    sound(voiceOf(big), step + big.pitch, loud, pan, 0);
     for (let k = 0; k < 3; k++) {
       sound("twinkle", randInt(3, 9), FRIEND_LEVEL * loud, pan, 0.06 + k * 0.05, true);
     }

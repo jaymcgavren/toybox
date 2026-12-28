@@ -59,22 +59,35 @@ function bigAt(x, y) {
   return null;
 }
 // A tap on it: it wobbles, hops, says its sound and gets on with what
-// it's doing. Playing with it keeps it about a little longer.
+// it's doing. Playing with it keeps it about a little longer. Food takes a
+// bite instead of wobbling (see takeBite()).
 function play(emoji) {
   const t = clock();
   const step = stepAt(emoji.y) + (emoji.pitch || 0);
   const pan = panAt(emoji.x);
-  emoji.pokeAt = t;
+  const food = EDIBLE.has(emoji.index);
   emoji.hopAt = t;
   emoji.loud = 1;
   emoji.life = Math.max(emoji.life, t - emoji.born + 3);
   renew(emoji);
+  if (food) {
+    takeBite(emoji);
+  } else {
+    emoji.pokeAt = t;
+  }
+  if (emoji.act && emoji.act.tapped) {
+    emoji.act.tapped(emoji); // a ball bounces off
+  }
   // done saying hello sooner
   if (emoji.act && emoji.mode === "hello") {
     emoji.modeAt -= 0.5;
   }
   function hear() {
-    sound(emoji.act ? emoji.act.voice : emoji.group.voice, step, 1, pan, 0);
+    if (food) {
+      sound(biteVoice(emoji), step, BITE_LOUD * 2, pan, 0);
+      return;
+    }
+    sound(voiceOf(emoji), step, 1, pan, 0);
     sound("twinkle", randInt(4, 9), FRIEND_LEVEL, pan, 0.06, true);
   }
   if (audioContext && !audioOn()) {
@@ -85,7 +98,8 @@ function play(emoji) {
   }
 }
 function voiceOf(emoji) {
-  return emoji.act ? emoji.act.voice : emoji.group.voice;
+  // its own voice, as an instrument has, or its act's, or its group's
+  return emoji.voice || (emoji.act ? emoji.act.voice : emoji.group.voice);
 }
 function curious(emoji) {
   // animals and people come to a resting hand; plants, flowers and things keep away
@@ -97,12 +111,20 @@ function curious(emoji) {
   ); // not 💐 or 🌱
 }
 
+// ---- Asleep ----
+// Sleepy and sleeping emoji stay where they are. They breathe and nod in place, but don't wander off,
+// get knocked along or get up to look. A child can still pick one up, carry it and throw it.
+const SLEEPERS = new Set(["😴", "😪", "🥱", "🛌", "💤"].flatMap((glyph) => versionsOf[bare(glyph)] || []));
+function asleep(emoji) {
+  return !!emoji.asleep || emoji.adjective === ADJECTIVES.sleepy;
+}
+
 // ---- Looking at a newcomer ----
 // When an emoji pops, the others of its group turn to see it and give
 // a little hop, the nearest first.
 function lookAt(emoji, t) {
   bigs.forEach((other) => {
-    if (other.end || other.group !== emoji.group || other.grab) {
+    if (other.end || other.group !== emoji.group || other.grab || asleep(other)) {
       return;
     }
     const dx = emoji.x - other.x;
@@ -200,8 +222,8 @@ function bump(emoji, other, normalX, normalY, closing, t) {
     const motion = body.glide || { vx: 0, vy: 0, spin: 0 };
     body.pokeAt = t;
     body.bumpAt = t;
-    // a finger holds it still
-    if (body.grab) {
+    // a finger holds it still, and a sleeper stays put unless it was thrown
+    if (body.grab || (asleep(body) && !body.glide)) {
       return;
     }
     motion.vx += normalX * impulse * pair[1];
@@ -352,7 +374,9 @@ function release(hand, fling) {
   }
   const distance = Math.hypot(vx, vy);
   const top = shortSide * 3.5;
-  grabbed.pokeAt = clock();
+  if (!EDIBLE.has(grabbed.index)) {
+    grabbed.pokeAt = clock(); // food took a bite instead
+  }
   // put down
   if (!fling || distance < shortSide * 0.6) {
     return;
@@ -511,6 +535,8 @@ function updateBig(emoji, t, dt) {
     }
   }
   const age = t - emoji.born;
+  const restX = emoji.x;
+  const restY = emoji.y;
   if (emoji.grab) {
     // a finger is carrying it
     if (!emoji.end) {
@@ -598,6 +624,7 @@ function updateBig(emoji, t, dt) {
         emoji.scaleX = 1;
         emoji.top = false;
         emoji.under = false;
+        emoji.asleep = false;
         emoji.act.step(emoji, Math.max(0, t - emoji.modeAt), dt, t);
         emoji.turn += (emoji.face - emoji.turn) * Math.min(1, dt * 20);
         emoji.x = insideX(emoji.x, size * 0.45);
@@ -612,6 +639,14 @@ function updateBig(emoji, t, dt) {
           move.step(emoji, age, dt, t, size);
         }
       }
+    }
+  }
+  if (asleep(emoji) && !emoji.grab && !emoji.held) {
+    // it sleeps where it is, and a bump from before it dozed off stops; only a throw carries it along
+    emoji.x = restX;
+    emoji.y = restY;
+    if (emoji.glide && !byKid(emoji, t)) {
+      emoji.glide = null;
     }
   }
   if (emoji.puff > 1 && !(emoji.grab && emoji.grab.blowing)) {
@@ -635,7 +670,7 @@ function updateBig(emoji, t, dt) {
       if (distance < want) {
         const [shoveDx, shoveDy] = outOfHand(near, Math.min(1, dt * 6));
         shove(emoji, shoveDx, shoveDy);
-      } else if (distance < want + shortSide * 0.45 && curious(emoji) && !emoji.end) {
+      } else if (distance < want + shortSide * 0.45 && curious(emoji) && !asleep(emoji) && !emoji.end) {
         const step = Math.min(distance - want, shortSide * 0.3 * dt);
         shove(emoji, (-dx / distance) * step, (-dy / distance) * step);
         if (emoji.act) {
@@ -710,10 +745,13 @@ function updateSmall(emoji, t, dt) {
     emoji.rotation = 0.2 * Math.sin(t * 2 + emoji.born * 7);
     return emoji.y < H + emoji.size && age < emoji.life;
   }
-  const decay = Math.exp(-emoji.drag * dt);
+  const sleeper = SLEEPERS.has(emoji.index); // a sleepy one soon settles where it is
+  const decay = Math.exp(-emoji.drag * (sleeper ? 4 : 1) * dt);
   emoji.vx *= decay;
   emoji.vy *= decay;
-  emoji.vy -= shortSide * 0.05 * dt; // they drift up a little
+  if (!sleeper) {
+    emoji.vy -= shortSide * 0.05 * dt; // they drift up a little
+  }
   emoji.x += emoji.vx * dt;
   emoji.y += emoji.vy * dt;
   emoji.rotation += emoji.spin * dt;
@@ -725,7 +763,7 @@ function updateSmall(emoji, t, dt) {
       emoji.y += outY;
     }
   });
-  return age < emoji.life;
+  return age < emoji.life && emoji.left !== 0; // all eaten
 }
 
 // ---- Drawing ----
@@ -816,6 +854,11 @@ function drawBig(emoji, t) {
   }
   // Whatever the others do to it: a wobble, a bump of the ground, a splash.
   scale *= wobble(emoji, t);
+  if (emoji.left !== undefined) {
+    // food with bites out of it is smaller, sitting where it was
+    scale *= emoji.left;
+    y += (1 - emoji.left) * emoji.size * 0.45;
+  }
   const hopTime = t - emoji.hopAt; // a little hop when it's played with
   if (hopTime > 0 && hopTime < 0.4) {
     y -= Math.sin((hopTime / 0.4) * Math.PI) * emoji.size * 0.18;
@@ -828,7 +871,7 @@ function drawBig(emoji, t) {
   if (wetTime > 0.2 && wetTime < 1) {
     rotation += 0.3 * Math.sin(wetTime * 45) * (1 - wetTime);
     if (Math.random() < 0.4) {
-      sparkle(x, y, "#8fd8ff", 1);
+      sparkle(x, y, BIT.drop, 1);
     }
   }
   if (emoji.adjective) {
@@ -1037,10 +1080,22 @@ function down(event) {
     document.getElementById("overlay").className = "hidden";
     initAudio();
   }
-  const emoji = bigAt(x, y); // a tap on an emoji plays with it and picks it up; anywhere else pops a new one
+  // A tap on an emoji plays with it and picks it up; a tap on small food takes a bite, and on a small
+  // ball bounces it. Anywhere else pops a new one.
+  const emoji = bigAt(x, y);
+  const small = emoji ? null : smallAt(x, y);
   if (emoji) {
     play(emoji);
     grab(touch, emoji);
+  } else if (small && EDIBLE.has(small.index)) {
+    small.batch = newestBatch; // it stays, as a big one does (see renew())
+    takeBite(small);
+    small.life = Math.max(small.life, performance.now() / 1000 - small.born + 2);
+    sound(biteVoice(small), stepAt(small.y), BITE_LOUD * 2, panAt(small.x), 0);
+  } else if (small) {
+    small.batch = newestBatch;
+    bounceAway(small);
+    sound("boing", stepAt(small.y), 0.6, panAt(small.x), 0);
   } else {
     tapAt(x, y, false);
   }

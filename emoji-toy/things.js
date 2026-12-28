@@ -23,17 +23,29 @@ addVoice("horn", 0.9, (output, frequency, t) => {
   tone(filter, "sawtooth", 110, t, 0.05, 0.7, 0.25);
   tone(filter, "sawtooth", 138, t, 0.05, 0.5, 0.25);
 });
-function roadMark(emoji, rails) {
-  // the road or the track, drawn just ahead
-  const x = emoji.x + emoji.direction * emoji.size * 0.5;
-  const y = emoji.y + emoji.size * 0.45;
-  if (rails) {
-    [-1, 1].forEach((side) => {
-      dot(x, y + side * shortSide * 0.012, 0, 0, 2.5, shortSide * 0.005, "#c8c8c8");
-    });
-  } else {
-    dot(x, y, 0, 0, 2.5, shortSide * 0.007, "#ffffff");
-  }
+function roadMark(emoji) {
+  // the track, laid just ahead as 🛤️
+  dot(
+    emoji.x + emoji.direction * emoji.size * 0.5,
+    emoji.y + emoji.size * 0.45,
+    0,
+    0,
+    2.5,
+    shortSide * 0.018,
+    BIT.track
+  );
+}
+// A little puff of 💨 left behind something on wheels, going the way of emoji.direction.
+function dustBehind(emoji) {
+  dot(
+    emoji.x - emoji.direction * emoji.size * 0.45,
+    emoji.y + emoji.size * 0.38,
+    -emoji.direction * shortSide * 0.08,
+    -shortSide * 0.04,
+    0.7,
+    shortSide * 0.011,
+    BIT.dust
+  );
 }
 function turnBack(emoji) {
   emoji.direction = -emoji.direction;
@@ -88,7 +100,7 @@ act("road", "🚗 🚕 🚙 🚌 🚎 🚐 🚑 🚒 🚓 🚚 🚛 🚜 🛻 �
         emoji.lift = Math.abs(Math.sin(modeTime * 14)) * emoji.size * 0.012;
         emoji.x += emoji.direction * shortSide * 0.28 * emoji.fast * dt;
         if (counts(emoji, Math.floor(modeTime / 0.12)) && emoji.count % 2) {
-          roadMark(emoji, false);
+          dustBehind(emoji);
         }
         if (!emoji.lit && modeTime > 0.8) {
           // a traffic light up ahead
@@ -177,8 +189,8 @@ act("rail", "🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚊 🚝 🚞 🚋", {
     emoji.face = emoji.direction;
     emoji.lift = Math.abs(Math.sin(modeTime * 14)) * emoji.size * 0.01;
     emoji.x += emoji.direction * shortSide * 0.22 * dt;
-    if (counts(emoji, Math.floor(modeTime / 0.1))) {
-      roadMark(emoji, true);
+    if (counts(emoji, Math.floor(modeTime / 0.25))) {
+      roadMark(emoji);
     }
     if (Math.floor(modeTime / 1.6) !== emoji.chuff) {
       emoji.chuff = Math.floor(modeTime / 1.6);
@@ -216,8 +228,8 @@ act("boat", "⛵ 🛶 🚤 🛳! ⛴! 🛥! 🚢", {
         -emoji.direction * shortSide * 0.05,
         rand(-0.02, 0.02) * shortSide,
         1,
-        shortSide * 0.008,
-        "#c8ecff"
+        shortSide * 0.012,
+        BIT.wave
       );
     }
     if (counts(emoji, Math.floor(modeTime / 3.5))) {
@@ -237,6 +249,20 @@ addVoice("whirr", 0.8, (output, frequency, t) => {
 });
 // Kinds: plane, rocket, copter, balloon, chute, default.
 // Its own fields: diagonal.
+// Now and then a little ☁️ goes by something rising (up 1) or falling (up -1), the other way.
+function cloudBy(emoji, dt, up) {
+  if (Math.random() < dt * 1.2) {
+    dot(
+      emoji.x + rand(-0.6, 0.6) * emoji.size,
+      emoji.y - up * emoji.size * 0.3,
+      0,
+      up * shortSide * 0.12,
+      1.4,
+      shortSide * 0.016,
+      BIT.cloud
+    );
+  }
+}
 act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
   voice: "whoosh",
   start(emoji) {
@@ -282,7 +308,7 @@ act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
         }
         emoji.scaleX = emoji.direction > 0 ? 1 : -1;
         if (Math.random() < 0.5) {
-          dot(emoji.x - emoji.direction * emoji.size * 0.3, emoji.y, 0, 0, 1.2, shortSide * 0.012, "#ffffff");
+          dot(emoji.x - emoji.direction * emoji.size * 0.3, emoji.y, 0, 0, 1.2, shortSide * 0.012, BIT.cloud);
         }
         if (counts(emoji, Math.floor(modeTime / 2.5))) {
           say(emoji, "whoosh", 0.4);
@@ -304,7 +330,7 @@ act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
               shortSide * 0.2,
               0.6,
               shortSide * rand(0.008, 0.016),
-              pick(["#ffe07a", "#ff9a3a", "#ffffff"])
+              pick([BIT.fire, BIT.fire, BIT.cloud])
             );
           }
         } else {
@@ -334,6 +360,7 @@ act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
       }
       case "balloon": // floats up, swaying on its string, and pops into confetti at the top
         emoji.y -= shortSide * 0.07 * dt;
+        cloudBy(emoji, dt, 1);
         emoji.dx = Math.sin(t * 1.5 + emoji.born) * shortSide * 0.04;
         emoji.rotation = 0.1 * Math.sin(t * 1.5 + emoji.born);
         if (emoji.y < emoji.size * 0.6 && once(emoji, "pop")) {
@@ -344,6 +371,7 @@ act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
         break;
       case "chute": // drifting gently down, swinging side to side
         emoji.y += shortSide * 0.06 * dt;
+        cloudBy(emoji, dt, -1);
         emoji.rotation = 0.25 * Math.sin(t * 1.4);
         emoji.dx = Math.sin(t * 1.4) * shortSide * 0.05;
         if (emoji.y > H - emoji.size * 0.6) {
@@ -588,7 +616,7 @@ act("weather", "☀! 🌞 🌝 ☁! ⛅ ⛈! 🌤! 🌥! 🌦! 🌧! 🌨! 🌩!
       case "umbrella": // twirls; rain from any cloud opens it
         emoji.rotation = 0.15 * Math.sin(t * 2);
         if (counts(emoji, Math.floor(modeTime / 2.5))) {
-          sparkle(emoji.x, emoji.y - emoji.size * 0.4, "#c8ecff", 4);
+          sparkle(emoji.x, emoji.y - emoji.size * 0.4, BIT.drop, 4);
         }
         break;
       case "warm":
@@ -707,9 +735,11 @@ addVoice("slurp", 0.5, (output, frequency, t) => {
   cry(output, "sine", t, 0.35, 0.4, [pitch * 0.7, pitch * 1.3]);
   hiss(output, t, 0.1, 0.15, "bandpass", 1200);
 });
+const DRINKS = /🍼|🥛|☕|🫖|🍵|🫗|🥤|🧋|🧃|🧉/;
 // Modes: hello, eat, gone.
 // Moves on: hello → eat (after 0.8 s); eat → gone.
-// Its own fields: drink, bites, guest.
+// It gets smaller through left, which drawBig() draws, so a child's bites (see takeBite()) count too.
+// Its own fields: drink, guest.
 act(
   "food",
   "🍇 🍈 🍉 🍊 🍋 🍋~🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍒 🍓 🫐 🥝 🍅 🫒 🥥 🥑 🥔 🥕 🌽 🌶! 🫑 " +
@@ -720,14 +750,12 @@ act(
     voice: "pluck",
     front: true,
     start(emoji) {
-      emoji.drink = /🍼|🥛|☕|🫖|🍵|🫗|🥤|🧋|🧃|🧉/.test(plain(ALL[emoji.index].glyph));
-      emoji.bites = 1;
+      emoji.drink = DRINKS.test(plain(ALL[emoji.index].glyph));
+      emoji.left = 1;
     },
     step(emoji, modeTime, dt, t) {
       let guest = emoji.guest;
       let place;
-      emoji.scaleY = emoji.bites;
-      emoji.scaleX = emoji.scaleY;
       switch (emoji.mode) {
         case "hello": // a bounce, and someone hungry is on the way
           emoji.lift = Math.abs(Math.sin(modeTime * 8)) * emoji.size * 0.08 * Math.max(0, 1 - modeTime);
@@ -735,7 +763,7 @@ act(
             place = spot(emoji, 0.35, 0.5);
             guest = bring(
               emoji,
-              pick(["🐭", "🐰", "🐿️", "🐦", "🐻", "🐹", "🐶", "🐱"]),
+              pick(["🐭", "🐰", "🐿️", "🐦", "🐻", "🐹"]), // not a dog or a cat: some food is bad for them
               place.x,
               place.y,
               shortSide * 0.08
@@ -755,7 +783,7 @@ act(
             break;
           }
           if (modeTime > 1 && counts(emoji, Math.floor(modeTime / 0.5))) {
-            emoji.bites -= 0.12;
+            emoji.left -= 0.12;
             poke(emoji);
             if (there(guest)) {
               guest.rotation = 0.2 * (emoji.count % 2 ? 1 : -1);
@@ -763,7 +791,7 @@ act(
             say(emoji, emoji.drink ? "slurp" : "crunch", 0.45);
             sparkle(emoji.x, emoji.y, "#fff4d0", 3);
           }
-          if (emoji.bites < 0.3) {
+          if (emoji.left < 0.3) {
             if (there(guest)) {
               puff(guest, pick(["😋", "💕"]), 1);
               poke(guest);
@@ -773,7 +801,7 @@ act(
           }
           break;
         case "gone": // all done
-          emoji.bites = Math.max(0.05, emoji.bites - dt * 0.4);
+          emoji.left = Math.max(0.05, emoji.left - dt * 0.4);
           // off it goes
           if (modeTime > 1) {
             emoji.life = Math.min(emoji.life, t - emoji.born);
@@ -906,10 +934,52 @@ act("cooking", "🥚 🍳 🥘 🍲 🫕 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇
   },
 });
 
+// ---- A child takes a bite ----
+// A tap on food that people eat, big or small, takes one bite, as munch() does: it gets smaller with a
+// crunch (a slurp for a drink) and a few crumbs, until it's gone. An animal can still eat the rest.
+const EDIBLE = new Set(
+  ACTS.food.items.concat(ACTS.cooking.items).filter((i) => {
+    return plain(ALL[i].glyph) !== "🧂";
+  })
+);
+function biteVoice(thing) {
+  return DRINKS.test(plain(ALL[thing.index].glyph)) ? "slurp" : "crunch";
+}
+function takeBite(thing) {
+  const t = clock();
+  thing.left = (thing.left ?? 1) - BITE_SIZE;
+  sparkle(thing.x, thing.y, "#fff4d0", 3);
+  if (thing.left >= 0.15) {
+    return;
+  }
+  // all gone
+  thing.left = 0;
+  if (bigs.indexOf(thing) >= 0) {
+    thing.left = 0.05;
+    thing.life = Math.min(thing.life, t - thing.born);
+  }
+  puff(thing, "😋", 1);
+}
+// The small emoji at this spot that a tap plays with, food or a ball, if any, the one drawn last first.
+// One that's already fading away doesn't count.
+function smallAt(x, y) {
+  for (let k = smalls.length - 1; k >= 0; k--) {
+    const small = smalls[k];
+    const reach = small.size * 0.5 * (small.left ?? 1);
+    const playable = EDIBLE.has(small.index) || BALLS.has(small.index);
+    const distance = Math.hypot(small.x - x, small.y - (small.lift || 0) - y); // from where it's drawn
+    if (playable && !small.show && !small.leaveAt && small.left !== 0 && distance < reach) {
+      return small;
+    }
+  }
+  return null;
+}
+
 // ---- Faces: watch whatever's newest, laugh when bumped, and doze off when it's quiet ----
 // Modes: hello, watch, laugh, doze.
 // Moves on: hello/watch → laugh, doze; laugh → watch (after 1.4 s); doze → watch.
-// Its own fields: cat.
+// A sleepy face (😴 😪 🥱) dozes off as soon as it has looked about, and wakes only when it's played with.
+// Its own fields: cat, sleepyFace.
 act(
   "face",
   "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 🫫 😉 😊 😇 🥰 😍 🤩 😘 😗 ☺! 😚 😙 🥲 😋 😛 " +
@@ -923,6 +993,7 @@ act(
     start(emoji) {
       emoji.self = emoji.index;
       emoji.cat = /😺|😸|😹|😻|😼|😽|🙀|😿|😾/.test(ALL[emoji.index].glyph);
+      emoji.sleepyFace = SLEEPERS.has(emoji.index);
     },
     step(emoji, modeTime, dt, t) {
       const newest = bigs[bigs.length - 1];
@@ -939,10 +1010,12 @@ act(
             emoji.rotation = clamp((newest.x - emoji.x) / shortSide, -1, 1) * 0.15;
             emoji.lift = clamp((emoji.y - newest.y) / shortSide, -1, 1) * emoji.size * 0.04;
           }
-          emoji.y -= shortSide * 0.02 * dt;
+          if (!emoji.sleepyFace) {
+            emoji.y -= shortSide * 0.02 * dt; // a sleepy one stays where it is, even awake
+          }
           if (t - hit < 0.2 && t - hit >= 0) {
             does(emoji, "laugh");
-          } else if (quiet && modeTime > 3) {
+          } else if ((quiet && modeTime > 3) || (emoji.sleepyFace && modeTime > 0.6)) {
             does(emoji, "doze");
           }
           break;
@@ -958,7 +1031,12 @@ act(
           }
           break;
         case "doze": // a yawn, then fast asleep
-          swapTo(emoji, modeTime < 1.2 ? "🥱" : "😴");
+          emoji.asleep = true;
+          if (emoji.sleepyFace) {
+            emoji.index = emoji.self;
+          } else {
+            swapTo(emoji, modeTime < 1.2 ? "🥱" : "😴");
+          }
           emoji.rotation = modeTime < 1.2 ? 0 : 0.15 * Math.min(1, modeTime - 1.2);
           if (once(emoji, "yawn")) {
             sound("yawn", 4, 0.4 * emoji.loud, panAt(emoji.x), 0, true);
@@ -966,8 +1044,10 @@ act(
           if (modeTime > 1.2 && counts(emoji, Math.floor(modeTime / 1.4))) {
             puff(emoji, "💤", 1);
           }
-          if (!quiet || (t - hit < 0.2 && t - hit >= 0)) {
-            swapTo(emoji, emoji.cat ? "😸" : "😃");
+          if ((!quiet && !emoji.sleepyFace) || (t - hit < 0.2 && t - hit >= 0)) {
+            if (!emoji.sleepyFace) {
+              swapTo(emoji, emoji.cat ? "😸" : "😃");
+            }
             poke(emoji);
             does(emoji, "watch");
           }
@@ -976,6 +1056,51 @@ act(
     },
   }
 );
+
+// ---- A hole: little animals pop up out of it, peek about and pop back in ----
+// The hole stays where it is. Each one comes up from behind it (small emoji are drawn behind big ones),
+// looks one way and the other, and drops back down; then the next one comes up.
+const BURROWERS = ["🐰", "🐹", "🐿️", "🐭", "🦔", "🦫"];
+const PEEK_TIME = 2.2; // seconds one is out, from popping up to dropping back in
+function stepPeeker(peeker, t) {
+  const hole = peeker.owner;
+  const age = t - peeker.born;
+  const up = Math.min(1, age / 0.3, Math.max(0, (PEEK_TIME - age) / 0.3)); // 0 down in the hole, 1 right up
+  peeker.x = hole.x;
+  peeker.y = hole.y + hole.size * 0.12;
+  peeker.lift = up * hole.size * 0.32;
+  peeker.scaleY = 0.6 + 0.4 * up;
+  peeker.scaleX = 1;
+  if (age > 0.6 && age < 1.6 && Math.floor((age - 0.6) / 0.5) % 2 === 0) {
+    peeker.scaleX = -1; // this way, then that way
+  }
+  peeker.rotation = 0.12 * Math.sin(age * 9) * up;
+  return age < PEEK_TIME && !hole.end && !hole.gone;
+}
+// Modes: hello, wait (a new one starts as each animal pops up).
+// Its own fields: peeker.
+act("hole", "🕳!", {
+  voice: "pop",
+  front: true,
+  step(emoji, modeTime) {
+    // a moment after it pops, then a moment after each one has gone back in
+    if (modeTime < (emoji.mode === "hello" ? 0.6 : PEEK_TIME + 0.7)) {
+      return;
+    }
+    // the next one pops up
+    const i = emojiIndex(pick(BURROWERS));
+    if (i < 0) {
+      return;
+    }
+    emoji.peeker = ownedThing(emoji, i, emoji.x, emoji.y, emoji.size * 0.6);
+    emoji.peeker.step = stepPeeker;
+    emoji.peeker.life = PEEK_TIME;
+    say(emoji, "pop", 0.4);
+    sound(actOf[i] ? actOf[i].voice : "squeak", stepAt(emoji.y) + 2, 0.35 * emoji.loud, panAt(emoji.x), 0.25, true);
+    poke(emoji);
+    does(emoji, "wait");
+  },
+});
 
 // ---- Hearts: float up, pull the other hearts in to make one big heart, then burst ----
 // Modes: hello, float, burst.
@@ -1099,15 +1224,18 @@ addVoice("shaker", 0.2, (output, frequency, t) => {
 addVoice("bongo", 0.3, (output, frequency, t) => {
   tone(output, "sine", 220 + (frequency % 3) * 40, t, 0.002, 0.8, 0.06, [1.3, 1, 0.03]);
 });
+// Music things that don't play along still sound like music when they're tapped, not like a wood block.
+const MUSIC_THINGS = new Set("🎼 🎵 🎶 🎙 🎚 🎛 🎤".split(" ").flatMap((glyph) => versionsOf[bare(glyph)] || []));
 const BEAT = 0.32;
 const SONG = [0, 2, 4, 2, 4, 5, 4, -1, 2, 4, 5, 7, 5, 4, 2, -1]; // one tune they all know
-// Its own fields: sound, drums, beat.
+// Each has its own voice, so a tap or a poke plays that instrument's sound at once.
+// Its own fields: drums, beat.
 act("music", "🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉 📯 🎧 📻 🔔", {
   voice: "kalimba",
   front: true,
   start(emoji) {
     const glyph = plain(ALL[emoji.index].glyph);
-    emoji.sound = {
+    emoji.voice = {
       "🎷": "sax",
       "🎺": "brass",
       "🪊": "brass",
@@ -1136,12 +1264,12 @@ act("music", "🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉 �
     if (beat !== emoji.beat) {
       emoji.beat = beat;
       if (emoji.drums) {
-        if (beat % 2 === 0 || emoji.sound === "shaker") {
-          sound(emoji.sound, beat % 4 ? 2 : 0, 0.45 * emoji.loud, panAt(emoji.x), 0, true);
+        if (beat % 2 === 0 || emoji.voice === "shaker") {
+          sound(emoji.voice, beat % 4 ? 2 : 0, 0.45 * emoji.loud, panAt(emoji.x), 0, true);
         }
       } else if (SONG[beat % SONG.length] >= 0) {
         sound(
-          emoji.sound,
+          emoji.voice,
           SONG[beat % SONG.length] + (emoji.y < H / 2 ? 2 : 0),
           0.4 * emoji.loud,
           panAt(emoji.x),
@@ -1159,10 +1287,32 @@ act("music", "🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉 �
 
 // ---- Balls: bounce over from one emoji to the next; bats and sticks swing at a little ball ----
 // Kinds: ball, bat, goal, pins.
+// A tap on a ball sends it bouncing somewhere new (see bounceAway()), big or small.
 // Its own fields: last.
+const BALLS = new Set("⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎱".split(" ").flatMap((glyph) => versionsOf[bare(glyph)] || []));
+function bounceAway(ball) {
+  // a big ball bounces off as it does from one emoji to the next; a small one is tossed, as a dog's ball is
+  const place = spot(ball, 0.25, 0.5);
+  if (ball.act) {
+    ball.last = null;
+    ball.to = place;
+    does(ball, "bounce");
+  } else if (ball.owner) {
+    toss(ball, place.x, place.y, 0.8, 0.3, 10);
+  } else {
+    ball.vx = (place.x - ball.x) * 1.5;
+    ball.vy = -shortSide * 0.9;
+    ball.life = Math.max(ball.life, clock() - ball.born + 2);
+  }
+}
 act("ball", "⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥅 ⛳ 🎱", {
   voice: "boing",
   front: true,
+  tapped(emoji) {
+    if (emoji.kind === "ball") {
+      bounceAway(emoji);
+    }
+  },
   start(emoji) {
     const glyph = plain(ALL[emoji.index].glyph);
     if (/🏏|🏑|🏒|🥍|🏓|🏸/.test(glyph)) {
@@ -1284,17 +1434,17 @@ act("ball", "⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍
   },
 });
 
-// ---- Toys: a yo-yo, a kite, dice, stacking blocks, nesting dolls, a teddy and more ----
-// Kinds: yoyo, kite, dice, puzzle, teddy, pinata, dolls, blocks, disco, game, glow, default.
+// ---- Toys: a kite, dice, stacking blocks, nesting dolls, a teddy and more ----
+// A yo-yo has no act: it spins about like the other games (people can still bring one out).
+// Kinds: kite, dice, puzzle, teddy, pinata, dolls, blocks, disco, game, glow, default.
 // Its own fields: piece.
-act("toy", "🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎯 🎮 🕹! 🃏 🀄 🎴 ♠! ♥! ♦! ♣! ♟! 🔮 🪄 🧱 🪩", {
+act("toy", "🪁 🎲 🧩 🧸 🪅 🪆 🎯 🎮 🕹! 🃏 🀄 🎴 ♠! ♥! ♦! ♣! ♟! 🔮 🪄 🧱 🪩", {
   voice: "pop",
   front: true,
   start(emoji) {
     const glyph = plain(ALL[emoji.index].glyph);
     emoji.kind =
       {
-        "🪀": "yoyo",
         "🪁": "kite",
         "🎲": "dice",
         "🧩": "puzzle",
@@ -1312,30 +1462,10 @@ act("toy", "🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎯 🎮 🕹! 🃏 🀄 🎴 �
     emoji.y0 = emoji.y;
   },
   step(emoji, modeTime, dt, t) {
-    let cycle;
     let cycleTime;
     let angle;
     let piece;
     switch (emoji.kind) {
-      case "yoyo": // down on its string, and back up
-        cycle = (modeTime % 1.4) / 1.4;
-        emoji.lift = -Math.sin(cycle * Math.PI) * shortSide * 0.3;
-        emoji.rotation = modeTime * 12;
-        for (let n = 0; n < 4; n++) {
-          dot(
-            emoji.x,
-            emoji.y - emoji.size * 0.5 + (-emoji.lift * n) / 4 - shortSide * 0.1,
-            0,
-            0,
-            0.05,
-            shortSide * 0.004,
-            "#ffffff"
-          );
-        }
-        if (counts(emoji, Math.floor(modeTime / 1.4))) {
-          say(emoji, "whee", 0.3);
-        }
-        break;
       case "kite": // high up, tugging and swooping on its string
         emoji.y += (shortSide * 0.25 - emoji.y) * Math.min(1, dt);
         emoji.dx = Math.sin(t * 1.3) * shortSide * 0.1;
@@ -2089,7 +2219,7 @@ act("splash", "🌊 ⛲ 🫧 🐚 💧 🚿 🛁 🪣 🧼 🧽", {
         emoji.lift = -Math.abs(Math.sin(t * 3)) * emoji.size * 0.05;
         if (counts(emoji, Math.floor(modeTime / 0.8))) {
           say(emoji, "plop", 0.35);
-          sparkle(emoji.x, emoji.y + emoji.size * 0.4, "#8fd8ff", 4);
+          sparkle(emoji.x, emoji.y + emoji.size * 0.4, BIT.drop, 4);
         }
         break;
     }
@@ -2331,6 +2461,33 @@ const SHAPES = [
   ["🔸", "🔶", "🟠", "🟧"],
   ["🔹", "🔷", "🔵", "🟦"],
 ];
+// Simple sums: every number, the answer too, is 0 to 9. Nothing goes below 0, and division only comes
+// out whole, never by 0.
+const DIGITS = ["0️⃣", "1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"];
+const SIGNS = ["➕", "➖", "✖️", "➗"];
+function mathProblem(sign) {
+  let first;
+  let second;
+  let answer;
+  if (sign === "➕") {
+    first = randInt(0, 9);
+    second = randInt(0, 9 - first);
+    answer = first + second;
+  } else if (sign === "➖") {
+    first = randInt(0, 9);
+    second = randInt(0, first);
+    answer = first - second;
+  } else if (sign === "✖️") {
+    first = randInt(0, 9);
+    second = first ? randInt(0, Math.floor(9 / first)) : randInt(0, 9);
+    answer = first * second;
+  } else {
+    second = randInt(1, 9);
+    answer = randInt(0, Math.floor(9 / second));
+    first = second * answer;
+  }
+  return [DIGITS[first], sign, DIGITS[second], "🟰", DIGITS[answer]];
+}
 function tile(emoji, i, x, y, size) {
   // a letter, number or shape that stays as long as emoji does
   if (i === undefined || i < 0 || !drawable(i)) {
@@ -2338,12 +2495,15 @@ function tile(emoji, i, x, y, size) {
   }
   return ownedThing(emoji, i, x, y, size);
 }
-// Kinds: word, count, default.
-// Its own fields: tiles, word, letters, spellable.
+// Kinds: word, count, math, default.
+// ➕ ➖ ✖️ and ➗ show a sum of their own kind, one tile at a time, and 🟰 shows any kind.
+// A number counts up to itself: 4️⃣ counts 1 2 3 4, 🔟 counts to ten, 🔢 to four (it shows 1234), 0️⃣ has nothing
+// to count, and #️⃣ and *️⃣ count to any number.
+// Its own fields: tiles, word, letters, spellable, upTo, sign, problem.
 act(
   "signs",
   "🔠 🔡 🔤 🅰! 🆎 🅱! 🆑 🆒 🆓 ℹ! 🆔 Ⓜ! 🆕 🆖 🅾! 🆗 🅿! 🆙 🆚 #!⃣ *!⃣ 0!⃣ 1!⃣ " +
-    "2!⃣ 3!⃣ 4!⃣ 5!⃣ 6!⃣ 7!⃣ 8!⃣ 9!⃣ 🔟 🔢 🔣 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 " +
+    "2!⃣ 3!⃣ 4!⃣ 5!⃣ 6!⃣ 7!⃣ 8!⃣ 9!⃣ 🔟 🔢 ➕ ➖ ✖! ➗ 🟰 🔣 🔴 🟠 🟡 🟢 🔵 🟣 🟤 ⚫ ⚪ 🟥 🟧 🟨 🟩 " +
     "🟦 🟪 🟫 ⬛ ⬜ ◼! ◻! ◾ ◽ ▪! ▫! 🔶 🔷 🔸 🔹 💠 🔘 🔳 🔲",
   {
     voice: "bell",
@@ -2352,8 +2512,20 @@ act(
       const glyph = plain(ALL[emoji.index].glyph);
       if (/🔠|🔡|🔤|🅰|🆎|🅱|🆑|🆒|🆓|ℹ|🆔|Ⓜ|🆕|🆖|🅾|🆗|🅿|🆙|🆚/.test(glyph)) {
         emoji.kind = "word";
+      } else if (/➕|➖|✖|➗|🟰/.test(glyph)) {
+        emoji.kind = "math";
+        emoji.sign = { "➕": "➕", "➖": "➖", "✖": "✖️", "➗": "➗" }[glyph]; // 🟰 has none: any kind
       } else if (/\u20E3|🔟|🔢/.test(glyph)) {
         emoji.kind = "count";
+        if (/[0-9]/.test(glyph[0])) {
+          emoji.upTo = Number(glyph[0]);
+        } else if (glyph === "🔟") {
+          emoji.upTo = 10;
+        } else if (glyph === "🔢") {
+          emoji.upTo = 4;
+        } else {
+          emoji.upTo = randInt(1, 10);
+        }
       } else {
         emoji.kind = "shapes";
       }
@@ -2421,29 +2593,69 @@ act(
             emoji.count = 0;
           }
           break;
-        case "count": // one, two, three, four, five
+        case "math": // 2 ✖️ 3 🟰 6, one at a time, and a cheer
+          if (once(emoji, "pick")) {
+            emoji.problem = mathProblem(emoji.sign || pick(SIGNS));
+            emoji.y = clamp(emoji.y, shortSide * 0.25, H - shortSide * 0.35);
+          }
+          gap = Math.min(shortSide * 0.11, (W * 0.92) / 5);
+          x0 = clamp(emoji.x - 2 * gap, gap / 2, W - gap * 4.5);
+          step = Math.floor((modeTime - 0.6) / 0.6);
+          if (modeTime > 0.6 && step < 5 && counts(emoji, step)) {
+            const mathTile = tile(
+              emoji,
+              emojiIndex(emoji.problem[step]),
+              x0 + step * gap,
+              emoji.y + emoji.size * 0.7,
+              Math.min(shortSide * 0.1, gap * 0.95)
+            );
+            if (mathTile) {
+              poke(mathTile);
+              emoji.tiles.push(mathTile);
+            }
+            sound(step === 4 ? "glass" : "bell", 2 + step, 0.5 * emoji.loud, panAt(x0 + step * gap), 0, true);
+          }
+          if (modeTime > 0.9 + 5 * 0.6 && once(emoji, "cheer")) {
+            // that's right!
+            sound("fanfare", 5, 0.4 * emoji.loud, panAt(emoji.x), 0, true);
+            sparkle(emoji.x, emoji.y + emoji.size * 0.9, "#ffe07a", 10);
+            emoji.tiles.forEach((mathTile, k) => {
+              mathTile.pokeAt = t + k * 0.1;
+            });
+          }
+          if (modeTime > 7.5) {
+            emoji.tiles.forEach((mathTile) => {
+              mathTile.left = 0;
+            });
+            emoji.tiles = [];
+            emoji.done = {};
+            emoji.modeAt = clock();
+            emoji.count = 0;
+          }
+          break;
+        case "count": // one, two, three... up to the number itself
           step = Math.floor((modeTime - 0.5) / 0.5);
-          gap = shortSide * 0.11;
-          x0 = clamp(emoji.x - 2 * gap, gap, W - gap * 5);
-          if (modeTime > 0.5 && step < 5 && counts(emoji, step)) {
+          gap = Math.min(shortSide * 0.11, (W * 0.92) / Math.max(1, emoji.upTo)); // ten still fit across
+          x0 = clamp(emoji.x - ((emoji.upTo - 1) * gap) / 2, gap / 2, W - gap * (emoji.upTo - 0.5));
+          if (modeTime > 0.5 && step < emoji.upTo && counts(emoji, step)) {
             const numberTile = tile(
               emoji,
               emojiIndex(NUMBERS[step]),
               x0 + step * gap,
               emoji.y + emoji.size * 0.7,
-              shortSide * 0.09
+              Math.min(shortSide * 0.09, gap * 0.95)
             );
             if (numberTile) {
               numberTile.lift = shortSide * 0.05;
               poke(numberTile);
               emoji.tiles.push(numberTile);
             }
-            sound("kalimba", step * 2, 0.5 * emoji.loud, panAt(x0 + step * gap), 0, true);
+            sound("kalimba", step, 0.5 * emoji.loud, panAt(x0 + step * gap), 0, true);
           }
           emoji.tiles.forEach((letterTile, k) => {
             letterTile.lift = Math.abs(Math.sin(t * 6 + k * 0.7)) * shortSide * 0.03;
           });
-          if (modeTime > 5) {
+          if (modeTime > Math.max(5, emoji.upTo * 0.5 + 2.5)) {
             emoji.tiles.forEach((letterTile) => {
               letterTile.left = 0;
             });

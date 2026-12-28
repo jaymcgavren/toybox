@@ -331,7 +331,7 @@ act("farmer", "🧑~🌾 👨~🌾 👩~🌾", {
             shortSide * 0.3,
             0.5,
             shortSide * 0.007,
-            "#8fd8ff"
+            BIT.drop
           );
         }
         emoji.row.forEach((plant) => {
@@ -907,7 +907,7 @@ function stepPlane(plane, t, dt) {
     plane.rotation = plane.direction * (Math.PI / 4 - 0.1);
   }
   if (Math.random() < 0.4) {
-    dot(plane.x - plane.direction * plane.size * 0.4, plane.y, 0, 0, 1, shortSide * 0.012, "#ffffff");
+    dot(plane.x - plane.direction * plane.size * 0.4, plane.y, 0, 0, 1, shortSide * 0.012, BIT.cloud);
   }
   plane.scaleX = plane.direction > 0 ? 1 : -1;
   return age < plane.life && plane.x > -plane.size && plane.x < W + plane.size;
@@ -960,7 +960,7 @@ function stepRocket(rocket, t, dt) {
       shortSide * 0.2,
       0.6,
       shortSide * rand(0.008, 0.016),
-      pick(["#ffe07a", "#ff9a3a", "#ffffff"])
+      pick([BIT.fire, BIT.fire, BIT.cloud])
     );
   }
   return rocket.y > -rocket.size;
@@ -1146,6 +1146,7 @@ act("feeding", "🧑~🍼 👨~🍼 👩~🍼", {
         }
         break;
       case "hush": // still and quiet now
+        emoji.asleep = true;
         emoji.rotation = 0.04 * Math.sin(modeTime * 1.5);
         if (modeTime > 2.5) {
           does(emoji, "rock");
@@ -2137,6 +2138,7 @@ act("expecting", "🤰 🫃 🫄 🤱", {
         }
         break;
       case "rest": // quiet and cosy
+        emoji.asleep = true;
         if (once(emoji, "z")) {
           puff(emoji, pick(["💤", "🌙", "💕"]), 1);
         }
@@ -2799,7 +2801,7 @@ act("runner", "🏃 🏃~♂! 🏃~♀! 🏃~➡! 🏃~♀!~➡! 🏃~♂!~➡!"
             -shortSide * 0.04,
             0.4,
             shortSide * 0.008,
-            "#e8d2a6"
+            BIT.dust
           );
         }
         obstacle = others(emoji).filter((x) => {
@@ -2963,16 +2965,8 @@ act("wheelchair", "🧑~🦼 🧑~🦼~➡! 👨~🦼 👨~🦼~➡! 👩~🦼 �
         emoji.face = emoji.direction;
         emoji.x += emoji.direction * shortSide * 0.3 * dt;
         emoji.rotation = 0.02 * Math.sin(modeTime * 10);
-        if (counts(emoji, Math.floor(modeTime / 0.15))) {
-          dot(
-            emoji.x - emoji.direction * emoji.size * 0.35,
-            emoji.y + emoji.size * 0.42,
-            -emoji.direction * shortSide * 0.05,
-            0,
-            0.4,
-            shortSide * 0.006,
-            "#ffffff"
-          );
+        if (counts(emoji, Math.floor(modeTime / 0.15)) && emoji.count % 2) {
+          dustBehind(emoji);
         }
         if (atEdge(emoji, emoji.direction) || modeTime > 3.5) {
           does(emoji, "spin");
@@ -3172,6 +3166,9 @@ act("rider", "🏇 🚴 🚴~♂! 🚴~♀! 🚵 🚵~♂! 🚵~♀!", {
           }
         }
         emoji.x += emoji.direction * shortSide * (emoji.horse ? 0.5 : 0.4) * dt;
+        if (!emoji.horse && Math.random() < dt * 3) {
+          dustBehind(emoji); // a bike kicks up a little dust
+        }
         if (atEdge(emoji, emoji.direction)) {
           does(emoji, "turn");
         }
@@ -3191,10 +3188,11 @@ act("rider", "🏇 🚴 🚴~♂! 🚴~♀! 🚵 🚵~♂! 🚵~♀!", {
 });
 
 // ---- Snow sports: zigzags down the slope in a spray of snow, or jumps and spins ----
+// A skier, a snowboarder, and a sled, skis or a skate by themselves, all leaving a trail of ❄️.
 // Modes: hello, ski, jump.
 // Moves on: hello/ski → jump; jump → ski (on getting there).
 // Its own fields: board.
-act("snow", "⛷! 🏂", {
+act("snow", "⛷! 🏂 🛷 🎿 ⛸!", {
   voice: "swish",
   start(emoji) {
     emoji.board = Array.from(ALL[emoji.index].glyph)[0] === "🏂";
@@ -3213,15 +3211,15 @@ act("snow", "⛷! 🏂", {
         emoji.x += Math.cos(modeTime * 2.2) * shortSide * 0.3 * dt;
         emoji.y += shortSide * 0.12 * dt;
         emoji.rotation = -0.25 * wave;
-        if (counts(emoji, Math.floor(modeTime / 0.05))) {
+        if (counts(emoji, Math.floor(modeTime / 0.1))) {
           dot(
             emoji.x,
             emoji.y + emoji.size * 0.4,
             -emoji.face * shortSide * 0.1,
             -shortSide * 0.08,
-            0.5,
-            shortSide * 0.009,
-            "#ffffff"
+            0.6,
+            shortSide * 0.011,
+            BIT.snow
           );
         }
         if (emoji.board && modeTime > 2.5) {
@@ -3235,7 +3233,7 @@ act("snow", "⛷! 🏂", {
           say(emoji, "whee", 0.5);
         }
         if (leap(emoji, emoji.to.x, emoji.to.y, modeTime, 0.8, 0.3)) {
-          sparkle(emoji.x, emoji.y + emoji.size * 0.4, "#ffffff", 10);
+          sparkle(emoji.x, emoji.y + emoji.size * 0.4, BIT.snow, 10);
           say(emoji, "swish", 0.5);
           does(emoji, "ski");
         }
@@ -3352,7 +3350,7 @@ act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! �
               -shortSide * 0.1,
               0.6,
               shortSide * 0.009,
-              "#c8ecff"
+              BIT.wave
             );
           }
         } else if (emoji.kind === "row") {
@@ -3362,7 +3360,7 @@ act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! �
           emoji.rotation = 0.06 * Math.sin(cycle * TAU);
           if (counts(emoji, Math.floor(modeTime / 0.9))) {
             say(emoji, "splash", 0.3);
-            sparkle(emoji.x, emoji.y + emoji.size * 0.35, "#a8e4ff", 4);
+            sparkle(emoji.x, emoji.y + emoji.size * 0.35, BIT.wave, 4);
           }
         } else {
           // stroke, stroke, splash
@@ -3371,7 +3369,7 @@ act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! �
           emoji.rotation = 0.08 * Math.sin(modeTime * 5);
           if (counts(emoji, Math.floor(modeTime / 0.6))) {
             const sparkleX = emoji.x + emoji.direction * emoji.size * 0.3;
-            sparkle(sparkleX, emoji.y, "#a8e4ff", 5);
+            sparkle(sparkleX, emoji.y, BIT.wave, 5);
             if (emoji.count % 2) {
               say(emoji, "splash", 0.3);
             }
@@ -3398,7 +3396,7 @@ act("water", "🏄 🏄~♂! 🏄~♀! 🚣 🚣~♂! 🚣~♀! 🏊 🏊~♂! �
         emoji.rotation = -emoji.face * 0.2;
         if (modeTime > 1 && once(emoji, "plop")) {
           if (there(emoji.ball)) {
-            sparkle(emoji.ball.x, emoji.ball.y, "#a8e4ff", 8);
+            sparkle(emoji.ball.x, emoji.ball.y, BIT.drop, 8);
             emoji.ball.left = 0;
           }
           say(emoji, "splash", 0.5);
@@ -3518,8 +3516,8 @@ act("gym", "🏋! 🏋!~♂! 🏋!~♀! 🤸 🤸~♂! 🤸~♀!", {
           if (counts(emoji, Math.floor(modeTime / 2))) {
             say(emoji, "stomp", 0.4);
           }
-          if (cycle > 0.33 && cycle < 0.36 && once(emoji, `star${Math.floor(modeTime / 2)}`)) {
-            sparkle(emoji.x, emoji.y - emoji.size * 0.5, "#ffe07a", 8);
+          if (cycle > 0.33 && cycle < 0.36 && once(emoji, `sweat${Math.floor(modeTime / 2)}`)) {
+            sparkle(emoji.x, emoji.y - emoji.size * 0.5, BIT.sweat, 6); // phew
           }
           if (modeTime > 6) {
             does(emoji, "rest");
@@ -3595,6 +3593,7 @@ act("rest", "🧘 🧘~♂! 🧘~♀! 🛀 🛌", {
       }
     } else {
       // snore... snore...
+      emoji.asleep = true;
       emoji.scaleY = 1 + 0.04 * Math.sin(t * 2);
       if (counts(emoji, Math.floor(modeTime / 1.8))) {
         say(emoji, "snore", 0.35);

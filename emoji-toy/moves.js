@@ -765,6 +765,10 @@ function hold(emoji, t, step) {
   emoji.held = { at: t, x: emoji.x, y: emoji.y, count: emoji.count, step };
   emoji.count = 0;
 }
+function stayPut() {
+  // a hold that lasts as long as the emoji does
+  return false;
+}
 function letGo(emoji) {
   // back to its own moves, from where it is now
   const held = emoji.held;
@@ -802,9 +806,10 @@ const HUNGRY_FOOD = { meat: ["🍖", "🍗"], fish: ["🍤", "🍣"], plants: ["
 function foodFor(emoji) {
   let best = null;
   let bestDistance = shortSide * 0.7;
+  const meatEater = ADJECTIVE_MEAT.has(emoji.index); // brings its own, so a dog never eats a 🍫
   smalls.forEach((small) => {
     // a bit of food floating nearby
-    if (small.gone || small.step || small.show || small.heldBy || !ADJECTIVE_FOOD.has(small.index)) {
+    if (meatEater || small.gone || small.step || small.show || small.heldBy || !ADJECTIVE_FOOD.has(small.index)) {
       return;
     }
     const distance = Math.hypot(small.x - emoji.x, small.y - emoji.y);
@@ -817,7 +822,7 @@ function foodFor(emoji) {
     // it's ours now, and stays put
     best.owner = emoji;
     best.step = stepThing;
-    best.left = 1;
+    best.left = best.left ?? 1; // a child may have had a bite already
     best.lift = 0;
     best.toss = null;
     best.vy = 0;
@@ -1041,11 +1046,13 @@ const ADJECTIVES = {
     },
   },
   sleepy: {
-    // half as fast, nodding off, with 💤 floating up
-    speed: 0.5,
+    // nods off where it is, with 💤 floating up; its own moves and acts wait
     pitch: -2,
     fits(KINDS) {
       return but(all(KINDS.animals, KINDS.people, KINDS.faces), "😴 🛌 💩");
+    },
+    start(emoji) {
+      hold(emoji, clock(), stayPut);
     },
     step(emoji, modeTime, dt, t) {
       const scale = sizeOf(emoji);
@@ -1624,7 +1631,7 @@ function adjectiveFits(i) {
   return adjectiveOf[i] || [];
 }
 function adjectiveFor(i) {
-  // one adjective that suits it, or none
-  const list = adjectiveFits(i);
+  // one adjective that suits it, or none; a sleeper (see SLEEPERS) just sleeps
+  const list = SLEEPERS.has(i) ? [] : adjectiveFits(i);
   return list.length ? ADJECTIVES[pick(list)] : null;
 }

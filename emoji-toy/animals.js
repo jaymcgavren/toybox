@@ -226,6 +226,7 @@ act("cat", "🐱 🐈 🐈~⬛", {
           trot(emoji, modeTime, 9, 0.05);
           break;
         }
+        emoji.asleep = true;
         emoji.scaleX = 1.05 + 0.03 * Math.sin(modeTime * 3);
         emoji.scaleY = 0.92 + 0.04 * Math.sin(modeTime * 3);
         if (counts(emoji, Math.floor(modeTime / 1.3))) {
@@ -565,8 +566,8 @@ act("duck", "🦆", {
             -emoji.face * shortSide * 0.05,
             rand(-0.02, 0.05) * shortSide,
             0.8,
-            shortSide * 0.007,
-            "#a8e4ff"
+            shortSide * 0.011,
+            BIT.wave
           );
         }
         if (go(emoji, emoji.to.x, emoji.to.y, 0.33, dt)) {
@@ -682,7 +683,7 @@ act("frog", "🐸", {
           break;
         }
         say(emoji, "plop", 0.7);
-        sparkle(emoji.x, emoji.y + emoji.size * 0.4, "#a8e4ff", 8);
+        sparkle(emoji.x, emoji.y + emoji.size * 0.4, BIT.drop, 8);
         if (there(emoji.pad)) {
           poke(emoji.pad);
         }
@@ -732,7 +733,7 @@ function stepDrop(drop, t, dt) {
     return other !== drop.owner && !other.end && Math.hypot(other.x - drop.x, other.y - drop.y) < other.size * 0.45;
   })[0];
   if (hit) {
-    sparkle(drop.x, drop.y, "#8fd8ff", 3);
+    sparkle(drop.x, drop.y, BIT.drop, 3);
     if (!(t - hit.wetAt < 2)) {
       hit.wetAt = t;
       sound("splash", stepAt(hit.y), 0.5 * drop.owner.loud, panAt(hit.x), 0, true);
@@ -1577,6 +1578,7 @@ act("sheep", "🐑 🐏", {
         }
         break;
       case "doze":
+        emoji.asleep = true;
         emoji.rotation = -emoji.face * 0.12 * Math.min(1, modeTime);
         emoji.scaleY = 0.96 + 0.03 * Math.sin(modeTime * 3);
         if (modeTime > 2.2) {
@@ -1655,6 +1657,7 @@ act("lion", "🦁", {
         }
         break;
       case "rest":
+        emoji.asleep = true;
         emoji.scaleY = 0.94 + 0.02 * Math.sin(modeTime * 2.5);
         if (modeTime > 1.8) {
           does(emoji, "strut");
@@ -1810,7 +1813,7 @@ act("penguin", "🐧", {
             rand(-0.05, 0.05) * shortSide,
             0.6,
             shortSide * 0.008,
-            "#e4f7ff"
+            BIT.snow
           );
         }
         others(emoji).forEach((other) => {
@@ -1996,7 +1999,7 @@ act("dolphin", "🐬", {
           break;
         }
         say(emoji, "splash", 0.7);
-        sparkle(emoji.x, emoji.y + emoji.size * 0.2, "#8fd8ff", 14);
+        sparkle(emoji.x, emoji.y + emoji.size * 0.2, BIT.drop, 14);
         emoji.leaps++;
         if (emoji.leaps % 2) {
           does(emoji, "dive");
@@ -2460,7 +2463,7 @@ act("raccoon", "🦝", {
         emoji.dx = Math.sin(modeTime * 30) * emoji.size * 0.04;
         emoji.rotation = 0.06 * Math.sin(modeTime * 15);
         if (there(pool) && counts(emoji, Math.floor(modeTime / 0.25))) {
-          sparkle(pool.x, pool.y - pool.size * 0.3, "#8fd8ff", 3);
+          sparkle(pool.x, pool.y - pool.size * 0.3, BIT.drop, 3);
           if (emoji.count % 2) {
             say(emoji, "splash", 0.35);
           }
@@ -2553,7 +2556,7 @@ act("bigcat", "🐯 🐅 🐆", {
             -shortSide * 0.05,
             0.5,
             shortSide * 0.01,
-            "#e8d2a6"
+            BIT.dust
           );
         }
         let targetX;
@@ -2568,6 +2571,7 @@ act("bigcat", "🐯 🐅 🐆", {
         break;
       }
       case "nap":
+        emoji.asleep = true;
         emoji.scaleX = 1.05 + 0.03 * Math.sin(modeTime * 3);
         emoji.scaleY = 0.9 + 0.03 * Math.sin(modeTime * 3);
         if (counts(emoji, Math.floor(modeTime / 1.4))) {
@@ -2764,6 +2768,7 @@ act("camel", "🐪 🐫", {
         }
         break;
       case "kneel": // folds down, chews, and gets up again
+        emoji.asleep = true;
         fade = Math.min(1, modeTime / 0.6, Math.max(0, (3.4 - modeTime) / 0.6));
         emoji.scaleY = 1 - 0.14 * fade;
         emoji.lift = -emoji.size * 0.04 * fade;
@@ -2890,7 +2895,7 @@ act("giraffe", "🦒", {
         emoji.scaleY = 1 - 0.2 * fade;
         emoji.rotation = emoji.face * 0.35 * fade;
         if (modeTime > 0.6 && counts(emoji, Math.floor((modeTime - 0.6) / 0.5))) {
-          sparkle(emoji.x + emoji.face * emoji.size * 0.4, emoji.y + emoji.size * 0.4, "#8fd8ff", 3);
+          sparkle(emoji.x + emoji.face * emoji.size * 0.4, emoji.y + emoji.size * 0.4, BIT.drop, 3);
           say(emoji, "plop", 0.3);
         }
         if (modeTime > 2.6) {
@@ -3109,6 +3114,7 @@ act("hamster", "🐹", {
         }
         break;
       case "doze": // a round, full, sleepy hamster
+        emoji.asleep = true;
         emoji.scaleY = 0.94 + 0.03 * Math.sin(modeTime * 3);
         if (counts(emoji, Math.floor(modeTime / 1.4))) {
           puff(emoji, "💤", 1);
@@ -3277,7 +3283,7 @@ act("beaver", "🦫", {
         emoji.rotation = -emoji.face * 0.25 * Math.sin(clamp(modeTime / 0.4, 0, 1) * Math.PI);
         if (modeTime > 0.2 && counts(emoji, 0)) {
           say(emoji, "splash", 0.7);
-          sparkle(emoji.x - emoji.face * emoji.size * 0.4, emoji.y + emoji.size * 0.35, "#8fd8ff", 10);
+          sparkle(emoji.x - emoji.face * emoji.size * 0.4, emoji.y + emoji.size * 0.35, BIT.drop, 10);
           others(emoji).forEach((other) => {
             if (Math.hypot(other.x - emoji.x, other.y - emoji.y) < shortSide * 0.5) {
               other.joltAt = t;
@@ -3421,6 +3427,7 @@ act("bear", "🐻", {
         });
         break;
       case "nap":
+        emoji.asleep = true;
         emoji.scaleY = 0.93 + 0.03 * Math.sin(modeTime * 2.4);
         if (counts(emoji, Math.floor(modeTime / 1.6))) {
           say(emoji, "snore", 0.5);
@@ -3496,7 +3503,7 @@ act("polarbear", "🐻~❄!", {
           go(emoji, flake.x, flake.y + emoji.size * 0.5, 0.45, dt);
           if (Math.hypot(flake.x - emoji.x, flake.y - (emoji.y - emoji.size * 0.3)) < emoji.size * 0.4) {
             flake.caught = true;
-            sparkle(flake.x, flake.y, "#ffffff", 8);
+            sparkle(flake.x, flake.y, BIT.snow, 8);
             say(emoji, "glass", 0.4);
             poke(emoji);
           }
@@ -3518,7 +3525,7 @@ act("polarbear", "🐻~❄!", {
             rand(-0.05, 0.05) * shortSide,
             0.6,
             shortSide * 0.009,
-            "#ffffff"
+            BIT.snow
           );
         }
         if (modeTime > 2) {
@@ -3579,6 +3586,7 @@ act("koala", "🐨", {
         }
         break;
       case "doze":
+        emoji.asleep = true;
         emoji.x += (tree.x + side * tree.size * 0.22 - emoji.x) * Math.min(1, dt * 5);
         emoji.rotation = -side * 0.28;
         emoji.scaleY = 0.96 + 0.03 * Math.sin(modeTime * 2);
@@ -3692,6 +3700,7 @@ act("sloth", "🦥", {
         }
         break;
       case "yawn": // a slow blink, a slow yawn, a slow wave
+        emoji.asleep = true;
         swell = Math.sin(clamp(modeTime / 2.4, 0, 1) * Math.PI);
         emoji.scaleY = 1 + 0.1 * swell;
         emoji.rotation = 0.3 * Math.sin(modeTime * 1.5) * swell;
@@ -4150,8 +4159,8 @@ act("swan", "🦢", {
             -emoji.face * shortSide * 0.04,
             0,
             1.2,
-            shortSide * 0.008,
-            "#c8ecff"
+            shortSide * 0.012,
+            BIT.wave
           );
         }
         wander(emoji, dt, 0.1, 0.2, 0.4);
@@ -4852,61 +4861,28 @@ act("jellyfish", "🪼", {
   },
 });
 
-// ---- Crab: scuttles sideways, snips its claws, and builds a sandcastle ----
+// ---- Crab: scuttles sideways and snips its claws ----
 addVoice("snip", 0.3, (output, frequency, t) => {
   [0, 0.1].forEach((delay) => {
     tone(output, "square", near(frequency, 2400), t + delay, 0.001, 0.15, 0.01);
   });
 });
-// Modes: hello, scuttle, build, snip, dance.
-// Moves on: hello/scuttle → snip (after 2 s); build → dance; snip/dance → scuttle (after 2.5 s).
-// Its own fields: castle.
+// Modes: hello, scuttle, snip.
+// Moves on: hello/scuttle → snip (after 2 s); snip → scuttle (after 2.5 s).
 act("crab", "🦀", {
   voice: "snip",
   front: true,
-  start(emoji) {
-    const place = spot(emoji, 0.2, 0.35);
-    emoji.castle = bring(emoji, "🏰", place.x, place.y, shortSide * 0.14);
-    if (emoji.castle) {
-      emoji.castle.left = 0.15;
-    }
-  },
   step(emoji, modeTime, dt) {
-    const castle = emoji.castle;
     switch (emoji.mode) {
       case "hello":
       case "scuttle": // sideways, quick little legs
         emoji.rotation = 0.08 * Math.sin(modeTime * 30);
-        if (!there(castle)) {
-          emoji.x += Math.sin(modeTime * 1.5) * shortSide * 0.3 * dt;
-          if (modeTime > 2) {
-            does(emoji, "snip");
-          }
-          break;
-        }
-        if (go(emoji, castle.x + sideOf(emoji, castle) * shortSide * 0.12, castle.y, 0.35, dt) || castle.left >= 1) {
-          does(emoji, castle.left >= 1 ? "dance" : "build");
+        emoji.x += Math.sin(modeTime * 1.5) * shortSide * 0.3 * dt;
+        if (modeTime > 2) {
+          does(emoji, "snip");
         }
         break;
-      case "build": // a scoop of sand at a time
-        emoji.rotation = 0.15 * Math.sin(modeTime * 12);
-        if (counts(emoji, Math.floor(modeTime / 0.3))) {
-          sparkle(castle.x, castle.y + castle.size * 0.3, "#f0d890", 4);
-          if (there(castle)) {
-            castle.left = Math.min(1, castle.left + 0.085);
-            poke(castle);
-          }
-          if (emoji.count % 3 === 0) {
-            say(emoji, "snip", 0.4);
-          }
-        }
-        if (!there(castle) || castle.left >= 1) {
-          sound("fanfare", 4, 0.4 * emoji.loud, panAt(emoji.x), 0, true);
-          does(emoji, "dance");
-        }
-        break;
-      case "snip":
-      case "dance": // a happy sideways dance
+      case "snip": // a happy sideways dance, claws snipping
         emoji.scaleX = 1 + 0.08 * Math.abs(Math.sin(modeTime * 14));
         emoji.x += Math.sin(modeTime * 5) * shortSide * 0.25 * dt;
         if (counts(emoji, Math.floor(modeTime / 0.6))) {
@@ -5001,7 +4977,7 @@ act("snail", "🐌", {
             0,
             2.5,
             shortSide * 0.006,
-            "#e0f0ff"
+            BIT.drop
           );
         }
         if (there(leaf)) {

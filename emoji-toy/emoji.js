@@ -106,8 +106,6 @@ const KEPT =
   "👩~👩~👧~👦 👩~👩~👦~👦 👩~👩~👧~👧 👨~👦 👨~👦~👦 👨~👧 👨~👧~👦 👨~👧~👧 👩~👦 👩~👦~👦 👩~👧 👩~👧~👦 " +
   "👩~👧~👧|" +
   "🗣! 👤 👥 🫂 👪 🧑~🧑~🧒 🧑~🧑~🧒~🧒 🧑~🧒 🧑~🧒~🧒 👣 🫆;" +
-  "component:v w x y z|" +
-  "🦰 🦱 🦳 🦲;" +
   "animals-nature:🐵 🐒 🦍 🦧 🐶 🐕 🦮 🐕~🦺 🐩 🦊 🦝 🐱 🐈 🐈~⬛ 🦁 🐯 🐅 🐆 🐴 🫎 🫏 🐎 🦄 🦓 🦌 🦬 🐮 🐂 🐃 🐄 " +
   "🐷 🐖 🐗 🐽 🐏 🐑 🐐 🐪 🐫 🦙 🦒 🐘 🦣 🦏 🦛 🐭 🐁 🐀 🐹 🐰 🐇 🐿! 🦫 🦔 🐻 🐻~❄! 🐨 🐼 🦥 🦦 🦨 🦘 🦡 🐾|" +
   "🦃 🐔 🐓 🐣 🐤 🐥 🐦 🐧 🕊! 🦅 🦆 🦢 🦉 🦤 🪶 🦩 🦚 🦜 🪽 🐦~⬛ 🪿 🐦~🔥|" +
@@ -242,6 +240,11 @@ function load(text) {
   });
 }
 load(KEPT);
+// A few emoji are only used as effects, like 💦 for sweat. They're in ALL, so they can be drawn, but in no
+// family, so they never pop by themselves.
+["💦"].forEach((glyph) => {
+  ALL.push({ glyph, family: 0 });
+});
 
 // Each group has a color, a way of moving and a voice. Now and then an
 // emoji moves one of its group's "more" ways instead (see MOVES); flags
@@ -260,13 +263,6 @@ const GROUPS = {
     move: "dance",
     voice: "kalimba",
     more: ["spring", "flip", "tumble", "peek"],
-  },
-  "component": {
-    background: [60, 44, 36],
-    dot: "#f0c090",
-    move: "float",
-    voice: "kalimba",
-    more: ["jelly", "teleport"],
   },
   "animals-nature": {
     background: [24, 74, 44],
