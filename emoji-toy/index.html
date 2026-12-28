@@ -436,6 +436,7 @@
       if (MOVES[o.move].start) MOVES[o.move].start(o, o.size);
     }
     if (o.adj) { o.life *= o.adj.speed || 1; if (o.adj.start) o.adj.start(o); }
+    lookAt(o, now);
     bigs.push(o);
     bgTo = g.bg;
     return o;
@@ -7164,6 +7165,19 @@
     return f.group === "people-body" || (f.group === "animals-nature" && first !== "\uD83D\uDC90" && first !== "\uD83C\uDF31");  // not 💐 or 🌱
   }
 
+  // ---- Looking at a newcomer ----
+  // When an emoji pops, the others of its group turn to see it and give
+  // a little hop, the nearest first.
+  function lookAt(o, t) {
+    bigs.forEach(function (b) {
+      if (b.end || b.g !== o.g || b.grab) return;
+      var dx = o.x - b.x, d = Math.hypot(dx, o.y - b.y);
+      b.lookAt = b.hopAt = t + 0.1 + d / S * 0.15;
+      b.lookDir = dx > 0 ? 1 : -1;
+      if (b.act && Math.abs(dx) > S * 0.02) b.face = b.lookDir;
+    });
+  }
+
   // ---- Bumping into each other ----
   // Moving o also moves the points its move or act goes by, so it carries
   // on from its new place instead of springing back.
@@ -7480,6 +7494,8 @@
     }
     if (o.adj) { x += o.ax; y += o.ay; rot += o.ar; sc *= o.as; alpha *= o.aa; }
     rot += o.whirl || 0;  // spun by a bump or a throw
+    var lk = t - o.lookAt;  // leaning toward a newcomer
+    if (lk > 0 && lk < 0.8) rot += o.lookDir * 0.25 * Math.sin(lk / 0.8 * Math.PI);
     sc *= o.puff || 1;  // blown up
     drawEmoji(o.i, x, y, o.size, sc, rot, alpha, sx, sy, skew);
     if (mv && mv.draw) mv.draw(o, x, y, sc, alpha);
