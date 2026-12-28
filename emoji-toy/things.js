@@ -1,4 +1,8 @@
 // emoji-toy: Things that act like themselves: vehicles, weather, plants, food, toys, letters and more.
+//
+// Contents, in order: Road vehicles; Trains; Boats; Things that fly; Weather; Plants; Food; Cooking;
+// Faces; Hearts; Instruments; Balls; Toys; Night sky; Tools; Lights; Parties; Water; Dress-up; Clocks;
+// Letters, numbers, shapes and flags.
 "use strict";
 
 // ==================================================================

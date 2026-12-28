@@ -1,5 +1,9 @@
 // emoji-toy: Playing with what's there, moving and drawing everything, the main loop and the input.
 // This file starts it all, so it loads last.
+//
+// Contents, in order: Playing with what's there; Looking at a newcomer; Bumping into each other;
+// Carried by a finger, and thrown; Blown up like a balloon; Twins merge; Resting hands; Moving;
+// Drawing; The main loop; Input.
 "use strict";
 
 // ==================================================================

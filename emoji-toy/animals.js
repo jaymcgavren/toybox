@@ -1,4 +1,11 @@
 // emoji-toy: Animals that act like themselves, one after another.
+//
+// Contents, in order: Dog; Cat; Rabbit; Chicken; Duck; Frog; Elephant; Bee; Mouse; Monkey; Horse; Cow;
+// Pig; Sheep; Lion; Bird; Penguin; Fish; Dolphin; Turtle; Butterfly; Gorilla; Fox; Raccoon; Tiger and
+// leopard; Donkey; Deer and moose; Camel; Llama; Giraffe; Rhino; Hippo; Hamster; Squirrel; Beaver;
+// Hedgehog; Bear; Polar bear; Koala; Panda; Sloth; Otter; Skunk; Kangaroo; Turkey; Chick; Eagle; Swan;
+// Owl; Flamingo; Peacock; Parrot; Goose; Lizard; Dinosaur; Whale; Seal; Octopus and squid; Jellyfish;
+// Crab; Shrimp and lobster; Snail; Caterpillar; Ant; Ladybug; Cricket.
 "use strict";
 
 // ---- Dog: fetches a ball or a bone, again and again ----

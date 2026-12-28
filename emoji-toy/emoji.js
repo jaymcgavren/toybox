@@ -1,5 +1,8 @@
 // emoji-toy: The emoji themselves: the list, which ones the device can draw, the deck they are dealt
 // from, and their pictures.
+//
+// Contents, in order: Reading the list; Can this device draw it?; The deck; Pictures of the emoji,
+// drawn once and kept.
 "use strict";
 
 // ==================================================================

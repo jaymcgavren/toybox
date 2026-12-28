@@ -1,5 +1,8 @@
 // emoji-toy: What every act shares: how an act is set up and takes turns, modes, steps, walking, food,
 // the things it brings, and following in a line.
+//
+// Contents, in order: Setting up an act, its turns and modes; Doing something once per step, mode or
+// while; Food; The things animals bring; Following in a line.
 "use strict";
 
 // ==================================================================

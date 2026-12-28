@@ -1,4 +1,12 @@
 // emoji-toy: People who act like themselves, one after another.
+//
+// Contents, in order: Visiting and strolling; Doctor; Student; Teacher; Judge; Farmer; Cook; Mechanic;
+// Factory worker; Office worker; Scientist; Singer; Artist; Pilot; Astronaut; Firefighter; Feeding a
+// baby; Police officer; Detective; Guard; Ninja; Builder; Baby; Child; People get hungry too;
+// Grown-up; Grandparent; People with a gesture; Royals; Wedding; Expecting and nursing; Angel; Santa;
+// Superhero; Wizard; Fairy; Mermaid; Elf; Genie; Spa and hair; Walking; Runner; Kneeling; White cane;
+// Wheelchair; Dancers; Climber; Riding; Snow sports; Golf; On the water; Ball play; Gym; Resting;
+// Together; A hug that squeezes tight, and a head that chatters away.
 "use strict";
 
 // ==================================================================
