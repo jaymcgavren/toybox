@@ -10855,6 +10855,9 @@
     emoji.direction = -emoji.direction;
     emoji.face = emoji.direction;
   }
+  // Modes: hello, drive, stop.
+  // Moves on: hello/drive → stop; stop → drive (after 1.6 s).
+  // Its own fields: lights, lit, light.
   act("road", "🚗 🚕 🚙 🚌 🚎 🚐 🚑 🚒 🚓 🚚 🚛 🚜 🛻 🏎! 🏍! 🛵 🛺 🚲 🛴 🛹 🛼 🚘 🚖 🚍 🚔", {
     voice: "toot",
     front: "🚘🚖🚍🚔",
@@ -10943,6 +10946,7 @@
       }
     },
   });
+  // Its own fields: chuff.
   act("rail", "🚂 🚃 🚄 🚅 🚆 🚇 🚈 🚊 🚝 🚞 🚋", {
     voice: "choo",
     start(emoji) {
@@ -11045,6 +11049,8 @@
       hiss(output, t + k * 0.07, 0.02, 0.35, "lowpass", 600);
     }
   });
+  // Kinds: plane, rocket, copter, balloon, chute, default.
+  // Its own fields: diagonal.
   act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
     voice: "whoosh",
     start(emoji) {
@@ -11252,6 +11258,8 @@
       small.owner = emoji;
     }
   }
+  // Kinds: sun, rain, snow, cloud, wind, spin, rainbow, umbrella, warm.
+  // Its own fields: tint, directionX.
   act("weather", "☀! 🌞 🌝 ☁! ⛅ ⛈! 🌤! 🌥! 🌦! 🌧! 🌨! 🌩! 🌫! 🌬! 🌀 🌈 ❄! ☃! ⛄ 🌂 ☂! ☔ ⛱! 🌡!", {
     voice: "glass",
     start(emoji) {
@@ -11408,6 +11416,9 @@
     swayDown(petal, t, dt, 0.1, 3, 7, 0.08, 1.5);
     return t - petal.born < petal.life && petal.y < H + petal.size;
   }
+  // Modes: hello, sway.
+  // Moves on: hello → sway (after 1.5 s).
+  // Its own fields: drop, wilted, nest.
   act("plant", "🌱 🪴 🌲 🌳 🌴 🌵 🌾 🌿 ☘! 🍀 🍁 🍂 🍃 🪹 🪺 🍄 🪾 💐 🌸 💮 🪷 🏵! 🌹 🥀 🌺 🌻 🌼 🌷 🪻", {
     voice: "kalimba",
     front: true,
@@ -11505,6 +11516,9 @@
     cry(output, "sine", t, 0.35, 0.4, [pitch * 0.7, pitch * 1.3]);
     hiss(output, t, 0.1, 0.15, "bandpass", 1200);
   });
+  // Modes: hello, eat, gone.
+  // Moves on: hello → eat (after 0.8 s); eat → gone.
+  // Its own fields: drink, bites, guest.
   act(
     "food",
     "🍇 🍈 🍉 🍊 🍋 🍋~🟩 🍌 🍍 🥭 🍎 🍏 🍐 🍒 🍓 🫐 🥝 🍅 🫒 🥥 🥑 🥔 🥕 🌽 🌶! 🫑 " +
@@ -11578,6 +11592,8 @@
   );
 
   // ---- Cooking: an egg into the pan, a bubbling pot, toast that pops up, popcorn ----
+  // Kinds: egg, fry, pot, toast, flip, pop.
+  // Its own fields: gap.
   act("cooking", "🥚 🍳 🥘 🍲 🫕 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇 🍕 🍿 🧈", {
     voice: "sizzle",
     front: true,
@@ -11698,6 +11714,9 @@
   });
 
   // ---- Faces: watch whatever's newest, laugh when bumped, and doze off when it's quiet ----
+  // Modes: hello, watch, laugh, doze.
+  // Moves on: hello/watch → laugh, doze; laugh → watch (after 1.4 s); doze → watch.
+  // Its own fields: cat.
   act(
     "face",
     "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 🫫 😉 😊 😇 🥰 😍 🤩 😘 😗 ☺! 😚 😙 🥲 😋 😛 " +
@@ -11766,6 +11785,9 @@
   );
 
   // ---- Hearts: float up, pull the other hearts in to make one big heart, then burst ----
+  // Modes: hello, float, burst.
+  // Moves on: hello/float → burst.
+  // Its own fields: grow, broken.
   act("heart", "💌 💘 💝 💖 💗 💓 💞 💕 💟 ❣! 💔 ❤!~🔥 ❤!~🩹 ❤! 🩷 🧡 💛 💚 💙 🩵 💜 🤎 🖤 🩶 🤍", {
     voice: "glass",
     front: true,
@@ -11885,6 +11907,7 @@
   });
   const BEAT = 0.32;
   const SONG = [0, 2, 4, 2, 4, 5, 4, -1, 2, 4, 5, 7, 5, 4, 2, -1]; // one tune they all know
+  // Its own fields: sound, drums, beat.
   act("music", "🎷 🎺 🪊 🪗 🎸 🎹 🎻 🪕 🥁 🪘 🪇 🪈 🪉 📯 🎧 📻 🔔", {
     voice: "kalimba",
     front: true,
@@ -11941,6 +11964,8 @@
   });
 
   // ---- Balls: bounce over from one emoji to the next; bats and sticks swing at a little ball ----
+  // Kinds: ball, bat, goal, pins.
+  // Its own fields: last.
   act("ball", "⚽ ⚾ 🥎 🏀 🏐 🏈 🏉 🎾 🥏 🎳 🏏 🏑 🏒 🥍 🏓 🏸 🥅 ⛳ 🎱", {
     voice: "boing",
     front: true,
@@ -12072,6 +12097,8 @@
   });
 
   // ---- Toys: a yo-yo, a kite, dice, stacking blocks, nesting dolls, a teddy and more ----
+  // Kinds: yoyo, kite, dice, puzzle, teddy, pinata, dolls, blocks, disco, game, glow, default.
+  // Its own fields: piece.
   act("toy", "🪀 🪁 🎲 🧩 🧸 🪅 🪆 🎯 🎮 🕹! 🃏 🀄 🎴 ♠! ♥! ♦! ♣! ♟! 🔮 🪄 🧱 🪩", {
     voice: "pop",
     front: true,
@@ -12300,6 +12327,8 @@
     small.scaleX = direction > 0 ? -1 : 1;
     sound("glass", 9, 0.35, 0, 0, true);
   }
+  // Kinds: moon, star, comet, default.
+  // Its own fields: phase, stars.
   act("sky", "🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘 🌙 🌚 🌛 🌜 ⭐ 🌟 🌠 🌌 ☄! 🪐", {
     voice: "glass",
     front: true,
@@ -12409,6 +12438,8 @@
   });
 
   // ---- Tools: a hammer taps a box together, a brush paints a stripe, gears turn, a magnet pulls ----
+  // Kinds: hammer, paint, gear, magnet, turn, saw, dig, default.
+  // Its own fields: color, box, turnDir.
   act("tool", "🔨 ⛏! ⚒! 🛠! 🪚 🔧 🪛 🔩 ⚙! 🗜! 🪝 🧰 🧲 🪜 🪏 🖌! 🖍! ✏! ✒! 🖋! 🖊! 📏 📐", {
     voice: "block",
     front: true,
@@ -12578,6 +12609,7 @@
   });
 
   // ---- Lights: candles and lanterns flicker, a flashlight sweeps its beam, fireworks burst ----
+  // Kinds: flicker, torch, fireworks, default.
   act("light", "🕯! 💡 🔦 🏮 🪔 🎆 🎇 🧨 ✨", {
     voice: "glass",
     front: true,
@@ -12665,6 +12697,8 @@
   });
 
   // ---- Parties: poppers and confetti burst; festival things sway and chime; prizes are handed out ----
+  // Kinds: pop, prize, chime, tree, default.
+  // Its own fields: winner.
   act("party", "🎉 🎊 🎁 🎀 🎃 🎄 🎋 🎍 🎎 🎏 🎐 🎑 🧧 🎗! 🎟! 🎫 🎖! 🏆 🏅 🥇 🥈 🥉", {
     voice: "pop",
     front: true,
@@ -12758,6 +12792,7 @@
   });
 
   // ---- Water: a wave rolls in and leaves shells behind, a fountain sprays, bubbles rise ----
+  // Kinds: wave, fountain, bubbles, shell, default.
   act("splash", "🌊 ⛲ 🫧 🐚 💧 🚿 🛁 🪣 🧼 🧽", {
     voice: "splash",
     front: true,
@@ -12888,6 +12923,8 @@
       })
     );
   }
+  // Kinds: hat, glasses, shoe, shine, default.
+  // Its own fields: wearing, on.
   act(
     "dressup",
     "👓 🕶! 🥽 👒 🎩 🧢 👑 ⛑! 🎓 👔 👕 👖 🧤 🧥 🧦 👗 👘 🥻 🩱 🩳 👚 🪭 👛 👜 👝 🛍! " +
@@ -12996,6 +13033,8 @@
   addVoice("tick", 0.15, (output, frequency, t) => {
     tone(output, "square", 2000, t, 0.001, 0.1, 0.006);
   });
+  // Kinds: face, tick, alarm, sand.
+  // Its own fields: hour.
   act("clock", "⌚ ⏰ ⏱! ⏲! 🕰! 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦 ⌛ ⏳", {
     voice: "tick",
     front: true,
@@ -13110,6 +13149,8 @@
     }
     return ownedThing(emoji, i, x, y, size);
   }
+  // Kinds: word, count, default.
+  // Its own fields: tiles, word, letters, spellable.
   act(
     "signs",
     "🔠 🔡 🔤 🅰! 🆎 🅱! 🆑 🆒 🆓 ℹ! 🆔 Ⓜ! 🆕 🆖 🅾! 🆗 🅿! 🆙 🆚 #!⃣ *!⃣ 0!⃣ 1!⃣ " +
