@@ -1862,6 +1862,10 @@
     const place = spot(emoji, 0.4, 0.65);
     toss(emoji.ball, place.x, place.y, 0.7, 0.25, 12);
   }
+  // Modes: hello, wag, fetch, back, chase, cuddle.
+  // Moves on: hello/wag → fetch; fetch → wag (on getting there), back (on getting there); back → wag; chase →
+  //   fetch; cuddle → fetch (after the cuddle).
+  // Its own fields: home.
   act("dog", "🐶 🐕 🦮 🐕~🦺 🐩", {
     voice: "woof",
     start(emoji) {
@@ -1987,6 +1991,10 @@
     }
     return modeTime > 2.8 || friend.end || friend.gone;
   }
+  // Modes: hello, stalk, pounce, sit, nap, run, cuddle.
+  // Moves on: hello → stalk (after 0.7 s); stalk → nap, pounce (after 1 s); pounce → sit; sit → stalk (after 0.9
+  //   s); run → stalk, cuddle (after 3.2 s); cuddle → stalk (after the cuddle).
+  // Its own fields: yarn, pounces.
   act("cat", "🐱 🐈 🐈~⬛", {
     voice: "meow",
     start(emoji) {
@@ -2101,6 +2109,9 @@
       emoji.carrots.push(bring(emoji, "🥕", place.x, place.y));
     }
   }
+  // Modes: hello, hops, nibble, joy.
+  // Moves on: hello → hops (after 0.5 s); hops → joy, nibble (on getting there); nibble → hops (once it has eaten);
+  //   joy → hops.
   act("rabbit", "🐰 🐇", {
     voice: "hop",
     start: bringCarrots,
@@ -2293,6 +2304,9 @@
     thing.rotation = 0;
     poke(thing);
   }
+  // Modes: hello, strut, lay.
+  // Moves on: hello → strut (after 0.4 s); strut → lay; lay → strut (after 1.4 s).
+  // Its own fields: eggs, rooster.
   act("chicken", "🐔 🐓", {
     voice: "cluck",
     start(emoji) {
@@ -2384,6 +2398,9 @@
       cry(filter, "sawtooth", t + delay, 0.15, 1.3, [pitch * 1.15, pitch * 1.05, pitch * 0.8]);
     });
   });
+  // Modes: hello, waddle, glide.
+  // Moves on: hello → waddle (after 0.5 s); waddle → glide (on getting there or after 3 s); glide → waddle (on
+  //   getting there).
   act("duck", "🦆", {
     voice: "quack",
     start(emoji) {
@@ -2473,6 +2490,9 @@
     tone(output, "sine", near(frequency, 420), t, 0.004, 0.7, 0.05, [1.3, 0.6, 0.09]);
     hiss(output, t, 0.03, 0.2, "bandpass", 1500);
   });
+  // Modes: hello, sit, leap.
+  // Moves on: hello/sit → leap; leap → sit.
+  // Its own fields: pads, croakAt, pad.
   act("frog", "🐸", {
     voice: "ribbit",
     start(emoji) {
@@ -2618,6 +2638,8 @@
     }
     return drop.y < H + drop.size && t - drop.born < 3;
   }
+  // Modes: hello, walk, spray.
+  // Moves on: hello → walk (after 0.8 s); walk → spray (after 3 s); spray → walk (after 1.5 s).
   act("elephant", "🐘 🦣", {
     voice: "trumpet",
     start(emoji) {
@@ -2723,6 +2745,8 @@
   function isFlower(emoji) {
     return FLOWERS.indexOf(ALL[emoji.index].glyph) >= 0;
   }
+  // Modes: hello, choose, fly, sip.
+  // Moves on: hello → choose (after 0.5 s); choose → fly; fly → choose; sip → choose (after 0.8 s).
   act("bee", "🐝", {
     voice: "buzz",
     start(emoji) {
@@ -2828,6 +2852,9 @@
     const place = spot(emoji, 0.3, 0.55);
     emoji.cheese = bring(emoji, "🧀", place.x, place.y, shortSide * 0.09);
   }
+  // Modes: hello, scurry, nibble, hide.
+  // Moves on: hello → scurry (after 0.4 s); scurry → nibble (on getting there); nibble → scurry; hide → scurry.
+  // Its own fields: cover.
   act("mouse", "🐭 🐁", {
     voice: "squeak",
     front: "🐭",
@@ -2936,6 +2963,9 @@
     });
   });
   let lastActor = null; // the animal that came last, for the monkey to copy
+  // Modes: hello, climb, swing, drop, eat, copy.
+  // Moves on: hello → climb (after 0.5 s); climb → swing (on getting there); swing → drop; drop → eat; eat → copy
+  //   (once it has eaten); copy → climb.
   act("monkey", "🐵 🐒", {
     voice: "oohah",
     front: "🐵",
@@ -3056,6 +3086,9 @@
     };
     does(emoji, "gallop");
   }
+  // Modes: hello, gallop, graze.
+  // Moves on: gallop → graze (on getting there).
+  // Its own fields: unicorn.
   act("horse", "🐴 🐎 🦄 🦓", {
     voice: "neigh",
     front: "🐴",
@@ -3145,6 +3178,9 @@
       }
     }
   }
+  // Modes: hello, amble, munch, moo.
+  // Moves on: hello → amble (after 0.6 s); amble → munch (on getting there); munch → moo (once it has eaten); moo →
+  //   amble (after 1.4 s).
   act("cow", "🐮 🐄 🐂 🐃 🦬", {
     voice: "moo",
     front: "🐮",
@@ -3213,6 +3249,10 @@
     hiss(output, t, 0.05, 0.5, "lowpass", 500);
     tone(output, "sine", near(frequency, 200), t, 0.006, 0.5, 0.05, [1.4, 0.7, 0.1]);
   });
+  // Modes: hello, trot, roll, snuffle, eat.
+  // Moves on: trot → snuffle (if that has gone), roll (on getting there); roll → snuffle (after 1.7 s); snuffle →
+  //   eat (on getting there); eat → snuffle.
+  // Its own fields: mud.
   act("pig", "🐷 🐖", {
     voice: "oink",
     front: "🐷",
@@ -3337,6 +3377,10 @@
     lfo.start(t);
     lfo.stop(t + 0.6);
   });
+  // Modes: hello, line, jump, count, doze.
+  // Moves on: hello → line (after 0.5 s); line → jump (on getting there); jump → count; count → doze; doze → line
+  //   (after 2.2 s).
+  // Its own fields: fence, lambs, jumped.
   act("sheep", "🐑 🐏", {
     voice: "baa",
     start(emoji) {
@@ -3445,6 +3489,9 @@
     cry(filter, "triangle", t, 1.1, 0.8, [pitch * 0.9, pitch * 1.3, pitch * 1.2, pitch * 0.8, pitch * 0.6]);
     hiss(output, t + 0.1, 0.35, 0.12, "bandpass", 700);
   });
+  // Modes: hello, strut, yawn, rest.
+  // Moves on: hello → strut (after 0.5 s); strut → yawn (after 3.5 s); yawn → rest (after 1.5 s); rest → strut
+  //   (after 1.8 s).
   act("lion", "🦁", {
     voice: "yawn",
     front: "🦁",
@@ -3527,6 +3574,9 @@
         return second.size - other.size;
       })[0];
   }
+  // Modes: hello, swoop, perch.
+  // Moves on: hello → swoop (after 0.4 s); swoop → swoop, perch; perch → swoop (after 4.5 s).
+  // Its own fields: swoops, perch.
   act("bird", "🐦 🐦~⬛ 🕊!", {
     voice: "tweet",
     start(emoji) {
@@ -3610,6 +3660,9 @@
     const pitch = near(frequency, 600);
     cry(output, "sine", t, 0.6, 0.4, [pitch * 0.8, pitch * 1.6, pitch * 1.4]);
   });
+  // Modes: hello, waddle, slide, stand.
+  // Moves on: hello/waddle → waddle (after 0.3 s), slide (after 2.4 s); slide → stand; stand → waddle (after 1 s).
+  // Its own fields: bumpedAt.
   act("penguin", "🐧", {
     voice: "squawk",
     front: "🐧",
@@ -3709,6 +3762,9 @@
       small.spin = 0;
     }
   }
+  // Modes: hello, swim, puff.
+  // Moves on: hello/swim → puff; puff → swim (after 1.6 s).
+  // Its own fields: blow, school.
   act("fish", "🐟 🐠 🐡", {
     voice: "blub",
     start(emoji) {
@@ -3797,6 +3853,9 @@
       tone(output, "square", near(frequency, 2400), t + 0.28 + k * 0.035, 0.001, 0.06, 0.008);
     }
   });
+  // Modes: hello, dive, leap, ball.
+  // Moves on: hello → dive (after 0.4 s); dive → leap (on getting there); leap → dive, ball; ball → dive.
+  // Its own fields: leaps.
   act("dolphin", "🐬", {
     voice: "eee",
     start(emoji) {
@@ -3869,6 +3928,9 @@
     cry(output, "sine", t, 0.7, 0.6, [pitch, pitch * 1.12, pitch * 1.05]);
     tone(output, "sine", pitch * 2, t, 0.05, 0.1, 0.2);
   });
+  // Modes: hello, fetch, plod, hide.
+  // Moves on: fetch → plod (if that has gone); plod → hide (after 4.5 s); hide → plod (after 1.9 s).
+  // Its own fields: rider.
   act("turtle", "🐢", {
     voice: "hum",
     start(emoji) {
@@ -3972,6 +4034,8 @@
         return thing;
       });
   }
+  // Modes: hello, choose, fly, rest, sip.
+  // Moves on: hello → choose (after 0.4 s); choose → fly; rest → choose; sip → choose (after 1.4 s).
   act("butterfly", "🦋", {
     voice: "flutter",
     start(emoji) {
@@ -4093,6 +4157,8 @@
     }
     return modeTime > 2.4;
   }
+  // Modes: hello, drum, fetch, eat, hug.
+  // Moves on: hello/drum → fetch (after 1.4 s); fetch → eat (on getting there); hug → drum (after the cuddle).
   act("ape", "🦍 🦧", {
     voice: "thump",
     start(emoji) {
@@ -4166,6 +4232,8 @@
     }
     emoji.pileAt = place;
   }
+  // Modes: hello, creep, dive, pop.
+  // Moves on: hello → creep (after 0.4 s); creep → dive (after 1 s); dive → pop; pop → creep (after 1.8 s).
   act("fox", "🦊", {
     voice: "yip",
     front: "🦊",
@@ -4235,6 +4303,10 @@
       tone(output, "triangle", near(frequency, 1400) * (1 + (k % 2) * 0.15), t + k * 0.05, 0.003, 0.4, 0.02);
     }
   });
+  // Modes: hello, fetch, carry, wash, eat, done.
+  // Moves on: hello → fetch (after 0.4 s); fetch → done (if that has gone), carry (on getting there); carry → wash
+  //   (on getting there); wash → eat (after 1.6 s); eat → done (once it has eaten); done → fetch (after 1 s).
+  // Its own fields: pool.
   act("raccoon", "🦝", {
     voice: "chitter",
     front: "🦝",
@@ -4310,6 +4382,10 @@
       hiss(output, t + delay, 0.04, 0.5, "lowpass", near(frequency, 600));
     });
   });
+  // Modes: hello, play, dash, nap.
+  // Moves on: hello → play (after 0.8 s); play → dash, play (on getting there); dash → nap (on getting there); nap
+  //   → hello (after 3 s).
+  // Its own fields: bats.
   act("bigcat", "🐯 🐅 🐆", {
     voice: "chuff",
     front: "🐯",
@@ -4401,6 +4477,9 @@
       cry(filter, "sawtooth", t + delay + 0.2, 0.22, 0.75, [pitch * 0.9, pitch * 0.8]);
     });
   });
+  // Modes: hello, walk, heehaw, fetch, eat.
+  // Moves on: hello/walk → heehaw (after 2.5 s); fetch → eat (on getting there); eat → walk (once it has eaten).
+  // Its own fields: basket.
   act("donkey", "🫏", {
     voice: "heehaw",
     start(emoji) {
@@ -4463,6 +4542,9 @@
   });
 
   // ---- Deer and moose: bound about on springy legs, then nibble leaves ----
+  // Modes: hello, bound, browse.
+  // Moves on: hello → bound (after 0.5 s); bound → bound, browse; browse → bound.
+  // Its own fields: bounds, leaves.
   act("deer", "🦌 🫎", {
     voice: "hop",
     start(emoji) {
@@ -4543,6 +4625,8 @@
     lfo.start(t);
     lfo.stop(t + 0.62);
   });
+  // Modes: hello, sway, kneel.
+  // Moves on: hello/sway → kneel (after 3.5 s); kneel → sway (after 3.4 s).
   act("camel", "🐪 🐫", {
     voice: "grumble",
     start(emoji) {
@@ -4583,6 +4667,8 @@
   });
 
   // ---- Llama: bounces straight up on the spot and hums, and the others hum back ----
+  // Modes: hello, walk, bounce, hum.
+  // Moves on: hello/walk → bounce (after 2 s); bounce → hum (after 1.8 s); hum → walk (after 1.6 s).
   act("llama", "🦙", {
     voice: "hum",
     step(emoji, modeTime, dt, t) {
@@ -4626,6 +4712,9 @@
   });
 
   // ---- Giraffe: stretches up to the treetops, and splays its legs to drink ----
+  // Modes: hello, walk, stretch, drink.
+  // Moves on: hello/walk → drink (after 3 s), stretch (on getting there); stretch → drink (after 3 s); drink →
+  //   walk.
   act("giraffe", "🦒", {
     voice: "hum",
     start(emoji) {
@@ -4705,6 +4794,9 @@
     hiss(output, t, 0.06, 0.6, "bandpass", 500);
     hiss(output, t + 0.12, 0.05, 0.5, "bandpass", 450);
   });
+  // Modes: hello, trot, snort.
+  // Moves on: hello/trot → snort (after 3 s); snort → trot (after 1.5 s).
+  // Its own fields: bird.
   act("rhino", "🦏", {
     voice: "snort",
     start(emoji) {
@@ -4769,6 +4861,10 @@
   });
 
   // ---- Hippo: wallows in a pond, blows bubbles, yawns and splashes the others ----
+  // Modes: hello, wade, wallow, yawn, splash.
+  // Moves on: wade → wallow (if that has gone or on getting there); wallow → yawn (after 3 s); yawn → splash (after
+  //   1.4 s); splash → wallow (after 1.2 s).
+  // Its own fields: pond.
   act("hippo", "🦛", {
     voice: "grumble",
     start(emoji) {
@@ -4849,6 +4945,9 @@
   });
 
   // ---- Hamster: stuffs its cheeks with nuts until they bulge, then dozes ----
+  // Modes: hello, gather, doze.
+  // Moves on: hello → gather (after 0.4 s); gather → doze, gather (on getting there); doze → hello (after 3.5 s).
+  // Its own fields: cheeks, nuts.
   act("hamster", "🐹", {
     voice: "squeak",
     front: "🐹",
@@ -4908,6 +5007,10 @@
   });
 
   // ---- Squirrel: carries acorns off one by one and buries them ----
+  // Modes: hello, fetch, hop, bury, sit.
+  // Moves on: hello → fetch (after 0.4 s); fetch → sit (if that has gone), hop (on getting there); hop → bury (on
+  //   getting there); bury → sit (after 1.2 s); sit → hello (after 1.2 s).
+  // Its own fields: acorn.
   act("squirrel", "🐿!", {
     voice: "chitter",
     step(emoji, modeTime, dt, t) {
@@ -4981,6 +5084,10 @@
   });
 
   // ---- Beaver: gnaws at a log, carries it off, and slaps its tail on the water ----
+  // Modes: hello, fetch, gnaw, carry, slap.
+  // Moves on: hello → fetch (after 0.4 s); fetch → slap, gnaw (on getting there); gnaw → carry (after 1.6 s); carry
+  //   → slap (on getting there); slap → fetch (after 1 s).
+  // Its own fields: log.
   act("beaver", "🦫", {
     voice: "chitter",
     start(emoji) {
@@ -5067,6 +5174,9 @@
   });
 
   // ---- Hedgehog: snuffles about for apples, then curls up and rolls along ----
+  // Modes: hello, snuffle, eat, curl.
+  // Moves on: hello → snuffle (after 0.3 s); snuffle → eat (on getting there); eat → curl (once it has eaten); curl
+  //   → hello (on getting there).
   act("hedgehog", "🦔", {
     voice: "squeak",
     start(emoji) {
@@ -5124,6 +5234,10 @@
     hiss(output, t, 0.2, 0.15, "lowpass", 500);
     cry(output, "sine", t + 0.65, 0.4, 0.3, [pitch * 1.6, pitch * 1.1]);
   });
+  // Modes: hello, amble, scratch, honey, nap.
+  // Moves on: amble → scratch (if that has gone or on getting there); scratch → honey (after 2.2 s); honey → nap
+  //   (if that has gone); nap → amble (after 4 s).
+  // Its own fields: honey.
   act("bear", "🐻", {
     voice: "snore",
     front: "🐻",
@@ -5215,6 +5329,9 @@
     }
     return t - flake.born < flake.life && flake.y < H + flake.size && !flake.caught;
   }
+  // Modes: hello, snow, slide.
+  // Moves on: hello → snow (after 0.4 s); snow → slide (after 5 s); slide → snow (after 2 s).
+  // Its own fields: flakes.
   act("polarbear", "🐻~❄!", {
     voice: "snore",
     front: true,
@@ -5294,6 +5411,8 @@
   });
 
   // ---- Koala: climbs a tree and hugs it, munches leaves, and nods off ----
+  // Modes: hello, climb, hug, doze.
+  // Moves on: hello/climb → hug (on getting there); hug → doze (after 3 s); doze → hug (after 3.5 s).
   act("koala", "🐨", {
     voice: "snore",
     front: "🐨",
@@ -5356,6 +5475,10 @@
   });
 
   // ---- Panda: sits and munches bamboo, then rolls head over heels ----
+  // Modes: hello, fetch, munch, roll.
+  // Moves on: hello → fetch (after 0.4 s); fetch → roll, munch (on getting there); munch → roll (once it has
+  //   eaten); roll → fetch.
+  // Its own fields: bamboo.
   act("panda", "🐼", {
     voice: "squeak",
     front: "🐼",
@@ -5419,6 +5542,8 @@
   });
 
   // ---- Sloth: hangs from the top edge and moves very, very slowly ----
+  // Modes: hello, climb, hang, yawn.
+  // Moves on: hello/climb → hang (on getting there); hang → yawn (after 4 s); yawn → hang (after 2.6 s).
   act("sloth", "🦥", {
     voice: "yawn",
     start(emoji) {
@@ -5465,6 +5590,9 @@
   });
 
   // ---- Otter: floats about juggling a shell, and holds hands with another otter ----
+  // Modes: hello, juggle, drift, hold.
+  // Moves on: hello → juggle (after 0.5 s); juggle → drift (after 5 s); drift → juggle (after 2.5 s); hold → drift.
+  // Its own fields: shell.
   act("otter", "🦦", {
     voice: "chitter",
     start(emoji) {
@@ -5542,6 +5670,8 @@
   });
 
   // ---- Skunk: tiptoes from flower to flower and has a good sniff ----
+  // Modes: hello, tiptoe, sniff.
+  // Moves on: hello → tiptoe (after 0.4 s); tiptoe → sniff (on getting there); sniff → tiptoe (after 1.5 s).
   act("skunk", "🦨", {
     voice: "twinkle",
     start(emoji) {
@@ -5594,6 +5724,9 @@
   });
 
   // ---- Kangaroo: bounces about in big hops, right over anyone in the way ----
+  // Modes: hello, stand, bounce.
+  // Moves on: hello/stand → bounce; bounce → bounce, stand.
+  // Its own fields: hops.
   act("kangaroo", "🦘", {
     voice: "boing",
     start(emoji) {
@@ -5667,6 +5800,8 @@
       cry(filter, "sawtooth", t + k * 0.06, 0.05, 1, [pitch * (1.2 - k * 0.04), pitch * 0.9]);
     }
   });
+  // Modes: hello, strut, fan.
+  // Moves on: hello/strut → fan (after 2.5 s); fan → strut (after 2 s).
   act("turkey", "🦃", {
     voice: "gobble",
     step(emoji, modeTime, dt, t) {
@@ -5710,6 +5845,9 @@
   });
 
   // ---- Chick: hatches out, peeps, and follows any hen, duck or goose about ----
+  // Modes: hello, look, follow, peck.
+  // Moves on: hello → look; look → follow, peck (after 0.8 s); follow → look; peck → look (if that has gone).
+  // Its own fields: corn, mum.
   act("chick", "🐣 🐤 🐥", {
     voice: "peep",
     front: "🐥 🐣",
@@ -5810,6 +5948,9 @@
     const pitch = near(frequency, 1500);
     cry(through(output, "lowpass", 3000), "sawtooth", t, 0.5, 0.25, [pitch * 1.1, pitch, pitch * 0.7]);
   });
+  // Modes: hello, soar, land.
+  // Moves on: hello → soar (after 0.4 s); soar → land (after 6 s); land → hello (after 5.5 s).
+  // Its own fields: startAngle, rock.
   act("eagle", "🦅", {
     voice: "kee",
     step(emoji, modeTime, dt, t) {
@@ -5870,6 +6011,8 @@
   });
 
   // ---- Swan: glides with ripples behind, and two swans bow to each other ----
+  // Modes: hello, glide, bow, preen.
+  // Moves on: hello/glide → bow, preen (after 4 s); bow → glide; preen → glide (after 1.2 s).
   act("swan", "🦢", {
     voice: "squawk",
     step(emoji, modeTime, dt, t) {
@@ -5943,6 +6086,8 @@
     cry(output, "sine", t, 0.25, 0.7, [pitch, pitch * 1.05, pitch * 0.95]);
     cry(output, "sine", t + 0.4, 0.45, 0.7, [pitch * 1.05, pitch * 1.1, pitch * 0.9]);
   });
+  // Modes: hello, look, hoot, fly.
+  // Moves on: hello/look → hoot (after 3 s); hoot → fly (after 1.6 s); fly → look (on getting there).
   act("owl", "🦉", {
     voice: "hoot",
     front: "🦉",
@@ -5986,6 +6131,8 @@
   });
 
   // ---- Flamingo: balances on one leg, dips for food, and marches in step ----
+  // Modes: hello, balance, dip, march.
+  // Moves on: hello/balance → dip (after 2.5 s); dip → march; march → balance.
   act("flamingo", "🦩", {
     voice: "squawk",
     step(emoji, modeTime, dt, t) {
@@ -6038,6 +6185,8 @@
     }
     hiss(output, t, 0.4, 0.08, "highpass", 4000);
   });
+  // Modes: hello, strut, show.
+  // Moves on: hello/strut → show (after 2.5 s); show → strut (after 2.6 s).
   act("peacock", "🦚", {
     voice: "shimmer",
     step(emoji, modeTime, dt, t) {
@@ -6082,6 +6231,9 @@
 
   // ---- Parrot: says back whatever it last heard, and bobs its head to it ----
   let lastSaid = null; // the last animal sound, for a parrot to copy
+  // Modes: hello, listen, copy, hop.
+  // Moves on: hello/listen → copy, hop (after 3 s); copy → listen (after 2 s); hop → listen (on getting there).
+  // Its own fields: heard, copy.
   act("parrot", "🦜", {
     voice: "tweet",
     start(emoji) {
@@ -6137,6 +6289,8 @@
       cry(filter, "sawtooth", t + delay, 0.14, 1.2, [pitch * 1.1, pitch * 1.2, pitch]);
     });
   });
+  // Modes: hello, waddle, flap, fly.
+  // Moves on: hello/waddle → flap (after 2 s); flap → fly (after 0.8 s); fly → waddle.
   act("goose", "🪿", {
     voice: "honk",
     start(emoji) {
@@ -6195,6 +6349,8 @@
   });
 
   // ---- Lizard: quick dashes, little push-ups, and a warm spot in the sun ----
+  // Modes: hello, dash, pushups, bask.
+  // Moves on: hello/dash → pushups (after 2.1 s); pushups → bask (after 1.4 s); bask → dash (after 3 s).
   act("lizard", "🦎", {
     voice: "chitter",
     step(emoji, modeTime, dt, t) {
@@ -6242,6 +6398,10 @@
     cry(through(output, "lowpass", 500), "sawtooth", t, 0.6, 0.6, [pitch, pitch * 1.3, pitch * 1.1]);
     tone(output, "sine", pitch * 2, t, 0.05, 0.3, 0.15);
   });
+  // Modes: hello, walk, reach, stomp, hop.
+  // Moves on: walk → reach (if that has gone or on getting there); reach → stomp (after 2.8 s); hop → stomp (after
+  //   1.5 s).
+  // Its own fields: long.
   act("dinosaur", "🦕 🦖", {
     voice: "rumble",
     start(emoji) {
@@ -6336,6 +6496,8 @@
     cry(output, "sine", t, 1.2, 0.6, [pitch, pitch * 1.5, pitch * 1.3]);
     cry(output, "sine", t + 1.1, 0.9, 0.5, [pitch * 1.2, pitch * 0.8, pitch * 0.9]);
   });
+  // Modes: hello, swim, sing, spout.
+  // Moves on: sing → spout (after 2.4 s); spout → swim (after 1.5 s).
   act("whale", "🐳 🐋 🫍", {
     voice: "song",
     start(emoji) {
@@ -6407,6 +6569,8 @@
       hiss(output, t + delay, 0.02, 0.8, "bandpass", 1600);
     });
   });
+  // Modes: hello, clap, balance, catch, flop.
+  // Moves on: balance → clap (if that has gone), catch (after 2.5 s); catch → clap; flop → clap (after 2 s).
   act("seal", "🦭", {
     voice: "arf",
     start(emoji) {
@@ -6481,6 +6645,9 @@
   });
 
   // ---- Octopus and squid: wiggle like jelly, and juggle three balls ----
+  // Modes: hello, juggle, swim.
+  // Moves on: hello → juggle (after 0.5 s); juggle → swim (after 5 s); swim → juggle (after 2.5 s).
+  // Its own fields: throwCount.
   act("octopus", "🐙 🦑", {
     voice: "blub",
     front: "🐙",
@@ -6534,6 +6701,7 @@
   });
 
   // ---- Jellyfish: pulses up, drifts slowly down, and glows ----
+  // Its own fields: chimeAt.
   act("jellyfish", "🪼", {
     voice: "glass",
     step(emoji, modeTime, dt, t) {
@@ -6572,6 +6740,9 @@
       tone(output, "square", near(frequency, 2400), t + delay, 0.001, 0.15, 0.01);
     });
   });
+  // Modes: hello, scuttle, build, snip, dance.
+  // Moves on: hello/scuttle → snip (after 2 s); build → dance; snip/dance → scuttle (after 2.5 s).
+  // Its own fields: castle.
   act("crab", "🦀", {
     voice: "snip",
     front: true,
@@ -6632,6 +6803,8 @@
   });
 
   // ---- Shrimp and lobster: flick themselves backwards, then curl and wave ----
+  // Modes: hello, rest, flick, wave.
+  // Moves on: hello/rest → flick (after 1 s); flick → wave (after 2.4 s); wave → rest (after 1.4 s).
   act("shrimp", "🦐 🦞", {
     voice: "plop",
     step(emoji, modeTime, dt, t) {
@@ -6675,6 +6848,10 @@
   });
 
   // ---- Snail: slides along slowly on a shiny trail, and tucks in when someone comes close ----
+  // Modes: hello, slide, nibble, tuck.
+  // Moves on: hello/slide → nibble (on getting there), slide; nibble → slide (once it has eaten); tuck → slide
+  //   (after 1.6 s).
+  // Its own fields: tuckAt.
   act("snail", "🐌", {
     voice: "plop",
     start(emoji) {
@@ -6739,6 +6916,8 @@
   });
 
   // ---- Caterpillar: inches along eating leaves, then turns into a butterfly ----
+  // Modes: hello, inch, eat, wrap.
+  // Moves on: hello/inch → eat (on getting there); wrap → hello, inch.
   act("caterpillar", "🐛", {
     voice: "crunch",
     start(emoji) {
@@ -6805,6 +6984,9 @@
   });
 
   // ---- Ant: leads a little line of ants, each carrying a crumb ----
+  // Modes: hello, march, rest.
+  // Moves on: hello/march → rest (after 4 s); rest → march (after 0.8 s).
+  // Its own fields: troop.
   act("ant", "🐜", {
     voice: "block",
     start(emoji) {
@@ -6860,6 +7042,8 @@
   });
 
   // ---- Ladybug: crawls about, then flies off to a leaf, or to a resting hand ----
+  // Modes: hello, crawl, fly, sit.
+  // Moves on: hello/crawl → fly (after 3 s); sit → crawl.
   act("ladybug", "🐞", {
     voice: "flutter",
     start(emoji) {
@@ -6925,6 +7109,8 @@
       tone(output, "square", near(frequency, 3200), t + k * 0.045, 0.002, 0.08, 0.012);
     }
   });
+  // Modes: hello, chirp, spring.
+  // Moves on: hello/chirp → spring (after 1.4 s); spring → chirp.
   act("cricket", "🦗", {
     voice: "cricket",
     start(emoji) {
