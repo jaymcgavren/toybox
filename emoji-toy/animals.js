@@ -4861,61 +4861,28 @@ act("jellyfish", "🪼", {
   },
 });
 
-// ---- Crab: scuttles sideways, snips its claws, and builds a sandcastle ----
+// ---- Crab: scuttles sideways and snips its claws ----
 addVoice("snip", 0.3, (output, frequency, t) => {
   [0, 0.1].forEach((delay) => {
     tone(output, "square", near(frequency, 2400), t + delay, 0.001, 0.15, 0.01);
   });
 });
-// Modes: hello, scuttle, build, snip, dance.
-// Moves on: hello/scuttle → snip (after 2 s); build → dance; snip/dance → scuttle (after 2.5 s).
-// Its own fields: castle.
+// Modes: hello, scuttle, snip.
+// Moves on: hello/scuttle → snip (after 2 s); snip → scuttle (after 2.5 s).
 act("crab", "🦀", {
   voice: "snip",
   front: true,
-  start(emoji) {
-    const place = spot(emoji, 0.2, 0.35);
-    emoji.castle = bring(emoji, "🏰", place.x, place.y, shortSide * 0.14);
-    if (emoji.castle) {
-      emoji.castle.left = 0.15;
-    }
-  },
   step(emoji, modeTime, dt) {
-    const castle = emoji.castle;
     switch (emoji.mode) {
       case "hello":
       case "scuttle": // sideways, quick little legs
         emoji.rotation = 0.08 * Math.sin(modeTime * 30);
-        if (!there(castle)) {
-          emoji.x += Math.sin(modeTime * 1.5) * shortSide * 0.3 * dt;
-          if (modeTime > 2) {
-            does(emoji, "snip");
-          }
-          break;
-        }
-        if (go(emoji, castle.x + sideOf(emoji, castle) * shortSide * 0.12, castle.y, 0.35, dt) || castle.left >= 1) {
-          does(emoji, castle.left >= 1 ? "dance" : "build");
+        emoji.x += Math.sin(modeTime * 1.5) * shortSide * 0.3 * dt;
+        if (modeTime > 2) {
+          does(emoji, "snip");
         }
         break;
-      case "build": // a scoop of sand at a time
-        emoji.rotation = 0.15 * Math.sin(modeTime * 12);
-        if (counts(emoji, Math.floor(modeTime / 0.3))) {
-          sparkle(castle.x, castle.y + castle.size * 0.3, "#f0d890", 4);
-          if (there(castle)) {
-            castle.left = Math.min(1, castle.left + 0.085);
-            poke(castle);
-          }
-          if (emoji.count % 3 === 0) {
-            say(emoji, "snip", 0.4);
-          }
-        }
-        if (!there(castle) || castle.left >= 1) {
-          sound("fanfare", 4, 0.4 * emoji.loud, panAt(emoji.x), 0, true);
-          does(emoji, "dance");
-        }
-        break;
-      case "snip":
-      case "dance": // a happy sideways dance
+      case "snip": // a happy sideways dance, claws snipping
         emoji.scaleX = 1 + 0.08 * Math.abs(Math.sin(modeTime * 14));
         emoji.x += Math.sin(modeTime * 5) * shortSide * 0.25 * dt;
         if (counts(emoji, Math.floor(modeTime / 0.6))) {
