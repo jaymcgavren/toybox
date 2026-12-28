@@ -816,13 +816,13 @@
       o.pounces = 0;
     },
     step: function (o, u, dt, t) {
-      var y = o.yarn, k;
+      var y = o.yarn, stretch, place, cat;
       if (o.leader && behind(o, t, dt)) return;  // in a lion's line
       if (o.mode !== "run" && o.mode !== "cuddle" && o.mode !== "hello" && meetDog(o)) return;
       switch (o.mode) {
         case "hello":  // a good stretch
-          k = Math.sin(clamp(u / 0.7, 0, 1) * Math.PI);
-          o.sx = 1 + 0.15 * k; o.sy = 1 - 0.12 * k;
+          stretch = Math.sin(clamp(u / 0.7, 0, 1) * Math.PI);
+          o.sx = 1 + 0.15 * stretch; o.sy = 1 - 0.12 * stretch;
           if (u > 0.7) does(o, "stalk");
           break;
         case "stalk":  // low and wiggling
@@ -836,7 +836,7 @@
           if (!leap(o, o.to.x, o.to.y, u, 0.4, 0.18)) break;
           o.pounces++;
           say(o, "hop", 0.6);
-          if (there(y)) { k = spot(o, 0.3, 0.5); toss(y, k.x, k.y, 1.1, 0.02, 14); }  // bats it away
+          if (there(y)) { place = spot(o, 0.3, 0.5); toss(y, place.x, place.y, 1.1, 0.02, 14); }  // bats it away
           does(o, "sit");
           break;
         case "sit":
@@ -844,10 +844,10 @@
           if (u > 0.9) does(o, "stalk");
           break;
         case "nap":  // beside another cat, if there is one
-          k = nearest(o, others(o, "cat"));
-          if (k && !go(o, k.x + (o.x < k.x ? -1 : 1) * o.size * 0.75, k.y, 0.3, dt)) { trot(o, u, 9, 0.05); break; }
+          cat = nearest(o, others(o, "cat"));
+          if (cat && !go(o, cat.x + (o.x < cat.x ? -1 : 1) * o.size * 0.75, cat.y, 0.3, dt)) { trot(o, u, 9, 0.05); break; }
           o.sx = 1.05 + 0.03 * Math.sin(u * 3); o.sy = 0.92 + 0.04 * Math.sin(u * 3);
-          if (counts(o, Math.floor(u / 1.3))) { say(o, "purr", 0.8); puff(o, k ? "💕" : "💤", 1); }
+          if (counts(o, Math.floor(u / 1.3))) { say(o, "purr", 0.8); puff(o, cat ? "💕" : "💤", 1); }
           break;
         case "run":
           trot(o, u, 16, 0.12);
@@ -873,7 +873,7 @@
     voice: "hop",
     start: bringCarrots,
     step: function (o, u, dt, t) {
-      var c, k, n;
+      var c, cycleTime, progress, n;
       o.carrots = o.carrots.filter(there);
       c = aimAt(o, o.carrots);
       switch (o.mode) {
@@ -882,10 +882,10 @@
           break;
         case "hops":  // hop, hop, hop, and a twitch of the nose
           if (!c) { does(o, "joy"); break; }
-          k = u % 1.05; n = Math.floor(u / 1.05) * 3 + Math.min(3, Math.floor(k / 0.2));
-          if (k > 0.6) { o.sx = 1 + 0.05 * Math.sin(u * 45); o.x1 = o.x; break; }
+          cycleTime = u % 1.05; n = Math.floor(u / 1.05) * 3 + Math.min(3, Math.floor(cycleTime / 0.2));
+          if (cycleTime > 0.6) { o.sx = 1 + 0.05 * Math.sin(u * 45); o.x1 = o.x; break; }
           if (counts(o, n)) say(o, "hop", 0.45);
-          o.lift = Math.sin((k % 0.2) / 0.2 * Math.PI) * o.size * 0.28;
+          o.lift = Math.sin((cycleTime % 0.2) / 0.2 * Math.PI) * o.size * 0.28;
           o.sy = 1 + 0.12 * o.lift / o.size;
           if (go(o, c.x + (o.head ? 0 : (o.x < c.x ? -1 : 1) * o.size * 0.45), c.y - (o.head ? o.size * 0.35 : 0), 0.55, dt)) { o.face = o.x < c.x ? 1 : -1; o.meal = c; does(o, "nibble"); }
           break;
@@ -893,11 +893,11 @@
           if (munch(o, o.meal, u, 0.24, "crunch", { bite: 0.21, loud: 0.6, bob: 14, dip: 0.04, each: function (c) { sparkle(c.x, c.y, "#ff9a3a", 3); } })) does(o, "hops");
           break;
         case "joy":  // all gone: a big happy leap with a twist
-          k = clamp(u / 0.7, 0, 1);
+          progress = clamp(u / 0.7, 0, 1);
           if (counts(o, 0)) say(o, "boing", 0.7);
-          o.lift = 4 * k * (1 - k) * S * 0.2;
-          o.rot = o.face * k * TAU;
-          if (k >= 1) { bringCarrots(o); does(o, "hops"); }
+          o.lift = 4 * progress * (1 - progress) * S * 0.2;
+          o.rot = o.face * progress * TAU;
+          if (progress >= 1) { bringCarrots(o); does(o, "hops"); }
           break;
       }
     }
@@ -947,27 +947,27 @@
     voice: "cluck",
     start: function (o) { o.eggs = 0; o.brood = []; o.rooster = ALL[o.i].e === "🐓"; o.to = spot(o, 0.2, 0.4); },
     step: function (o, u, dt, t) {
-      var k;
+      var cycleTime, swell, egg;
       switch (o.mode) {
         case "hello":
           o.rot = 0.08 * Math.sin(u * 18);
           if (u > 0.4) does(o, "strut");
           break;
         case "strut":  // a few steps, two pecks at the ground
-          k = u % 1.3;
-          if (k < 0.8) {
+          cycleTime = u % 1.3;
+          if (cycleTime < 0.8) {
             trot(o, u, 11, 0.04);
             if (go(o, o.to.x, o.to.y, 0.2, dt)) { o.to = spot(o, 0.2, 0.4); if (u > 4) does(o, "strut"); }  // or go() would give up on every place at once
           } else {
-            o.rot = o.face * 0.4 * Math.abs(Math.sin((k - 0.8) / 0.5 * TAU));
+            o.rot = o.face * 0.4 * Math.abs(Math.sin((cycleTime - 0.8) / 0.5 * TAU));
             if (counts(o, Math.floor(u / 1.3))) say(o, "cluck", 0.5);
           }
           if (u > 2.6 && o.eggs < 3) does(o, "lay");
           break;
         case "lay":
           if (o.rooster) {  // crows, and up comes the sun
-            k = Math.sin(clamp(u / 1.2, 0, 1) * Math.PI);
-            o.sy = 1 + 0.15 * k; o.rot = -o.face * 0.25 * k;
+            swell = Math.sin(clamp(u / 1.2, 0, 1) * Math.PI);
+            o.sy = 1 + 0.15 * swell; o.rot = -o.face * 0.25 * swell;
             if (counts(o, 0)) { say(o, "crow", 0.8); puff(o, "🌞", 1); o.eggs++; }
             if (u > 1.4) does(o, "strut");
             break;
@@ -976,8 +976,8 @@
           if (u < 0.7) break;
           say(o, "bagawk", 0.7);
           o.eggs++;
-          k = bring(o, "🥚", o.x - o.face * o.size * 0.35, o.y + o.size * 0.35, S * 0.09);
-          if (k) { k.laid = t; k.stage = 0; k.also = hatch; }
+          egg = bring(o, "🥚", o.x - o.face * o.size * 0.35, o.y + o.size * 0.35, S * 0.09);
+          if (egg) { egg.laid = t; egg.stage = 0; egg.also = hatch; }
           o.to = spot(o, 0.25, 0.45);
           does(o, "strut");
           break;
@@ -1110,16 +1110,16 @@
     voice: "trumpet",
     start: function (o) { o.size *= 1.35; o.to = spot(o, 0.3, 0.6); },
     step: function (o, u, dt, t) {
-      var k, near;
+      var swell, cycleTime, fade, near;
       switch (o.mode) {
         case "hello":
-          k = Math.sin(clamp(u / 0.8, 0, 1) * Math.PI);
-          o.rot = o.face * -0.16 * k;
+          swell = Math.sin(clamp(u / 0.8, 0, 1) * Math.PI);
+          o.rot = o.face * -0.16 * swell;
           if (u > 0.8) does(o, "walk");
           break;
         case "walk":  // every footstep makes the others bounce
-          k = u % 0.6;
-          o.lift = Math.sin(k / 0.6 * Math.PI) * o.size * 0.05;
+          cycleTime = u % 0.6;
+          o.lift = Math.sin(cycleTime / 0.6 * Math.PI) * o.size * 0.05;
           o.rot = 0.05 * Math.sin(u / 0.6 * Math.PI);
           if (u > 0.5 && counts(o, Math.floor(u / 0.6))) {
             say(o, "stomp", 0.8);
@@ -1133,8 +1133,8 @@
           }
           break;
         case "spray":
-          k = Math.min(1, u / 0.3, Math.max(0, (1.5 - u) / 0.3));
-          o.rot = o.face * -0.2 * k;
+          fade = Math.min(1, u / 0.3, Math.max(0, (1.5 - u) / 0.3));
+          o.rot = o.face * -0.2 * fade;
           if (u > 0.3 && u < 1.2 && counts(o, Math.floor((u - 0.3) / 0.06))) {
             var i = placeOf["💧"], p;
             if (o.count === 1) { say(o, "trumpet", 0.5); say(o, "splash", 0.5, 0.2); }
@@ -1229,7 +1229,7 @@
     front: "🐭",
     start: function (o) { o.size *= 0.75; o.hidAt = -9; bringCheese(o); },
     step: function (o, u, dt, t) {
-      var c = o.cheese, b, k;
+      var c = o.cheese, b, cycleTime, side;
       if (o.mode === "scurry" && t - o.hidAt > 5) {
         b = nearest(o, others(o).filter(function (x) { return x.size > o.size * 1.3 && Math.hypot(x.x - o.x, x.y - o.y) < S * 0.4; }));
         if (b) { o.cover = b; o.hidAt = t; say(o, "squeak", 0.5); does(o, "hide"); }
@@ -1241,8 +1241,8 @@
           break;
         case "scurry":  // dash, stop and sniff, dash
           if (!there(c)) { bringCheese(o); c = o.cheese; if (!c) { trot(o, u, 30, 0.05); wander(o, dt, 0.5); break; } }
-          k = u % 0.6;
-          if (k > 0.35) { o.sx = 1 + 0.05 * Math.sin(u * 60); break; }  // whiskers twitch
+          cycleTime = u % 0.6;
+          if (cycleTime > 0.35) { o.sx = 1 + 0.05 * Math.sin(u * 60); break; }  // whiskers twitch
           trot(o, u, 30, 0.05);
           if (go(o, c.x + (o.head ? 0 : (o.x < c.x ? -1 : 1) * o.size * 0.4), c.y - (o.head ? o.size * 0.3 : 0), 0.9, dt)) { o.face = o.x < c.x ? 1 : -1; does(o, "nibble"); }
           break;
@@ -1257,10 +1257,10 @@
           b = o.cover;
           if (!b || b.end || b.gone || u > 3.2) { does(o, "scurry"); break; }
           o.under = true;
-          k = o.x < b.x ? -1 : 1;
-          go(o, b.x + k * b.size * 0.18, b.y - b.size * 0.08, 1.1, dt);
-          o.face = -k;
-          o.dx = k * Math.max(0, Math.sin(u * 2.2 - 1)) * b.size * 0.3;
+          side = o.x < b.x ? -1 : 1;
+          go(o, b.x + side * b.size * 0.18, b.y - b.size * 0.08, 1.1, dt);
+          o.face = -side;
+          o.dx = side * Math.max(0, Math.sin(u * 2.2 - 1)) * b.size * 0.3;
           if (u > 1 && counts(o, Math.floor((u - 1) / 1.4))) say(o, "squeak", 0.45);
           break;
       }
@@ -1279,7 +1279,7 @@
     front: "🐵",
     start: function (o) { o.dir = o.x < W / 2 ? 1 : -1; },
     step: function (o, u, dt, t) {
-      var b = o.banana, k, m;
+      var b = o.banana, k, place, model;
       switch (o.mode) {
         case "hello":
           o.rot = 0.15 * Math.sin(u * 16);
@@ -1297,7 +1297,7 @@
           o.x += o.dir * S * 0.22 * dt;
           o.y += (o.size * 0.6 - o.y) * Math.min(1, dt * 4);
           if (atEdge(o, o.dir)) o.dir = -o.dir;
-          if (u > 1 && !there(b)) { m = spot(o, 0.35, 0.6); o.banana = bring(o, "🍌", m.x, Math.max(m.y, H * 0.45)); }
+          if (u > 1 && !there(b)) { place = spot(o, 0.35, 0.6); o.banana = bring(o, "🍌", place.x, Math.max(place.y, H * 0.45)); }
           if (u > 2.6 && there(b)) { o.to = { x: b.x, y: b.y - o.size * 0.2 }; say(o, "boing", 0.5); does(o, "drop"); }
           break;
         case "drop":
@@ -1309,12 +1309,12 @@
           if (munch(o, b, u, 0.45, "crunch", { bite: 0.2, loud: 0.45, wait: 0.3, bob: 7, dip: -0.06 })) does(o, "copy");
           break;
         case "copy":  // does whatever the last animal does, right beside it
-          m = lastActor;
-          if (!m || m === o || m.end || m.gone || u > 4) { o.dir = o.x < W / 2 ? 1 : -1; does(o, "climb"); break; }
+          model = lastActor;
+          if (!model || model === o || model.end || model.gone || u > 4) { o.dir = o.x < W / 2 ? 1 : -1; does(o, "climb"); break; }
           if (counts(o, 0)) say(o, "oohah", 0.6);
-          go(o, insideX(m.x + (o.x < m.x ? -1 : 1) * (m.size + o.size) * 0.5, o.size * 0.5), m.y, 0.6, dt);
-          o.lift = m.lift / m.size * o.size; o.rot = m.rot; o.sx = m.sx; o.sy = m.sy; o.dx = m.dx;
-          o.face = m.face;
+          go(o, insideX(model.x + (o.x < model.x ? -1 : 1) * (model.size + o.size) * 0.5, o.size * 0.5), model.y, 0.6, dt);
+          o.lift = model.lift / model.size * o.size; o.rot = model.rot; o.sx = model.sx; o.sy = model.sy; o.dx = model.dx;
+          o.face = model.face;
           break;
       }
     }
@@ -1343,11 +1343,11 @@
     front: "🐴",
     start: function (o) { o.unicorn = ALL[o.i].e === "🦄"; },
     step: function (o, u, dt, t) {
-      var k;
+      var swell, wave;
       switch (o.mode) {
         case "hello":  // up on its back legs
-          k = Math.sin(clamp(u / 0.8, 0, 1) * Math.PI);
-          o.rot = -o.face * 0.3 * k;
+          swell = Math.sin(clamp(u / 0.8, 0, 1) * Math.PI);
+          o.rot = -o.face * 0.3 * swell;
           if (counts(o, 0)) say(o, "neigh", 0.6);
           if (u > 0.8) {
             gallopTo(o, o.x < W / 2 ? 1 : -1);
@@ -1355,9 +1355,9 @@
           }
           break;
         case "gallop":
-          k = Math.sin(u * 9);
-          o.lift = Math.abs(k) * o.size * 0.13;
-          o.rot = 0.08 * k;
+          wave = Math.sin(u * 9);
+          o.lift = Math.abs(wave) * o.size * 0.13;
+          o.rot = 0.08 * wave;
           if (counts(o, Math.floor(u * 9 / Math.PI))) say(o, "clop", 0.4);
           if (o.unicorn) bits.push({ x: o.x - o.face * o.size * 0.4, y: o.y - o.lift + rand(-0.1, 0.1) * o.size, vx: -o.face * S * 0.1, vy: 0, life: 0.9, age: 0, r: S * 0.012, c: RAINBOW[Math.floor(t * 12) % 6] });
           if (go(o, o.to.x, o.to.y, 0.55, dt)) does(o, "graze");
@@ -1450,7 +1450,7 @@
       }
     },
     step: function (o, u, dt, t) {
-      var m = o.mud, k;
+      var m = o.mud, progress, place, apple, meal;
       switch (o.mode) {
         case "hello":
           o.rot = 0.1 * Math.sin(u * 14);
@@ -1462,23 +1462,23 @@
           if (go(o, m.x, m.y - o.size * 0.25, 0.35, dt)) does(o, "roll");
           break;
         case "roll":  // over and over in the mud
-          k = clamp(u / 1.6, 0, 1);
-          o.rot = o.face * k * TAU * 2;
-          o.lift = Math.abs(Math.sin(k * Math.PI * 4)) * o.size * 0.05;
+          progress = clamp(u / 1.6, 0, 1);
+          o.rot = o.face * progress * TAU * 2;
+          o.lift = Math.abs(Math.sin(progress * Math.PI * 4)) * o.size * 0.05;
           if (counts(o, Math.floor(u / 0.4))) { say(o, "squelch", 0.6); sparkle(o.x, o.y + o.size * 0.35, "#8a5a2b", 6); }
           if (u > 1.7) { say(o, "oink", 0.7); puff(o, "💕", 1); does(o, "snuffle"); }
           break;
         case "snuffle":  // nose to the ground, looking for an apple
-          if (!there(o.apple)) { k = spot(o, 0.3, 0.5); o.apple = bring(o, pick(["🍎", "🍏", "🍄"]), k.x, k.y, S * 0.08); }
-          k = o.apple;
+          if (!there(o.apple)) { place = spot(o, 0.3, 0.5); o.apple = bring(o, pick(["🍎", "🍏", "🍄"]), place.x, place.y, S * 0.08); }
+          apple = o.apple;
           o.rot = o.face * (0.12 + 0.05 * Math.sin(u * 20));
-          if (!k) { if (u > 2) does(o, there(m) ? "trot" : "hello"); break; }
-          if (go(o, k.x + (o.head ? 0 : (o.x < k.x ? -1 : 1) * o.size * 0.4), k.y - (o.head ? o.size * 0.3 : 0), 0.25, dt)) { o.meal = k; does(o, "eat"); }
+          if (!apple) { if (u > 2) does(o, there(m) ? "trot" : "hello"); break; }
+          if (go(o, apple.x + (o.head ? 0 : (o.x < apple.x ? -1 : 1) * o.size * 0.4), apple.y - (o.head ? o.size * 0.3 : 0), 0.25, dt)) { o.meal = apple; does(o, "eat"); }
           break;
         case "eat":
-          k = o.meal;
-          if (there(k) && Math.hypot(k.x - o.x, k.y - o.y) > o.size) { does(o, "snuffle"); break; }
-          if (munch(o, k, u, 0.3, "crunch", { bite: 0.25, loud: 0.45 })) { say(o, "oink", 0.6); does(o, there(m) ? "trot" : "snuffle"); }
+          meal = o.meal;
+          if (there(meal) && Math.hypot(meal.x - o.x, meal.y - o.y) > o.size) { does(o, "snuffle"); break; }
+          if (munch(o, meal, u, 0.3, "crunch", { bite: 0.25, loud: 0.45 })) { say(o, "oink", 0.6); does(o, there(m) ? "trot" : "snuffle"); }
           break;
       }
     }
@@ -1730,21 +1730,21 @@
       }
     },
     step: function (o, u, dt, t) {
-      var lead = others(o, "fish").sort(function (a, b) { return a.born - b.born; })[0], k;
+      var lead = others(o, "fish").sort(function (a, b) { return a.born - b.born; })[0], gap, swell;
       o.lift = Math.sin(t * 2.5 + o.born) * S * 0.02;
       o.rot = 0.06 * Math.sin(t * 5);
       switch (o.mode) {
         case "hello": case "swim":
           if (counts(o, Math.floor(u / 1.6))) { say(o, "blub", 0.5); bubbles(o, 3); }
           if (lead && lead.born < o.born) {  // swim along with the first fish
-            k = (lead.school.length + 2) * 0.03 + 0.12;
-            go(o, lead.x - lead.face * S * k, lead.y + (o.born % 2 > 1 ? 1 : -1) * S * 0.12, 0.4, dt);
+            gap = (lead.school.length + 2) * 0.03 + 0.12;
+            go(o, lead.x - lead.face * S * gap, lead.y + (o.born % 2 > 1 ? 1 : -1) * S * 0.12, 0.4, dt);
           } else wander(o, dt, 0.18, 0.3, 0.6);
           if (o.blow && u > 3) does(o, "puff");
           break;
         case "puff":  // a blowfish blows itself up, then lets it out
-          k = Math.sin(clamp(u / 1.6, 0, 1) * Math.PI);
-          o.sx = o.sy = 1 + 0.35 * k;
+          swell = Math.sin(clamp(u / 1.6, 0, 1) * Math.PI);
+          o.sx = o.sy = 1 + 0.35 * swell;
           if (counts(o, 0)) say(o, "boing", 0.5);
           if (u > 1.6) { say(o, "blub", 0.6); bubbles(o, 5); does(o, "swim"); }
           break;
@@ -2063,12 +2063,12 @@
     front: "🐯",
     start: function (o) { var p = spot(o, 0.3, 0.45); o.ball = bring(o, pick(["🏐", "⚽", "🧶"]), p.x, p.y, S * 0.09); o.bats = 0; },
     step: function (o, u, dt, t) {
-      var b = o.ball, k;
+      var b = o.ball, stretch, place;
       if (o.leader && behind(o, t, dt)) return;  // in a lion's line
       switch (o.mode) {
         case "hello":  // a long stretch
-          k = Math.sin(clamp(u / 0.8, 0, 1) * Math.PI);
-          o.sx = 1 + 0.15 * k; o.sy = 1 - 0.1 * k;
+          stretch = Math.sin(clamp(u / 0.8, 0, 1) * Math.PI);
+          o.sx = 1 + 0.15 * stretch; o.sy = 1 - 0.1 * stretch;
           if (u > 0.8) does(o, "play");
           break;
         case "play":  // after the ball, and a swat sends it rolling
@@ -2076,7 +2076,7 @@
           trot(o, u, 12, 0.08);
           if (reach(o, b, 0.45, dt)) {
             o.bats++; say(o, "hop", 0.5); poke(b);
-            k = spot(b, 0.25, 0.45); toss(b, k.x, k.y, 1, 0.03, 12);
+            place = spot(b, 0.25, 0.45); toss(b, place.x, place.y, 1, 0.03, 12);
             does(o, "play");
           }
           break;
@@ -2112,7 +2112,7 @@
       };
     },
     step: function (o, u, dt, t) {
-      var a = o.apple, k;
+      var a = o.apple, swell, place;
       switch (o.mode) {
         case "hello": case "walk":
           trot(o, u, 8, 0.04);
@@ -2120,11 +2120,11 @@
           if (u > 2.5) does(o, "heehaw");
           break;
         case "heehaw":  // and a kick, and out jumps an apple
-          k = Math.sin(clamp(u / 0.6, 0, 1) * Math.PI);
-          o.rot = o.face * 0.3 * k;
+          swell = Math.sin(clamp(u / 0.6, 0, 1) * Math.PI);
+          o.rot = o.face * 0.3 * swell;
           if (counts(o, 0)) {
             say(o, "heehaw", 0.7);
-            if (there(o.basket)) { a = o.apple = bring(o, pick(["🍎", "🍏", "🥕"]), o.x, o.y, S * 0.08); if (a) { a.x = o.basket.x; a.y = o.basket.y; k = spot(o, 0.2, 0.3); toss(a, k.x, k.y, 0.7, 0.2, 8); } }
+            if (there(o.basket)) { a = o.apple = bring(o, pick(["🍎", "🍏", "🥕"]), o.x, o.y, S * 0.08); if (a) { a.x = o.basket.x; a.y = o.basket.y; place = spot(o, 0.2, 0.3); toss(a, place.x, place.y, 0.7, 0.2, 8); } }
           }
           if (u > 1.2) does(o, there(o.apple) ? "fetch" : "walk");
           break;
@@ -2390,19 +2390,19 @@
   act("squirrel", "🐿!", {
     voice: "chitter",
     step: function (o, u, dt, t) {
-      var c = o.acorn, k;
+      var c = o.acorn, place, cycleTime;
       switch (o.mode) {
         case "hello":
           o.sx = 1 + 0.06 * Math.sin(u * 40);  // a tail flick
-          if (u > 0.4) { k = spot(o, 0.2, 0.4); o.acorn = bring(o, "🌰", k.x, k.y, S * 0.065); does(o, "fetch"); }
+          if (u > 0.4) { place = spot(o, 0.2, 0.4); o.acorn = bring(o, "🌰", place.x, place.y, S * 0.065); does(o, "fetch"); }
           break;
         case "fetch":
           if (!there(c)) { does(o, "sit"); break; }
-          k = u % 0.35; o.lift = Math.sin(k / 0.35 * Math.PI) * o.size * 0.15;
+          cycleTime = u % 0.35; o.lift = Math.sin(cycleTime / 0.35 * Math.PI) * o.size * 0.15;
           if (reach(o, c, 0.6, dt)) { c.heldBy = o; c.toss = null; o.to = spot(o, 0.25, 0.45); does(o, "hop"); }
           break;
         case "hop":  // hop, hop off to a good spot
-          k = u % 0.35; o.lift = Math.sin(k / 0.35 * Math.PI) * o.size * 0.15;
+          cycleTime = u % 0.35; o.lift = Math.sin(cycleTime / 0.35 * Math.PI) * o.size * 0.15;
           if (counts(o, Math.floor(u / 0.35))) say(o, "hop", 0.3);
           if (go(o, o.to.x, o.to.y, 0.5, dt)) { if (there(c)) { c.heldBy = null; c.x = o.x + o.face * o.size * 0.35; c.y = o.y + o.size * 0.35; } does(o, "bury"); }
           break;
@@ -2467,10 +2467,10 @@
     voice: "squeak",
     start: function (o) { o.size *= 0.85; },
     step: function (o, u, dt, t) {
-      var a = o.apple, k;
+      var a = o.apple, place, progress;
       switch (o.mode) {
         case "hello":
-          if (u > 0.3) { k = spot(o, 0.25, 0.45); o.apple = bring(o, pick(["🍎", "🍄", "🍓"]), k.x, k.y, S * 0.07); does(o, "snuffle"); }
+          if (u > 0.3) { place = spot(o, 0.25, 0.45); o.apple = bring(o, pick(["🍎", "🍄", "🍓"]), place.x, place.y, S * 0.07); does(o, "snuffle"); }
           break;
         case "snuffle":  // nose twitching, little steps
           o.rot = o.face * 0.05 * Math.sin(u * 40);
@@ -2481,8 +2481,8 @@
           if (munch(o, a, u, 0.35)) { o.to = spot(o, 0.3, 0.5); does(o, "curl"); }
           break;
         case "curl":  // a prickly ball that rolls
-          k = Math.min(1, u / 0.3);
-          o.sx = o.sy = 1 - 0.18 * k;
+          progress = Math.min(1, u / 0.3);
+          o.sx = o.sy = 1 - 0.18 * progress;
           if (u > 0.3) {
             o.rot = (u - 0.3) * 12 * o.face;
             if (counts(o, Math.floor((u - 0.3) / 0.5))) say(o, "hop", 0.3);
@@ -2619,7 +2619,7 @@
     front: "🐼",
     start: function (o) { var p = spot(o, 0.2, 0.35); o.bamboo = bring(o, "🎋", p.x, p.y, S * 0.1); },
     step: function (o, u, dt, t) {
-      var b = o.bamboo, k;
+      var b = o.bamboo, place, progress;
       switch (o.mode) {
         case "hello":
           o.rot = 0.08 * Math.sin(u * 10);
@@ -2627,7 +2627,7 @@
           break;
         case "fetch":
           trot(o, u, 8, 0.04);
-          if (!there(b)) { k = spot(o, 0.2, 0.35); b = o.bamboo = bring(o, "🎋", k.x, k.y, S * 0.1); if (!b) { does(o, "roll"); break; } }
+          if (!there(b)) { place = spot(o, 0.2, 0.35); b = o.bamboo = bring(o, "🎋", place.x, place.y, S * 0.1); if (!b) { does(o, "roll"); break; } }
           if (reach(o, b, 0.25, dt)) { b.heldBy = o; b.toss = null; does(o, "munch"); }
           break;
         case "munch":  // sitting back, chewing away
@@ -2635,11 +2635,11 @@
           if (munch(o, b, u, 0.5)) { o.to = spot(o, 0.2, 0.35); puff(o, "💕", 1); does(o, "roll"); }
           break;
         case "roll":  // a slow, clumsy somersault
-          k = clamp(u / 1, 0, 1);
-          o.rot = o.face * k * TAU;
-          o.lift = Math.sin(k * Math.PI) * o.size * 0.12;
+          progress = clamp(u / 1, 0, 1);
+          o.rot = o.face * progress * TAU;
+          o.lift = Math.sin(progress * Math.PI) * o.size * 0.12;
           if (counts(o, 0)) say(o, "boing", 0.5);
-          if (k < 1) { o.x += (o.to.x - o.x) * Math.min(1, dt * 2); break; }
+          if (progress < 1) { o.x += (o.to.x - o.x) * Math.min(1, dt * 2); break; }
           say(o, "squeak", 0.4); poke(o); does(o, "fetch");
           break;
       }
@@ -2815,7 +2815,7 @@
     front: "🐥 🐣",
     start: function (o) { o.size *= 0.7; },
     step: function (o, u, dt, t) {
-      var m, gap, d, k;
+      var m, gap, d, place, corn;
       switch (o.mode) {
         case "hello":  // a chick still in its shell wobbles, and out it comes
           if (ALL[o.i].e !== "🐣") { does(o, "look"); break; }
@@ -2827,7 +2827,7 @@
           if (counts(o, 0)) say(o, "peep", 0.5);
           m = nearest(o, others(o).filter(function (b) { return b.act && (b.act.name === "chicken" || b.act.name === "duck" || b.act.name === "goose"); }));
           if (m) { o.mum = m; does(o, "follow"); break; }
-          if (u > 0.8) { k = spot(o, 0.15, 0.3); o.corn = bring(o, "🌽", k.x, k.y, S * 0.06); does(o, "peck"); }
+          if (u > 0.8) { place = spot(o, 0.15, 0.3); o.corn = bring(o, "🌽", place.x, place.y, S * 0.06); does(o, "peck"); }
           break;
         case "follow":
           m = o.mum;
@@ -2837,11 +2837,11 @@
           if (counts(o, Math.floor(u / 1.3))) say(o, "peep", 0.4);
           break;
         case "peck":
-          k = o.corn;
-          if (!there(k)) { does(o, "look"); break; }
-          if (Math.hypot(k.x - o.x, k.y - o.y) > o.size * 0.6) { o.lift = Math.abs(Math.sin(u * 16)) * o.size * 0.1; reach(o, k, 0.4, dt); break; }
+          corn = o.corn;
+          if (!there(corn)) { does(o, "look"); break; }
+          if (Math.hypot(corn.x - o.x, corn.y - o.y) > o.size * 0.6) { o.lift = Math.abs(Math.sin(u * 16)) * o.size * 0.1; reach(o, corn, 0.4, dt); break; }
           o.rot = (o.head ? 0.15 : o.face * 0.4) * Math.abs(Math.sin(u * 10));
-          munch(o, k, u, 0.3, false, { bite: 0.12, wait: 0, dip: 0, each: function () { if (o.count % 2) say(o, "peep", 0.35); } });  // pecks instead of dipping
+          munch(o, corn, u, 0.3, false, { bite: 0.12, wait: 0, dip: 0, each: function () { if (o.count % 2) say(o, "peep", 0.35); } });  // pecks instead of dipping
           break;
       }
     }
@@ -2852,7 +2852,7 @@
   act("eagle", "🦅", {
     voice: "kee",
     step: function (o, u, dt, t) {
-      var k, a;
+      var progress, place, rock, a;
       switch (o.mode) {
         case "hello":
           o.sy = 1 + 0.1 * Math.sin(u * 14);
@@ -2860,17 +2860,17 @@
           break;
         case "soar":  // round and round, leaning into the turn
           a = o.a0 + u * 0.9;
-          k = Math.min(1, u / 0.6);
-          o.x += (o.c.x + Math.cos(a) * S * 0.28 - o.x) * k * Math.min(1, dt * 4);
-          o.y += (o.c.y + Math.sin(a) * S * 0.16 - o.y) * k * Math.min(1, dt * 4);
+          progress = Math.min(1, u / 0.6);
+          o.x += (o.c.x + Math.cos(a) * S * 0.28 - o.x) * progress * Math.min(1, dt * 4);
+          o.y += (o.c.y + Math.sin(a) * S * 0.16 - o.y) * progress * Math.min(1, dt * 4);
           o.face = -Math.sin(a) > 0 ? 1 : -1;
           o.rot = 0.2 * Math.cos(a);
           if (counts(o, Math.floor(u / 2.5))) say(o, "kee", 0.4);
-          if (u > 6) { k = spot(o, 0.2, 0.4); o.rock = bring(o, "🪨", k.x, Math.max(k.y, H * 0.5), S * 0.1); does(o, "land"); }
+          if (u > 6) { place = spot(o, 0.2, 0.4); o.rock = bring(o, "🪨", place.x, Math.max(place.y, H * 0.5), S * 0.1); does(o, "land"); }
           break;
         case "land":  // glides down to the rock and ruffles its feathers
-          k = o.rock;
-          if (there(k) && Math.hypot(k.x - o.x, k.y - o.size * 0.4 - o.y) > S * 0.02 && u < 4) { go(o, k.x, k.y - o.size * 0.4, 0.35, dt); o.rot = 0.1; break; }
+          rock = o.rock;
+          if (there(rock) && Math.hypot(rock.x - o.x, rock.y - o.size * 0.4 - o.y) > S * 0.02 && u < 4) { go(o, rock.x, rock.y - o.size * 0.4, 0.35, dt); o.rot = 0.1; break; }
           o.sx = 1 + 0.08 * Math.abs(Math.sin(u * 20)) * Math.max(0, 1 - (u % 2));
           if (counts(o, Math.floor(u / 1.2))) o.face = -o.face;  // looks this way and that
           if (u > 5.5) does(o, "hello");
@@ -3101,14 +3101,14 @@
       if (egg !== undefined && drawable(egg)) o.i = egg;
     },
     step: function (o, u, dt, t) {
-      var tr = o.tree, k;
+      var tr = o.tree, place, fade, cycleTime;
       switch (o.mode) {
         case "hello":  // the egg wobbles, then crack!
           o.rot = 0.18 * Math.sin(u * 22) * Math.min(1, u);
           if (u > 0.6 && counts(o, Math.floor((u - 0.6) / 0.4))) say(o, "crunch", 0.5);
           if (u > 1.6 || o.i === o.self) {
             o.i = o.self; poke(o); sparkle(o.x, o.y, "#fff4d0", 14); say(o, "rumble", 0.7);
-            if (o.long) { k = spot(o, 0.25, 0.4); o.tree = bring(o, "🌴", k.x, Math.min(k.y, H * 0.4), S * 0.2); }
+            if (o.long) { place = spot(o, 0.25, 0.4); o.tree = bring(o, "🌴", place.x, Math.min(place.y, H * 0.4), S * 0.2); }
             does(o, o.long ? "walk" : "stomp");
           }
           break;
@@ -3117,14 +3117,14 @@
           if (!there(tr) || go(o, tr.x + (o.x < tr.x ? -1 : 1) * o.size * 0.3, tr.y + o.size * 0.5, 0.15, dt)) { if (there(tr)) o.face = o.x < tr.x ? 1 : -1; does(o, "reach"); }
           break;
         case "reach":
-          k = Math.min(1, u / 0.6, Math.max(0, (2.8 - u) / 0.6));
-          o.sy = 1 + 0.2 * k; o.rot = -o.face * 0.15 * k;
+          fade = Math.min(1, u / 0.6, Math.max(0, (2.8 - u) / 0.6));
+          o.sy = 1 + 0.2 * fade; o.rot = -o.face * 0.15 * fade;
           if (u > 0.6 && u < 2.2 && counts(o, Math.floor((u - 0.6) / 0.5))) { say(o, "crunch", 0.35); if (there(tr)) poke(tr); }
           if (u > 2.8) does(o, "stomp");
           break;
         case "stomp":  // heavy, happy steps that make everyone bounce
-          k = u % 0.6;
-          o.lift = Math.sin(k / 0.6 * Math.PI) * o.size * 0.08;
+          cycleTime = u % 0.6;
+          o.lift = Math.sin(cycleTime / 0.6 * Math.PI) * o.size * 0.08;
           o.rot = 0.06 * Math.sin(u / 0.6 * Math.PI);
           if (u > 0.5 && counts(o, Math.floor(u / 0.6))) {
             say(o, "stomp", 0.6);
@@ -3365,14 +3365,14 @@
     voice: "crunch",
     start: function (o) { o.size *= 0.8; o.ate = 0; },
     step: function (o, u, dt, t) {
-      var l = o.leaf, k;
+      var l = o.leaf, place, cycle, progress, butterfly;
       switch (o.mode) {
         case "hello": case "inch":  // stretch, scrunch, stretch, scrunch
-          if (!there(l)) { k = spot(o, 0.2, 0.3); l = o.leaf = bring(o, pick(["🍃", "🌿"]), k.x, k.y, S * 0.08); }
-          k = (u % 0.8) / 0.8;
-          o.sx = 1 + 0.2 * Math.sin(k * Math.PI);
-          o.sy = 1 - 0.08 * Math.sin(k * Math.PI);
-          if (k < 0.5 && there(l)) { if (reach(o, l, 0.12, dt)) does(o, "eat"); }
+          if (!there(l)) { place = spot(o, 0.2, 0.3); l = o.leaf = bring(o, pick(["🍃", "🌿"]), place.x, place.y, S * 0.08); }
+          cycle = (u % 0.8) / 0.8;
+          o.sx = 1 + 0.2 * Math.sin(cycle * Math.PI);
+          o.sy = 1 - 0.08 * Math.sin(cycle * Math.PI);
+          if (cycle < 0.5 && there(l)) { if (reach(o, l, 0.12, dt)) does(o, "eat"); }
           else if (!there(l)) wander(o, dt, 0.06);
           break;
         case "eat":
@@ -3381,14 +3381,14 @@
           does(o, o.ate >= 2 ? "wrap" : "inch");
           break;
         case "wrap":  // curls up, wiggles, and out comes a butterfly
-          k = clamp(u / 1.8, 0, 1);
-          o.sx = o.sy = 1 - 0.3 * Math.sin(k * Math.PI);
-          o.rot = 0.25 * Math.sin(u * 20) * k;
+          progress = clamp(u / 1.8, 0, 1);
+          o.sx = o.sy = 1 - 0.3 * Math.sin(progress * Math.PI);
+          o.rot = 0.25 * Math.sin(u * 20) * progress;
           if (counts(o, Math.floor(u / 0.3))) sparkle(o.x, o.y, pick(["#ffd0f0", "#fff6b0", "#c8f0ff"]), 3);
           if (u > 1.8) {
-            k = placeOf["🦋"];
-            if (k !== undefined && drawable(k) && ACTS.butterfly) {
-              o.i = k; o.act = ACTS.butterfly; o.head = false; o.size /= 0.8;
+            butterfly = placeOf["🦋"];
+            if (butterfly !== undefined && drawable(butterfly) && ACTS.butterfly) {
+              o.i = butterfly; o.act = ACTS.butterfly; o.head = false; o.size /= 0.8;
               sound("glass", 8, 0.5 * o.loud, panAt(o.x), 0, true); sparkle(o.x, o.y, "#ffd0f0", 16);
               does(o, "hello"); o.act.start(o);
             } else { o.ate = 0; does(o, "inch"); }
@@ -4765,12 +4765,12 @@
     front: true,
     start: function (o) { o.lamp = bring(o, "🪔", o.x, o.y + o.size * 0.45, S * 0.09); if (o.lamp) { o.lamp.x = o.x; o.lamp.y = o.y + o.size * 0.45; o.lamp.toss = null; } },
     step: function (o, u, dt, t) {
-      var k;
+      var grow, shrink;
       switch (o.mode) {
         case "hello":  // out of the lamp in a swirl
-          k = clamp(u / 1.2, 0, 1);
-          o.sx = o.sy = Math.max(0.05, k); o.rot = (1 - k) * 4;
-          if (counts(o, Math.floor(u / 0.05)) && u < 1.2) bits.push({ x: o.x + Math.cos(u * 15) * S * 0.12 * k, y: o.y + o.size * 0.4 - k * o.size * 0.6, vx: 0, vy: -S * 0.05, life: 0.6, age: 0, r: S * 0.012, c: "#b8a0ff" });
+          grow = clamp(u / 1.2, 0, 1);
+          o.sx = o.sy = Math.max(0.05, grow); o.rot = (1 - grow) * 4;
+          if (counts(o, Math.floor(u / 0.05)) && u < 1.2) bits.push({ x: o.x + Math.cos(u * 15) * S * 0.12 * grow, y: o.y + o.size * 0.4 - grow * o.size * 0.6, vx: 0, vy: -S * 0.05, life: 0.6, age: 0, r: S * 0.012, c: "#b8a0ff" });
           if (u > 1.3) { say(o, "shimmer", 0.6); does(o, "grant"); }
           break;
         case "grant":  // a shower of stars and presents
@@ -4782,8 +4782,8 @@
           if (u > 3) does(o, "back");
           break;
         case "back":  // and back into the lamp
-          k = clamp(1 - u / 1, 0, 1);
-          o.sx = o.sy = Math.max(0.05, k); o.rot = (1 - k) * 4;
+          shrink = clamp(1 - u / 1, 0, 1);
+          o.sx = o.sy = Math.max(0.05, shrink); o.rot = (1 - shrink) * 4;
           if (u > 1.2) { sparkle(o.x, o.y + o.size * 0.4, "#b8a0ff", 10); does(o, "wait"); }
           break;
         case "wait":
@@ -5138,17 +5138,17 @@
       o.n = 0;
     },
     step: function (o, u, dt, t) {
-      var b = o.balls[0], k;
+      var b = o.balls[0], nextBall, low;
       switch (o.mode) {
         case "hello": case "play":
           if (o.kind === "juggle") {  // up and over, one after another
-            if (counts(o, Math.floor(u / 0.33))) { k = o.balls[o.n % o.balls.length]; if (there(k)) { toss(k, o.x + (o.n % 2 ? 1 : -1) * o.size * 0.4, o.y + o.size * 0.1, 0.95, 0.35); say(o, "pop", 0.25); } o.n++; }
+            if (counts(o, Math.floor(u / 0.33))) { nextBall = o.balls[o.n % o.balls.length]; if (there(nextBall)) { toss(nextBall, o.x + (o.n % 2 ? 1 : -1) * o.size * 0.4, o.y + o.size * 0.1, 0.95, 0.35); say(o, "pop", 0.25); } o.n++; }
             break;
           }
           if (there(b) && !b.toss) {  // dribble: down to the floor and back up to the hand
-            k = b.y > o.y + o.size * 0.3;
-            toss(b, o.x + o.face * o.size * 0.4, o.y + o.size * (k ? 0.1 : 0.45), 0.25, 0);
-            if (!k) say(o, "boing", 0.3);
+            low = b.y > o.y + o.size * 0.3;
+            toss(b, o.x + o.face * o.size * 0.4, o.y + o.size * (low ? 0.1 : 0.45), 0.25, 0);
+            if (!low) say(o, "boing", 0.3);
           }
           o.lift = Math.abs(Math.sin(u * 9)) * o.size * 0.02;
           wander(o, dt, 0.12, 0.15, 0.3);
@@ -5796,11 +5796,11 @@
       o.y0 = o.y;
     },
     step: function (o, u, dt, t) {
-      var k, p;
+      var cycle, cycleTime, angle, p;
       switch (o.kind) {
         case "yoyo":  // down on its string, and back up
-          k = (u % 1.4) / 1.4;
-          o.lift = -Math.sin(k * Math.PI) * S * 0.3; o.rot = u * 12;
+          cycle = (u % 1.4) / 1.4;
+          o.lift = -Math.sin(cycle * Math.PI) * S * 0.3; o.rot = u * 12;
           for (var n = 0; n < 4; n++) bits.push({ x: o.x, y: o.y - o.size * 0.5 + (-o.lift) * n / 4 - S * 0.1, vx: 0, vy: 0, life: 0.05, age: 0, r: S * 0.004, c: "#ffffff" });
           if (counts(o, Math.floor(u / 1.4))) say(o, "whee", 0.3);
           break;
@@ -5811,10 +5811,10 @@
           if (counts(o, Math.floor(u / 2))) say(o, "whoo", 0.3);
           break;
         case "dice":  // tumble, tumble, stop
-          k = u % 2.5;
-          if (k < 1) { o.rot = k * 14; o.lift = Math.abs(Math.sin(k * 9)) * o.size * 0.2 * (1 - k); o.x += Math.cos(u) * S * 0.2 * dt; }
+          cycleTime = u % 2.5;
+          if (cycleTime < 1) { o.rot = cycleTime * 14; o.lift = Math.abs(Math.sin(cycleTime * 9)) * o.size * 0.2 * (1 - cycleTime); o.x += Math.cos(u) * S * 0.2 * dt; }
           else o.rot = Math.round(o.rot / (Math.PI / 2)) * (Math.PI / 2);
-          if (counts(o, Math.floor(u * 9 / Math.PI)) && k < 1) say(o, "block", 0.35);
+          if (counts(o, Math.floor(u * 9 / Math.PI)) && cycleTime < 1) say(o, "block", 0.35);
           break;
         case "puzzle":  // a second piece slides in and clicks on
           if (once(o, "piece")) { p = o.piece = bring(o, "🧩", o.x + S * 0.3, o.y, o.size * 0.95); if (p) { p.x = insideX(o.x + S * 0.3, S * 0.1); p.y = o.y; } }
@@ -5838,7 +5838,7 @@
           break;
         case "disco":  // spinning, throwing colored lights about
           o.rot += dt * 2;
-          if (Math.random() < 0.6) { k = rand(0, TAU); bits.push({ x: o.x, y: o.y, vx: Math.cos(k) * S * 0.6, vy: Math.sin(k) * S * 0.6, life: 0.8, age: 0, r: S * 0.008, c: pick(RAINBOW) }); }
+          if (Math.random() < 0.6) { angle = rand(0, TAU); bits.push({ x: o.x, y: o.y, vx: Math.cos(angle) * S * 0.6, vy: Math.sin(angle) * S * 0.6, life: 0.8, age: 0, r: S * 0.008, c: pick(RAINBOW) }); }
           if (counts(o, Math.floor(u / BEAT))) sound("kalimba", SONG[o.count % SONG.length] >= 0 ? SONG[o.count % SONG.length] : 0, 0.3, panAt(o.x), 0, true);
           break;
         case "game":  // beep boop, an old-fashioned tune
@@ -5924,13 +5924,13 @@
       o.color = pick(RAINBOW);
     },
     step: function (o, u, dt, t) {
-      var p, k;
+      var p, cycle, k, gear;
       switch (o.kind) {
         case "hammer":  // tap, tap, tap, and the box gets built
           if (once(o, "box")) { p = o.box = bring(o, "📦", o.x + o.size * 0.5, o.y + o.size * 0.3, S * 0.12); if (p) { p.x = insideX(o.x + o.size * 0.5, S * 0.07); p.y = o.y + o.size * 0.3; p.left = 0.2; } }
           p = o.box;
-          k = (u % 0.5) / 0.5;
-          o.rot = -0.8 + 0.8 * Math.min(1, k * 4);
+          cycle = (u % 0.5) / 0.5;
+          o.rot = -0.8 + 0.8 * Math.min(1, cycle * 4);
           if (counts(o, Math.floor(u / 0.5)) && u > 0.3) {
             say(o, "block", 0.5); sparkle(o.x + o.size * 0.35, o.y + o.size * 0.3, "#ffe07a", 3);
             if (there(p) && p.left < 1) { p.left = Math.min(1, p.left + 0.16); poke(p); if (p.left >= 1) sound("fanfare", 5, 0.4 * o.loud, panAt(o.x), 0, true); }
@@ -5945,8 +5945,8 @@
           if (atEdge(o, o.dir)) { o.dir = -o.dir; o.color = pick(RAINBOW); o.y = insideY(o.y + S * 0.08, o.size * 0.5); }
           break;
         case "gear":  // turning, and any gear next to it turns the other way
-          k = others(o, "tool").filter(function (b) { return b.kind === "gear" && b.born < o.born && Math.hypot(b.x - o.x, b.y - o.y) < S * 0.4; })[0];
-          o.turnDir = k ? -(k.turnDir || 1) : 1;
+          gear = others(o, "tool").filter(function (b) { return b.kind === "gear" && b.born < o.born && Math.hypot(b.x - o.x, b.y - o.y) < S * 0.4; })[0];
+          o.turnDir = gear ? -(gear.turnDir || 1) : 1;
           o.rot += dt * 1.5 * o.turnDir;
           if (counts(o, Math.floor(u / 0.5))) sound("block", 7, 0.15, panAt(o.x), 0, true);
           break;
