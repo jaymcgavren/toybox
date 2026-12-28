@@ -402,7 +402,7 @@
   var canvas = document.getElementById("c"), ctx = canvas.getContext("2d");
   var W = 0, H = 0, S = 0, DPR = 1;
   function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5);  // sharper than this costs a lot of drawing
     W = window.innerWidth; H = window.innerHeight; S = Math.min(W, H);
     canvas.width = Math.round(W * DPR);
     canvas.height = Math.round(H * DPR);
