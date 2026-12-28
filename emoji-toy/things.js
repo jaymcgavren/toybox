@@ -909,7 +909,8 @@ act("cooking", "🥚 🍳 🥘 🍲 🫕 🍞 🥐 🥖 🫓 🥨 🥯 🥞 🧇
 // ---- Faces: watch whatever's newest, laugh when bumped, and doze off when it's quiet ----
 // Modes: hello, watch, laugh, doze.
 // Moves on: hello/watch → laugh, doze; laugh → watch (after 1.4 s); doze → watch.
-// Its own fields: cat.
+// A sleepy face (😴 😪 🥱) dozes off as soon as it has looked about, and wakes only when it's played with.
+// Its own fields: cat, sleepyFace.
 act(
   "face",
   "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 🫠 🫫 😉 😊 😇 🥰 😍 🤩 😘 😗 ☺! 😚 😙 🥲 😋 😛 " +
@@ -923,6 +924,7 @@ act(
     start(emoji) {
       emoji.self = emoji.index;
       emoji.cat = /😺|😸|😹|😻|😼|😽|🙀|😿|😾/.test(ALL[emoji.index].glyph);
+      emoji.sleepyFace = SLEEPERS.has(emoji.index);
     },
     step(emoji, modeTime, dt, t) {
       const newest = bigs[bigs.length - 1];
@@ -942,7 +944,7 @@ act(
           emoji.y -= shortSide * 0.02 * dt;
           if (t - hit < 0.2 && t - hit >= 0) {
             does(emoji, "laugh");
-          } else if (quiet && modeTime > 3) {
+          } else if ((quiet && modeTime > 3) || (emoji.sleepyFace && modeTime > 0.6)) {
             does(emoji, "doze");
           }
           break;
@@ -958,7 +960,12 @@ act(
           }
           break;
         case "doze": // a yawn, then fast asleep
-          swapTo(emoji, modeTime < 1.2 ? "🥱" : "😴");
+          emoji.asleep = true;
+          if (emoji.sleepyFace) {
+            emoji.index = emoji.self;
+          } else {
+            swapTo(emoji, modeTime < 1.2 ? "🥱" : "😴");
+          }
           emoji.rotation = modeTime < 1.2 ? 0 : 0.15 * Math.min(1, modeTime - 1.2);
           if (once(emoji, "yawn")) {
             sound("yawn", 4, 0.4 * emoji.loud, panAt(emoji.x), 0, true);
@@ -966,8 +973,10 @@ act(
           if (modeTime > 1.2 && counts(emoji, Math.floor(modeTime / 1.4))) {
             puff(emoji, "💤", 1);
           }
-          if (!quiet || (t - hit < 0.2 && t - hit >= 0)) {
-            swapTo(emoji, emoji.cat ? "😸" : "😃");
+          if ((!quiet && !emoji.sleepyFace) || (t - hit < 0.2 && t - hit >= 0)) {
+            if (!emoji.sleepyFace) {
+              swapTo(emoji, emoji.cat ? "😸" : "😃");
+            }
             poke(emoji);
             does(emoji, "watch");
           }
