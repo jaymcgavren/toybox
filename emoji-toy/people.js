@@ -3516,8 +3516,8 @@ act("gym", "🏋! 🏋!~♂! 🏋!~♀! 🤸 🤸~♂! 🤸~♀!", {
           if (counts(emoji, Math.floor(modeTime / 2))) {
             say(emoji, "stomp", 0.4);
           }
-          if (cycle > 0.33 && cycle < 0.36 && once(emoji, `star${Math.floor(modeTime / 2)}`)) {
-            sparkle(emoji.x, emoji.y - emoji.size * 0.5, "#ffe07a", 8);
+          if (cycle > 0.33 && cycle < 0.36 && once(emoji, `sweat${Math.floor(modeTime / 2)}`)) {
+            sparkle(emoji.x, emoji.y - emoji.size * 0.5, BIT.sweat, 6); // phew
           }
           if (modeTime > 6) {
             does(emoji, "rest");

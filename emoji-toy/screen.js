@@ -364,6 +364,7 @@ const BIT = {
   drop: "💧",
   dust: "💨",
   snow: "❄️",
+  sweat: "💦",
   cloud: "☁️",
   fire: "🔥",
   track: "🛤️",
