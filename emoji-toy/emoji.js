@@ -106,8 +106,6 @@ const KEPT =
   "👩~👩~👧~👦 👩~👩~👦~👦 👩~👩~👧~👧 👨~👦 👨~👦~👦 👨~👧 👨~👧~👦 👨~👧~👧 👩~👦 👩~👦~👦 👩~👧 👩~👧~👦 " +
   "👩~👧~👧|" +
   "🗣! 👤 👥 🫂 👪 🧑~🧑~🧒 🧑~🧑~🧒~🧒 🧑~🧒 🧑~🧒~🧒 👣 🫆;" +
-  "component:v w x y z|" +
-  "🦰 🦱 🦳 🦲;" +
   "animals-nature:🐵 🐒 🦍 🦧 🐶 🐕 🦮 🐕~🦺 🐩 🦊 🦝 🐱 🐈 🐈~⬛ 🦁 🐯 🐅 🐆 🐴 🫎 🫏 🐎 🦄 🦓 🦌 🦬 🐮 🐂 🐃 🐄 " +
   "🐷 🐖 🐗 🐽 🐏 🐑 🐐 🐪 🐫 🦙 🦒 🐘 🦣 🦏 🦛 🐭 🐁 🐀 🐹 🐰 🐇 🐿! 🦫 🦔 🐻 🐻~❄! 🐨 🐼 🦥 🦦 🦨 🦘 🦡 🐾|" +
   "🦃 🐔 🐓 🐣 🐤 🐥 🐦 🐧 🕊! 🦅 🦆 🦢 🦉 🦤 🪶 🦩 🦚 🦜 🪽 🐦~⬛ 🪿 🐦~🔥|" +
@@ -260,13 +258,6 @@ const GROUPS = {
     move: "dance",
     voice: "kalimba",
     more: ["spring", "flip", "tumble", "peek"],
-  },
-  "component": {
-    background: [60, 44, 36],
-    dot: "#f0c090",
-    move: "float",
-    voice: "kalimba",
-    more: ["jelly", "teleport"],
   },
   "animals-nature": {
     background: [24, 74, 44],
