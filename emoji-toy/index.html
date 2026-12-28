@@ -315,27 +315,27 @@
       first = codePoints[0],
       rest = codePoints.slice(1);
     if (rest[0] === "\uFE0F") rest = rest.slice(1);
-    return TONES.map(function (t) {
+    return TONES.map((t) => {
       return first + t + rest.join("");
     });
   }
   const ALL = [],
     FAMILIES = []; // ALL[i] = { glyph, family }; FAMILIES[family] = { group, items: [i...] }
   function load(text) {
-    text.split(";").forEach(function (part) {
+    text.split(";").forEach((part) => {
       const at = part.indexOf(":"),
         group = part.slice(0, at);
       part
         .slice(at + 1)
         .split("|")
-        .forEach(function (familyText) {
+        .forEach((familyText) => {
           const key = group + "/" + FAMILIES.length,
             family = { group: group, items: [] };
-          familyText.split(" ").forEach(function (item) {
+          familyText.split(" ").forEach((item) => {
             const tones = item.charAt(item.length - 1) === "%";
             const glyph = decode(tones ? item.slice(0, -1) : item);
             const list = tones ? [glyph].concat(withTones(glyph)) : [glyph];
-            list.forEach(function (x) {
+            list.forEach((x) => {
               family.items.push(ALL.length);
               ALL.push({ glyph: x, family: FAMILIES.length });
             });
@@ -468,17 +468,17 @@
   // so the families with skin tones don't crowd out the rest.
   // Count only what the families hold: ALL also holds the letter tiles,
   // which no family deals, so counting them would never start a new round.
-  const DECK = FAMILIES.reduce(function (total, family) {
+  const DECK = FAMILIES.reduce((total, family) => {
     return total + family.items.length;
   }, 0);
-  let unseen = FAMILIES.map(function (family) {
+  let unseen = FAMILIES.map((family) => {
     return shuffle(family.items);
   });
   let left = DECK,
     rounds = 0,
     shown = new Set();
   function newRound() {
-    unseen = FAMILIES.map(function (family) {
+    unseen = FAMILIES.map((family) => {
       return shuffle(family.items);
     });
     left = DECK;
@@ -487,10 +487,10 @@
   let lastGroup = "";
   function pickFamily() {
     if (left <= 0) newRound();
-    const weights = unseen.map(function (remaining) {
+    const weights = unseen.map((remaining) => {
       return Math.sqrt(remaining.length);
     });
-    const total = weights.reduce(function (sum, weight) {
+    const total = weights.reduce((sum, weight) => {
       return sum + weight;
     }, 0);
     let family;
@@ -522,7 +522,7 @@
     }
     if (fresh) return -1;
     // The family has shown all it has this round: an old one will do.
-    const ok = FAMILIES[family].items.filter(function (j) {
+    const ok = FAMILIES[family].items.filter((j) => {
       return drawableMemo.get(j);
     });
     return ok.length ? pick(ok) : -1;
@@ -593,12 +593,12 @@
     const resuming = audioContext.resume();
     if (resuming && resuming.then)
       resuming.then(
-        function () {
+        () => {
           const waited = waiting;
           waiting = null;
           if (waited && audioContext.state === "running" && performance.now() - waited.at < 600) waited.go();
         },
-        function () {}
+        () => {}
       );
   }
   function audioOn() {
@@ -608,7 +608,7 @@
   // Room for a new sound of this length? A spare one gives way when busy.
   function voice(length, spare) {
     const t = audioContext.currentTime;
-    voices = voices.filter(function (slot) {
+    voices = voices.filter((slot) => {
       return slot.end > t;
     });
     if (voices.length >= MAX_VOICES - (spare ? 3 : 0)) {
@@ -962,20 +962,20 @@
   // carries and brought, so it stays.
   function renew(emoji) {
     emoji.batch = newestBatch;
-    smalls.forEach(function (small) {
+    smalls.forEach((small) => {
       if ((small.heldBy === emoji || small.owner === emoji || small.tagOf === emoji) && !small.leaveAt)
         small.batch = newestBatch;
     });
   }
   function clearOld() {
     const now = clock();
-    bigs.forEach(function (emoji) {
+    bigs.forEach((emoji) => {
       if (emoji.grab) renew(emoji);
     }); // not one a finger is holding
-    bigs.forEach(function (emoji) {
+    bigs.forEach((emoji) => {
       if (emoji.batch < newestBatch - OLD_BATCHES && !emoji.end) emoji.end = now;
     });
-    smalls.forEach(function (small) {
+    smalls.forEach((small) => {
       if (small.batch < newestBatch - OLD_BATCHES && !small.leaveAt) small.leaveAt = now + LEAVE;
     });
   }
@@ -1036,7 +1036,7 @@
       const y = rand(0.3, 0.7) * H,
         gap = shortSide * 0.2,
         speed = shortSide * 0.32;
-      list.forEach(function (j, k) {
+      list.forEach((j, k) => {
         const small = popSmall(
           direction > 0 ? -gap * (k + 1) : W + gap * (k + 1),
           y,
@@ -1057,7 +1057,7 @@
     function shower() {
       // a family rains down from the top
       const list = familyRun(randInt(8, 11));
-      list.forEach(function (j, k) {
+      list.forEach((j, k) => {
         const small = popSmall(
           rand(0.05, 0.95) * W,
           -shortSide * 0.15 - k * shortSide * 0.11,
@@ -1077,7 +1077,7 @@
       const list = familyRun(8),
         cx = clamp(x, shortSide * 0.3, W - shortSide * 0.3),
         cy = clamp(y, shortSide * 0.3, H - shortSide * 0.3);
-      list.forEach(function (j, k) {
+      list.forEach((j, k) => {
         const small = popSmall(cx, cy, j, 0, 0, 4.5, shortSide * 0.16);
         small.drag = 0;
         small.show = { kind: "ring", angle: (k / list.length) * TAU, cx: cx, cy: cy };
@@ -1100,7 +1100,7 @@
   function plain(glyph) {
     return glyph.replace(/\uFE0F/g, "");
   }
-  ALL.forEach(function (entry, i) {
+  ALL.forEach((entry, i) => {
     placeOf[plain(entry.glyph)] = i;
   });
   // Every version of an emoji, with its skin tones, alone or in a pair.
@@ -1108,7 +1108,7 @@
     return plain(glyph).replace(/\uD83C[\uDFFB-\uDFFF]/g, "");
   }
   const versionsOf = {};
-  ALL.forEach(function (entry, i) {
+  ALL.forEach((entry, i) => {
     const glyph = bare(entry.glyph);
     (versionsOf[glyph] = versionsOf[glyph] || []).push(i);
   });
@@ -1116,10 +1116,10 @@
     definition.name = name;
     definition.start = definition.start || function () {}; // some bring nothing
     definition.items = [];
-    emoji.split(" ").forEach(function (packed) {
+    emoji.split(" ").forEach((packed) => {
       definition.items = definition.items.concat(versionsOf[bare(decode(packed))] || []);
     });
-    definition.items.forEach(function (i) {
+    definition.items.forEach((i) => {
       actOf[i] = definition;
     });
     ACTS[name] = definition;
@@ -1129,7 +1129,7 @@
   function nextActor() {
     for (let tries = 0; tries < 20; tries++) {
       if (!actorTurns.length) {
-        actorTurns = shuffle(ANIMAL_ACTS).filter(function (name) {
+        actorTurns = shuffle(ANIMAL_ACTS).filter((name) => {
           return name !== "cat";
         });
         actorTurns.splice(actorTurns.indexOf("dog"), 0, "cat"); // the turn after the dog's, so they often meet
@@ -1220,12 +1220,12 @@
     emoji.rotation = 0.07 * wave;
   }
   function others(emoji, name) {
-    return bigs.filter(function (other) {
+    return bigs.filter((other) => {
       return other !== emoji && !other.end && (!name || (other.act && other.act.name === name));
     });
   }
   function nearest(emoji, list) {
-    return list.slice().sort(function (first, second) {
+    return list.slice().sort((first, second) => {
       return Math.hypot(first.x - emoji.x, first.y - emoji.y) - Math.hypot(second.x - emoji.x, second.y - emoji.y);
     })[0];
   }
@@ -1345,19 +1345,19 @@
     VOICES[name] = makeSound;
     LENGTH[name] = length;
   }
-  addVoice("hop", 0.4, function (output, frequency, t) {
+  addVoice("hop", 0.4, (output, frequency, t) => {
     tone(output, "sine", frequency, t, 0.006, 0.6, 0.05, [0.7, 1.3, 0.08]);
   });
-  addVoice("purr", 0.9, function (output, frequency, t) {
+  addVoice("purr", 0.9, (output, frequency, t) => {
     for (let k = 0; k < 14; k++)
       hiss(output, t + k * 0.05, 0.012, 2.2 * Math.sin(((k + 1) / 15) * Math.PI), "lowpass", near(frequency, 420));
   });
 
   // ---- Dog: fetches a ball or a bone, again and again ----
-  addVoice("woof", 0.6, function (output, frequency, t) {
+  addVoice("woof", 0.6, (output, frequency, t) => {
     const filter = through(output, "lowpass", 1100),
       pitch = near(frequency, 300);
-    [0, 0.2].forEach(function (delay) {
+    [0, 0.2].forEach((delay) => {
       cry(filter, "sawtooth", t + delay, 0.12, 0.9, [pitch * 0.9, pitch * 1.4, pitch * 0.7]);
       hiss(output, t + delay, 0.012, 0.15, "bandpass", 900);
     });
@@ -1430,7 +1430,7 @@
   });
 
   // ---- Cat: stalks and pounces on yarn, then curls up and purrs ----
-  addVoice("meow", 0.8, function (output, frequency, t) {
+  addVoice("meow", 0.8, (output, frequency, t) => {
     const pitch = near(frequency, 520),
       filter = through(output, "lowpass", 1700);
     cry(filter, "sawtooth", t, 0.5, 0.4, [pitch * 0.85, pitch * 1.25, pitch * 1.15, pitch * 0.75]);
@@ -1440,7 +1440,7 @@
   function meetDog(cat) {
     const dog = nearest(
       cat,
-      others(cat, "dog").filter(function (other) {
+      others(cat, "dog").filter((other) => {
         return !other.friend;
       })
     );
@@ -1448,7 +1448,7 @@
     dog.friend = cat;
     cat.friend = dog;
     if (there(dog.ball)) dog.ball.heldBy = null;
-    [dog, cat].forEach(function (animal) {
+    [dog, cat].forEach((animal) => {
       animal.life = Math.max(animal.life, clock() - animal.born + 8);
     });
     cat.to = spot(cat, 0.4, 0.8);
@@ -1555,7 +1555,7 @@
   });
 
   // ---- Rabbit: hops in threes to its carrots and nibbles them up ----
-  addVoice("crunch", 0.2, function (output, frequency, t) {
+  addVoice("crunch", 0.2, (output, frequency, t) => {
     hiss(output, t, 0.018, 0.7, "bandpass", 2400);
     hiss(output, t + 0.04, 0.012, 0.5, "bandpass", 1700);
   });
@@ -1635,22 +1635,22 @@
   });
 
   // ---- Chicken: pecks, and lays eggs that hatch into chicks ----
-  addVoice("cluck", 0.5, function (output, frequency, t) {
+  addVoice("cluck", 0.5, (output, frequency, t) => {
     const pitch = near(frequency, 480),
       filter = through(output, "lowpass", 1800);
-    [0, 0.16].forEach(function (delay) {
+    [0, 0.16].forEach((delay) => {
       cry(filter, "sawtooth", t + delay, 0.07, 0.7, [pitch * 0.8, pitch * 1.3, pitch * 0.9]);
     });
   });
-  addVoice("bagawk", 0.9, function (output, frequency, t) {
+  addVoice("bagawk", 0.9, (output, frequency, t) => {
     const pitch = near(frequency, 480),
       filter = through(output, "lowpass", 1900);
-    [0, 0.13].forEach(function (delay) {
+    [0, 0.13].forEach((delay) => {
       cry(filter, "sawtooth", t + delay, 0.07, 0.6, [pitch * 0.8, pitch * 1.2, pitch * 0.9]);
     });
     cry(filter, "sawtooth", t + 0.27, 0.4, 0.7, [pitch, pitch * 1.75, pitch * 1.6, pitch]);
   });
-  addVoice("crow", 1.3, function (output, frequency, t) {
+  addVoice("crow", 1.3, (output, frequency, t) => {
     // cock-a-doodle-doo
     const pitch = near(frequency, 480),
       filter = through(output, "lowpass", 1900);
@@ -1659,7 +1659,7 @@
     cry(filter, "sawtooth", t + 0.28, 0.16, 0.6, [pitch * 1.5, pitch * 1.6]);
     cry(filter, "sawtooth", t + 0.47, 0.6, 0.7, [pitch * 1.7, pitch * 1.9, pitch * 1.6, pitch * 1.1]);
   });
-  addVoice("peep", 0.3, function (output, frequency, t) {
+  addVoice("peep", 0.3, (output, frequency, t) => {
     tone(output, "sine", near(frequency, 1900), t, 0.008, 0.45, 0.035, [0.85, 1.2, 0.06]);
   });
   // A little one hurries after whoever is in front of it.
@@ -1787,10 +1787,10 @@
   });
 
   // ---- Duck: waddles and glides, with ducklings in a wobbly line ----
-  addVoice("quack", 0.6, function (output, frequency, t) {
+  addVoice("quack", 0.6, (output, frequency, t) => {
     const pitch = near(frequency, 270),
       filter = through(output, "bandpass", 1150);
-    [0, 0.2].forEach(function (delay) {
+    [0, 0.2].forEach((delay) => {
       cry(filter, "sawtooth", t + delay, 0.15, 1.3, [pitch * 1.15, pitch * 1.05, pitch * 0.8]);
     });
   });
@@ -1871,13 +1871,13 @@
   });
 
   // ---- Frog: sits and croaks, then one huge leap ----
-  addVoice("ribbit", 0.6, function (output, frequency, t) {
+  addVoice("ribbit", 0.6, (output, frequency, t) => {
     const pitch = near(frequency, 150),
       filter = through(output, "bandpass", 900);
     for (let k = 0; k < 3; k++) cry(filter, "sawtooth", t + k * 0.04, 0.035, 1.3, [pitch, pitch * 1.1]);
     for (let k = 0; k < 4; k++) cry(filter, "sawtooth", t + 0.18 + k * 0.04, 0.035, 1.5, [pitch * 1.4, pitch * 1.6]);
   });
-  addVoice("plop", 0.4, function (output, frequency, t) {
+  addVoice("plop", 0.4, (output, frequency, t) => {
     tone(output, "sine", near(frequency, 420), t, 0.004, 0.7, 0.05, [1.3, 0.6, 0.09]);
     hiss(output, t, 0.03, 0.2, "bandpass", 1500);
   });
@@ -1910,7 +1910,7 @@
             // a croak, and any other frogs answer in turn
             emoji.croakAt = t;
             say(emoji, "ribbit", 0.8);
-            others(emoji, "frog").forEach(function (other, index) {
+            others(emoji, "frog").forEach((other, index) => {
               if (other.mode === "leap") return;
               other.croakAt = t + 0.5 * (index + 1);
               say(other, "ribbit", 0.6, 0.5 * (index + 1));
@@ -1919,7 +1919,7 @@
           if (modeTime < emoji.wait) break;
           other = nearest(
             emoji,
-            others(emoji).filter(function (x) {
+            others(emoji).filter((x) => {
               distance = Math.hypot(x.x - emoji.x, x.y - emoji.y);
               return distance > shortSide * 0.12 && distance < shortSide * 0.45;
             })
@@ -1935,7 +1935,7 @@
               y: other.y + (dy / distance) * shortSide * 0.3,
             };
           } else {
-            freePads = emoji.pads.filter(function (pad) {
+            freePads = emoji.pads.filter((pad) => {
               return there(pad) && Math.hypot(pad.x - emoji.x, pad.y - emoji.y) > shortSide * 0.2;
             });
             emoji.pad = freePads.length ? pick(freePads) : null;
@@ -1965,7 +1965,7 @@
   });
 
   // ---- Elephant: heavy steps that shake the ground, and a trunk full of water ----
-  addVoice("trumpet", 1, function (output, frequency, t) {
+  addVoice("trumpet", 1, (output, frequency, t) => {
     const pitch = near(frequency, 330),
       filter = through(output, "lowpass", 1700);
     cry(filter, "sawtooth", t, 0.12, 0.5, [pitch * 0.9, pitch * 1.3]);
@@ -1984,11 +1984,11 @@
     lfo.start(t + 0.12);
     lfo.stop(t + 0.8);
   });
-  addVoice("stomp", 0.5, function (output, frequency, t) {
+  addVoice("stomp", 0.5, (output, frequency, t) => {
     tone(output, "sine", 95, t, 0.006, 0.9, 0.07, [1.4, 0.8, 0.08]);
     tone(output, "triangle", 190, t, 0.004, 0.25, 0.04, [1.3, 0.7, 0.06]);
   });
-  addVoice("splash", 0.5, function (output, frequency, t) {
+  addVoice("splash", 0.5, (output, frequency, t) => {
     hiss(output, t, 0.06, 0.4, "bandpass", 1600);
     tone(output, "sine", near(frequency, 700), t, 0.004, 0.3, 0.04, [0.7, 1.4, 0.08]);
   });
@@ -1997,7 +1997,7 @@
     drop.vy += shortSide * 1.6 * dt;
     drop.x += drop.vx * dt;
     drop.y += drop.vy * dt;
-    const hit = bigs.filter(function (other) {
+    const hit = bigs.filter((other) => {
       return other !== drop.owner && !other.end && Math.hypot(other.x - drop.x, other.y - drop.y) < other.size * 0.45;
     })[0];
     if (hit) {
@@ -2030,7 +2030,7 @@
           emoji.rotation = 0.05 * Math.sin((modeTime / 0.6) * Math.PI);
           if (modeTime > 0.5 && counts(emoji, Math.floor(modeTime / 0.6))) {
             say(emoji, "stomp", 0.8);
-            others(emoji).forEach(function (other) {
+            others(emoji).forEach((other) => {
               other.joltAt = t + (Math.hypot(other.x - emoji.x, other.y - emoji.y) / shortSide) * 0.12;
             });
           }
@@ -2038,7 +2038,7 @@
           if (modeTime > 3) {
             near = nearest(
               emoji,
-              others(emoji).filter(function (other) {
+              others(emoji).filter((other) => {
                 return Math.abs(other.x - emoji.x) > emoji.size * 0.4;
               })
             );
@@ -2081,7 +2081,7 @@
   });
 
   // ---- Bee: loops from flower to flower ----
-  addVoice("buzz", 0.7, function (output, frequency, t) {
+  addVoice("buzz", 0.7, (output, frequency, t) => {
     const pitch = near(frequency, 210),
       filter = through(output, "lowpass", 1000),
       oscillator = cry(filter, "sawtooth", t, 0.6, 0.4, [pitch * 0.95, pitch * 1.1, pitch, pitch * 1.12]);
@@ -2104,7 +2104,7 @@
       emoji.size *= 0.7;
       emoji.flowers = shuffle(FLOWERS)
         .slice(0, 3)
-        .map(function (glyph) {
+        .map((glyph) => {
           const place = spot(emoji, 0.3, 0.55),
             thing = bring(emoji, glyph, place.x, place.y, shortSide * 0.13);
           if (thing)
@@ -2126,7 +2126,7 @@
           flowers = emoji.flowers
             .filter(there)
             .concat(others(emoji).filter(isFlower))
-            .filter(function (x) {
+            .filter((x) => {
               return x !== emoji.flower;
             });
           emoji.flower = flowers.length ? pick(flowers) : null;
@@ -2165,9 +2165,9 @@
   });
 
   // ---- Mouse: scurries to cheese, and hides behind anyone bigger ----
-  addVoice("squeak", 0.4, function (output, frequency, t) {
+  addVoice("squeak", 0.4, (output, frequency, t) => {
     const pitch = near(frequency, 1500);
-    [0, 0.11].forEach(function (delay) {
+    [0, 0.11].forEach((delay) => {
       cry(output, "sine", t + delay, 0.07, 0.35, [pitch, pitch * 1.25, pitch * 1.1]);
     });
   });
@@ -2214,7 +2214,7 @@
       if (emoji.mode === "scurry" && t - emoji.hidAt > 5) {
         cover = nearest(
           emoji,
-          others(emoji).filter(function (x) {
+          others(emoji).filter((x) => {
             return x.size > emoji.size * 1.3 && Math.hypot(x.x - emoji.x, x.y - emoji.y) < shortSide * 0.4;
           })
         );
@@ -2294,13 +2294,13 @@
   });
 
   // ---- Monkey: swings along the top, grabs a banana, copies the last animal ----
-  addVoice("oohah", 0.9, function (output, frequency, t) {
+  addVoice("oohah", 0.9, (output, frequency, t) => {
     const pitch = near(frequency, 420),
       filter = through(output, "lowpass", 1600);
-    [0, 0.16].forEach(function (delay) {
+    [0, 0.16].forEach((delay) => {
       cry(filter, "triangle", t + delay, 0.13, 0.9, [pitch * 0.8, pitch * 1.05]);
     });
-    [0.34, 0.5].forEach(function (delay) {
+    [0.34, 0.5].forEach((delay) => {
       cry(filter, "triangle", t + delay, 0.13, 0.9, [pitch * 1.3, pitch * 1.55, pitch * 1.4]);
     });
   });
@@ -2386,7 +2386,7 @@
 
   // ---- Horse: gallops across, and any other horses join in ----
   // Unicorns and zebras run with the horses; a unicorn leaves a rainbow.
-  addVoice("neigh", 1.1, function (output, frequency, t) {
+  addVoice("neigh", 1.1, (output, frequency, t) => {
     const pitch = near(frequency, 520),
       filter = through(output, "lowpass", 2200),
       oscillator = cry(filter, "sawtooth", t, 0.85, 0.5, [
@@ -2405,8 +2405,8 @@
     lfo.start(t);
     lfo.stop(t + 0.9);
   });
-  addVoice("clop", 0.3, function (output, frequency, t) {
-    [0, 0.09].forEach(function (delay) {
+  addVoice("clop", 0.3, (output, frequency, t) => {
+    [0, 0.09].forEach((delay) => {
       tone(output, "triangle", near(frequency, 1100), t + delay, 0.002, 0.5, 0.02, [1.2, 0.8, 0.03]);
     });
   });
@@ -2434,7 +2434,7 @@
           if (counts(emoji, 0)) say(emoji, "neigh", 0.6);
           if (modeTime > 0.8) {
             gallopTo(emoji, emoji.x < W / 2 ? 1 : -1);
-            others(emoji, "horse").forEach(function (other) {
+            others(emoji, "horse").forEach((other) => {
               if (other.mode === "graze" || other.mode === "hello") gallopTo(other, emoji.direction);
             });
           }
@@ -2467,7 +2467,7 @@
           if (modeTime > 1.8) {
             gallopTo(emoji, -emoji.direction);
             if (Math.random() < 0.5) say(emoji, "neigh", 0.5);
-            others(emoji, "horse").forEach(function (other) {
+            others(emoji, "horse").forEach((other) => {
               if (other.mode === "graze") gallopTo(other, emoji.direction);
             });
           }
@@ -2477,7 +2477,7 @@
   });
 
   // ---- Cow: ambles about munching flowers; the other cows moo back ----
-  addVoice("moo", 1.3, function (output, frequency, t) {
+  addVoice("moo", 1.3, (output, frequency, t) => {
     const pitch = near(frequency, 150),
       filter = through(output, "lowpass", 800);
     cry(filter, "sawtooth", t, 1, 0.9, [pitch * 0.9, pitch * 1.05, pitch * 1.05, pitch * 0.85]);
@@ -2538,7 +2538,7 @@
           emoji.rotation = -emoji.face * 0.12 * Math.sin(clamp(modeTime / 1.2, 0, 1) * Math.PI);
           if (counts(emoji, 0)) {
             say(emoji, "moo", 0.8);
-            others(emoji, "cow").forEach(function (other, index) {
+            others(emoji, "cow").forEach((other, index) => {
               say(other, "moo", 0.55, 1.1 * (index + 1));
               other.pokeAt = t + 1.1 * (index + 1);
             });
@@ -2550,14 +2550,14 @@
   });
 
   // ---- Pig: rolls in a mud puddle, piglets copy it, then snuffles for apples ----
-  addVoice("oink", 0.5, function (output, frequency, t) {
+  addVoice("oink", 0.5, (output, frequency, t) => {
     const pitch = near(frequency, 260),
       filter = through(output, "bandpass", 700);
-    [0, 0.17].forEach(function (delay) {
+    [0, 0.17].forEach((delay) => {
       cry(filter, "sawtooth", t + delay, 0.1, 1.4, [pitch * 1.15, pitch * 0.8]);
     });
   });
-  addVoice("squelch", 0.4, function (output, frequency, t) {
+  addVoice("squelch", 0.4, (output, frequency, t) => {
     hiss(output, t, 0.05, 0.5, "lowpass", 500);
     tone(output, "sine", near(frequency, 200), t, 0.006, 0.5, 0.05, [1.4, 0.7, 0.1]);
   });
@@ -2672,7 +2672,7 @@
   });
 
   // ---- Sheep: jumps a fence, and the lambs follow one by one. Sleepy yet? ----
-  addVoice("baa", 0.8, function (output, frequency, t) {
+  addVoice("baa", 0.8, (output, frequency, t) => {
     const pitch = near(frequency, 380),
       filter = through(output, "lowpass", 1800),
       oscillator = cry(filter, "sawtooth", t, 0.55, 0.6, [pitch * 1.1, pitch * 1.05, pitch * 0.9]);
@@ -2715,7 +2715,7 @@
         step,
         side;
       if (!there(fence)) {
-        emoji.lambs.forEach(function (lamb) {
+        emoji.lambs.forEach((lamb) => {
           lamb.waits = false;
         });
         wander(emoji, dt, 0.15);
@@ -2731,7 +2731,7 @@
           trot(emoji, modeTime, 10, 0.05);
           if (go(emoji, fence.x + side * shortSide * 0.2, fence.y - emoji.size * 0.1, 0.25, dt) && modeTime > 1.2) {
             emoji.over = { x: insideX(fence.x - side * shortSide * 0.24, emoji.size * 0.5), y: emoji.y };
-            emoji.lambs.forEach(function (lamb) {
+            emoji.lambs.forEach((lamb) => {
               lamb.waits = true;
             });
             say(emoji, "baa", 0.6);
@@ -2765,7 +2765,7 @@
           emoji.rotation = -emoji.face * 0.12 * Math.min(1, modeTime);
           emoji.scaleY = 0.96 + 0.03 * Math.sin(modeTime * 3);
           if (modeTime > 2.2) {
-            emoji.lambs.forEach(function (lamb) {
+            emoji.lambs.forEach((lamb) => {
               lamb.waits = false;
             });
             say(emoji, "baa", 0.5);
@@ -2777,7 +2777,7 @@
   });
 
   // ---- Lion: struts and gives a big yawn, with any cats in a line behind ----
-  addVoice("yawn", 1.3, function (output, frequency, t) {
+  addVoice("yawn", 1.3, (output, frequency, t) => {
     const pitch = near(frequency, 300),
       filter = through(output, "lowpass", 900);
     cry(filter, "triangle", t, 1.1, 0.8, [pitch * 0.9, pitch * 1.3, pitch * 1.2, pitch * 0.8, pitch * 0.6]);
@@ -2823,7 +2823,7 @@
           if (counts(emoji, 0)) {
             // the cats fall in behind
             others(emoji)
-              .filter(function (other) {
+              .filter((other) => {
                 return (
                   other.act &&
                   (other.act.name === "cat" || other.act.name === "bigcat") &&
@@ -2832,7 +2832,7 @@
                 );
               })
               .slice(0, 4)
-              .forEach(function (other) {
+              .forEach((other) => {
                 other.leader = emoji;
                 emoji.line.push(other);
               });
@@ -2863,18 +2863,18 @@
   });
 
   // ---- Bird: swoops, then perches on the head of the biggest animal ----
-  addVoice("tweet", 0.6, function (output, frequency, t) {
+  addVoice("tweet", 0.6, (output, frequency, t) => {
     const pitch = near(frequency, 2000);
-    [0, 0.09, 0.18].forEach(function (delay, index) {
+    [0, 0.09, 0.18].forEach((delay, index) => {
       cry(output, "sine", t + delay, 0.07, 0.4, [pitch * (1 + index * 0.08), pitch * 1.3, pitch * 0.95]);
     });
   });
   function biggest(emoji) {
     return others(emoji)
-      .filter(function (other) {
+      .filter((other) => {
         return other.size > emoji.size * 1.3;
       })
-      .sort(function (other, second) {
+      .sort((other, second) => {
         return second.size - other.size;
       })[0];
   }
@@ -2940,12 +2940,12 @@
   });
 
   // ---- Penguin: waddles, then slides on its belly and bumps the others along ----
-  addVoice("squawk", 0.4, function (output, frequency, t) {
+  addVoice("squawk", 0.4, (output, frequency, t) => {
     const pitch = near(frequency, 480),
       filter = through(output, "bandpass", 1200);
     cry(filter, "sawtooth", t, 0.14, 1.1, [pitch * 0.9, pitch * 1.25, pitch * 1]);
   });
-  addVoice("whee", 0.8, function (output, frequency, t) {
+  addVoice("whee", 0.8, (output, frequency, t) => {
     const pitch = near(frequency, 600);
     cry(output, "sine", t, 0.6, 0.4, [pitch * 0.8, pitch * 1.6, pitch * 1.4]);
   });
@@ -2990,7 +2990,7 @@
               radius: shortSide * 0.008,
               color: "#e4f7ff",
             });
-          others(emoji).forEach(function (other) {
+          others(emoji).forEach((other) => {
             // anyone in the way gets carried along
             if (
               Math.abs(other.x - emoji.x) < (other.size + emoji.size) * 0.4 &&
@@ -3017,8 +3017,8 @@
   });
 
   // ---- Fish: swims with a little school, and any other fish join it ----
-  addVoice("blub", 0.4, function (output, frequency, t) {
-    [0, 0.12].forEach(function (delay, index) {
+  addVoice("blub", 0.4, (output, frequency, t) => {
+    [0, 0.12].forEach((delay, index) => {
       tone(output, "sine", near(frequency, 500) * (1 + index * 0.3), t + delay, 0.004, 0.5, 0.04, [0.6, 1.4, 0.07]);
     });
   });
@@ -3069,7 +3069,7 @@
       }
     },
     step: function (emoji, modeTime, dt, t) {
-      let lead = others(emoji, "fish").sort(function (other, second) {
+      let lead = others(emoji, "fish").sort((other, second) => {
           return other.born - second.born;
         })[0],
         gap,
@@ -3111,7 +3111,7 @@
   });
 
   // ---- Dolphin: leaps up from the bottom edge, and bounces a ball on its nose ----
-  addVoice("eee", 0.6, function (output, frequency, t) {
+  addVoice("eee", 0.6, (output, frequency, t) => {
     const pitch = near(frequency, 1700);
     cry(output, "sine", t, 0.25, 0.35, [pitch, pitch * 1.4, pitch * 1.1, pitch * 1.5]);
     for (let k = 0; k < 4; k++) tone(output, "square", near(frequency, 2400), t + 0.28 + k * 0.035, 0.001, 0.06, 0.008);
@@ -3176,7 +3176,7 @@
   });
 
   // ---- Turtle: very slow, gives a snail or a chick a ride, hides in its shell ----
-  addVoice("hum", 0.9, function (output, frequency, t) {
+  addVoice("hum", 0.9, (output, frequency, t) => {
     const pitch = near(frequency, 220);
     cry(output, "sine", t, 0.7, 0.6, [pitch, pitch * 1.12, pitch * 1.05]);
     tone(output, "sine", pitch * 2, t, 0.05, 0.1, 0.2);
@@ -3249,7 +3249,7 @@
   });
 
   // ---- Butterfly: flutters from flower to flower, and lands on a resting hand ----
-  addVoice("flutter", 0.6, function (output, frequency, t) {
+  addVoice("flutter", 0.6, (output, frequency, t) => {
     const pitch = near(frequency, 1300),
       oscillator = cry(output, "sine", t, 0.5, 0.25, [pitch, pitch * 1.2, pitch * 1.1]);
     const lfo = audioContext.createOscillator(),
@@ -3264,7 +3264,7 @@
   function bringBlooms(emoji, count) {
     emoji.flowers = shuffle(FLOWERS)
       .slice(0, count)
-      .map(function (glyph) {
+      .map((glyph) => {
         const place = spot(emoji, 0.3, 0.55),
           thing = bring(emoji, glyph, place.x, place.y, shortSide * 0.13);
         if (thing)
@@ -3293,7 +3293,7 @@
           flowers = (emoji.flowers || [])
             .filter(there)
             .concat(others(emoji).filter(isFlower))
-            .filter(function (x) {
+            .filter((x) => {
               return x !== emoji.flower;
             });
           emoji.flower = flowers.length ? pick(flowers) : null;
@@ -3347,8 +3347,8 @@
   });
 
   // ---- Gorilla: drums on its chest, eats a banana, then gives someone a hug ----
-  addVoice("thump", 0.5, function (output, frequency, t) {
-    [0, 0.15].forEach(function (delay) {
+  addVoice("thump", 0.5, (output, frequency, t) => {
+    [0, 0.15].forEach((delay) => {
       tone(output, "sine", 110, t + delay, 0.004, 0.9, 0.06, [1.5, 0.8, 0.06]);
       hiss(output, t + delay, 0.01, 0.2, "lowpass", 400);
     });
@@ -3432,14 +3432,14 @@
   });
 
   // ---- Fox: creeps up on a pile of leaves and dives in head first ----
-  addVoice("yip", 0.4, function (output, frequency, t) {
+  addVoice("yip", 0.4, (output, frequency, t) => {
     const pitch = near(frequency, 700),
       filter = through(output, "lowpass", 2200);
-    [0, 0.13].forEach(function (delay) {
+    [0, 0.13].forEach((delay) => {
       cry(filter, "sawtooth", t + delay, 0.07, 0.6, [pitch, pitch * 1.5, pitch * 1.1]);
     });
   });
-  addVoice("rustle", 0.5, function (output, frequency, t) {
+  addVoice("rustle", 0.5, (output, frequency, t) => {
     for (let k = 0; k < 5; k++) hiss(output, t + k * 0.05, 0.03, 0.35, "highpass", 2500);
   });
   function leafPile(emoji) {
@@ -3489,7 +3489,7 @@
           emoji.rotation = emoji.face * progress * 2.4;
           if (!leap(emoji, emoji.to.x, emoji.to.y, modeTime, 0.7, 0.32)) break;
           say(emoji, "rustle", 0.7);
-          emoji.pile.forEach(function (piece) {
+          emoji.pile.forEach((piece) => {
             if (there(piece)) {
               const place = spot(piece, 0.15, 0.3);
               toss(piece, place.x, place.y, 0.8, 0.2, 10);
@@ -3512,7 +3512,7 @@
   });
 
   // ---- Raccoon: washes its apple in the water, then eats it ----
-  addVoice("chitter", 0.4, function (output, frequency, t) {
+  addVoice("chitter", 0.4, (output, frequency, t) => {
     for (let k = 0; k < 5; k++)
       tone(output, "triangle", near(frequency, 1400) * (1 + (k % 2) * 0.15), t + k * 0.05, 0.003, 0.4, 0.02);
   });
@@ -3578,8 +3578,8 @@
   });
 
   // ---- Tiger and leopard: a stretch, a game with a ball, a dash and a nap ----
-  addVoice("chuff", 0.5, function (output, frequency, t) {
-    [0, 0.14, 0.28].forEach(function (delay) {
+  addVoice("chuff", 0.5, (output, frequency, t) => {
+    [0, 0.14, 0.28].forEach((delay) => {
       hiss(output, t + delay, 0.04, 0.5, "lowpass", near(frequency, 600));
     });
   });
@@ -3652,10 +3652,10 @@
   });
 
   // ---- Donkey: carries a basket of apples, hee-haws and kicks up its heels ----
-  addVoice("heehaw", 1, function (output, frequency, t) {
+  addVoice("heehaw", 1, (output, frequency, t) => {
     const pitch = near(frequency, 300),
       filter = through(output, "lowpass", 1500);
-    [0, 0.45].forEach(function (delay) {
+    [0, 0.45].forEach((delay) => {
       cry(filter, "sawtooth", t + delay, 0.2, 0.7, [pitch * 1.6, pitch * 1.75]);
       cry(filter, "sawtooth", t + delay + 0.2, 0.22, 0.75, [pitch * 0.9, pitch * 0.8]);
     });
@@ -3773,7 +3773,7 @@
   });
 
   // ---- Camel: sways along in the sun, then kneels down for a rest ----
-  addVoice("grumble", 0.8, function (output, frequency, t) {
+  addVoice("grumble", 0.8, (output, frequency, t) => {
     const pitch = near(frequency, 160),
       filter = through(output, "lowpass", 700),
       oscillator = cry(filter, "sawtooth", t, 0.6, 0.8, [pitch, pitch * 1.15, pitch * 0.9]);
@@ -3839,7 +3839,7 @@
           if (counts(emoji, 0)) {
             say(emoji, "hum", 0.8);
             puff(emoji, "🎵", 1);
-            others(emoji, "llama").forEach(function (other, index) {
+            others(emoji, "llama").forEach((other, index) => {
               say(other, "hum", 0.6, 0.9 * (index + 1));
               other.pokeAt = t + 0.9 * (index + 1);
             });
@@ -3922,7 +3922,7 @@
   });
 
   // ---- Rhino: trots about with a little bird on its back, and gives a snort ----
-  addVoice("snort", 0.4, function (output, frequency, t) {
+  addVoice("snort", 0.4, (output, frequency, t) => {
     hiss(output, t, 0.06, 0.6, "bandpass", 500);
     hiss(output, t + 0.12, 0.05, 0.5, "bandpass", 450);
   });
@@ -4232,7 +4232,7 @@
           if (modeTime > 0.2 && counts(emoji, 0)) {
             say(emoji, "splash", 0.7);
             sparkle(emoji.x - emoji.face * emoji.size * 0.4, emoji.y + emoji.size * 0.35, "#8fd8ff", 10);
-            others(emoji).forEach(function (other) {
+            others(emoji).forEach((other) => {
               if (Math.hypot(other.x - emoji.x, other.y - emoji.y) < shortSide * 0.5) other.joltAt = t;
             });
           }
@@ -4289,7 +4289,7 @@
   });
 
   // ---- Bear: scratches its back on a tree, finds honey, then has a nap ----
-  addVoice("snore", 1.2, function (output, frequency, t) {
+  addVoice("snore", 1.2, (output, frequency, t) => {
     const pitch = near(frequency, 140),
       filter = through(output, "lowpass", 600);
     cry(filter, "triangle", t, 0.6, 0.7, [pitch, pitch * 1.2]);
@@ -4408,7 +4408,7 @@
               emoji.flakes.push(small);
             }
           }
-          emoji.flakes = emoji.flakes.filter(function (flake) {
+          emoji.flakes = emoji.flakes.filter((flake) => {
             return !flake.gone && !flake.caught;
           });
           flake = nearest(emoji, emoji.flakes);
@@ -4611,7 +4611,7 @@
       if (emoji.mode !== "hold" && emoji.mode !== "hello") {
         pal = nearest(
           emoji,
-          others(emoji, "otter").filter(function (x) {
+          others(emoji, "otter").filter((x) => {
             return !x.pal && x.mode !== "hello";
           })
         );
@@ -4680,7 +4680,7 @@
         case "tiptoe": // quick, light steps
           flower = emoji.flower = aimAt(
             emoji,
-            emoji.flowers.filter(function (flower) {
+            emoji.flowers.filter((flower) => {
               return !flower.sniffed;
             })
           );
@@ -4724,7 +4724,7 @@
           if (modeTime < (emoji.mode === "hello" ? 0.5 : 1.2)) break;
           other = nearest(
             emoji,
-            others(emoji).filter(function (x) {
+            others(emoji).filter((x) => {
               distance = Math.hypot(x.x - emoji.x, x.y - emoji.y);
               return distance > shortSide * 0.12 && distance < shortSide * 0.4;
             })
@@ -4765,7 +4765,7 @@
   });
 
   // ---- Turkey: struts, gobbles, and fans out its tail ----
-  addVoice("gobble", 0.6, function (output, frequency, t) {
+  addVoice("gobble", 0.6, (output, frequency, t) => {
     const pitch = near(frequency, 420),
       filter = through(output, "bandpass", 1100);
     for (let k = 0; k < 7; k++) cry(filter, "sawtooth", t + k * 0.06, 0.05, 1, [pitch * (1.2 - k * 0.04), pitch * 0.9]);
@@ -4837,7 +4837,7 @@
           if (counts(emoji, 0)) say(emoji, "peep", 0.5);
           mum = nearest(
             emoji,
-            others(emoji).filter(function (other) {
+            others(emoji).filter((other) => {
               return (
                 other.act && (other.act.name === "chicken" || other.act.name === "duck" || other.act.name === "goose")
               );
@@ -4894,7 +4894,7 @@
   });
 
   // ---- Eagle: soars in big slow circles, then lands on a rock ----
-  addVoice("kee", 0.7, function (output, frequency, t) {
+  addVoice("kee", 0.7, (output, frequency, t) => {
     const pitch = near(frequency, 1500);
     cry(through(output, "lowpass", 3000), "sawtooth", t, 0.5, 0.25, [pitch * 1.1, pitch, pitch * 0.7]);
   });
@@ -4971,7 +4971,7 @@
           emoji.rotation = 0.04 * Math.sin(modeTime * 2);
           pal = nearest(
             emoji,
-            others(emoji, "swan").filter(function (x) {
+            others(emoji, "swan").filter((x) => {
               return !x.pal;
             })
           );
@@ -5008,7 +5008,7 @@
   });
 
   // ---- Owl: blinks, turns its head this way and that, and hoots at the moon ----
-  addVoice("hoot", 1, function (output, frequency, t) {
+  addVoice("hoot", 1, (output, frequency, t) => {
     const pitch = near(frequency, 330);
     cry(output, "sine", t, 0.25, 0.7, [pitch, pitch * 1.05, pitch * 0.95]);
     cry(output, "sine", t + 0.4, 0.45, 0.7, [pitch * 1.05, pitch * 1.1, pitch * 0.9]);
@@ -5063,7 +5063,7 @@
             sparkle(emoji.x + emoji.face * emoji.size * 0.4, emoji.y + emoji.size * 0.4, "#ffb0d0", 6);
           if (modeTime > 1.3) {
             emoji.direction = emoji.x < W / 2 ? 1 : -1;
-            others(emoji, "flamingo").forEach(function (other) {
+            others(emoji, "flamingo").forEach((other) => {
               if (other.mode !== "march") {
                 other.direction = emoji.direction;
                 does(other, "march");
@@ -5088,7 +5088,7 @@
   });
 
   // ---- Peacock: struts, then shows off its tail in a shimmer of colors ----
-  addVoice("shimmer", 1.2, function (output, frequency, t) {
+  addVoice("shimmer", 1.2, (output, frequency, t) => {
     for (let k = 0; k < 8; k++)
       tone(output, "sine", near(frequency, 900) * Math.pow(2, k / 6), t + k * 0.06, 0.004, 0.2, 0.12);
     hiss(output, t, 0.4, 0.08, "highpass", 4000);
@@ -5175,10 +5175,10 @@
   });
 
   // ---- Goose: honks and flaps, then flies across with the other geese behind ----
-  addVoice("honk", 0.5, function (output, frequency, t) {
+  addVoice("honk", 0.5, (output, frequency, t) => {
     const pitch = near(frequency, 330),
       filter = through(output, "bandpass", 900);
-    [0, 0.2].forEach(function (delay) {
+    [0, 0.2].forEach((delay) => {
       cry(filter, "sawtooth", t + delay, 0.14, 1.2, [pitch * 1.1, pitch * 1.2, pitch]);
     });
   });
@@ -5205,10 +5205,10 @@
           if (counts(emoji, 0)) say(emoji, "honk", 0.7);
           if (modeTime > 0.8) {
             emoji.direction = emoji.x < W / 2 ? 1 : -1;
-            emoji.line = others(emoji, "goose").filter(function (other) {
+            emoji.line = others(emoji, "goose").filter((other) => {
               return !other.leader && other.mode !== "fly";
             });
-            emoji.line.forEach(function (follower) {
+            emoji.line.forEach((follower) => {
               follower.leader = emoji;
               follower.line = [];
             });
@@ -5222,7 +5222,7 @@
           emoji.x += emoji.direction * shortSide * 0.35 * dt;
           if (counts(emoji, Math.floor(modeTime / 1.2))) say(emoji, "honk", 0.4);
           if (atEdge(emoji, emoji.direction)) {
-            emoji.line.forEach(function (follower) {
+            emoji.line.forEach((follower) => {
               follower.leader = null;
             });
             emoji.line = [];
@@ -5265,7 +5265,7 @@
   });
 
   // ---- Dinosaur: hatches from a big egg, then munches treetops or stomps about ----
-  addVoice("rumble", 0.8, function (output, frequency, t) {
+  addVoice("rumble", 0.8, (output, frequency, t) => {
     const pitch = near(frequency, 110);
     cry(through(output, "lowpass", 500), "sawtooth", t, 0.6, 0.6, [pitch, pitch * 1.3, pitch * 1.1]);
     tone(output, "sine", pitch * 2, t, 0.05, 0.3, 0.15);
@@ -5325,7 +5325,7 @@
           emoji.rotation = 0.06 * Math.sin((modeTime / 0.6) * Math.PI);
           if (modeTime > 0.5 && counts(emoji, Math.floor(modeTime / 0.6))) {
             say(emoji, "stomp", 0.6);
-            others(emoji).forEach(function (other) {
+            others(emoji).forEach((other) => {
               other.joltAt = t + (Math.hypot(other.x - emoji.x, other.y - emoji.y) / shortSide) * 0.12;
             });
           }
@@ -5345,7 +5345,7 @@
   });
 
   // ---- Whale: swims slowly, sings, and spouts water that rains on the others ----
-  addVoice("song", 2.2, function (output, frequency, t) {
+  addVoice("song", 2.2, (output, frequency, t) => {
     const pitch = near(frequency, 260);
     cry(output, "sine", t, 1.2, 0.6, [pitch, pitch * 1.5, pitch * 1.3]);
     cry(output, "sine", t + 1.1, 0.9, 0.5, [pitch * 1.2, pitch * 0.8, pitch * 0.9]);
@@ -5397,15 +5397,15 @@
   });
 
   // ---- Seal: claps its flippers, barks, and balances a ball on its nose ----
-  addVoice("arf", 0.5, function (output, frequency, t) {
+  addVoice("arf", 0.5, (output, frequency, t) => {
     const pitch = near(frequency, 420),
       filter = through(output, "lowpass", 1600);
-    [0, 0.18].forEach(function (delay) {
+    [0, 0.18].forEach((delay) => {
       cry(filter, "sawtooth", t + delay, 0.1, 0.8, [pitch, pitch * 1.3, pitch * 0.9]);
     });
   });
-  addVoice("clap", 0.4, function (output, frequency, t) {
-    [0, 0.13].forEach(function (delay) {
+  addVoice("clap", 0.4, (output, frequency, t) => {
+    [0, 0.13].forEach((delay) => {
       hiss(output, t + delay, 0.02, 0.8, "bandpass", 1600);
     });
   });
@@ -5540,8 +5540,8 @@
   });
 
   // ---- Crab: scuttles sideways, snips its claws, and builds a sandcastle ----
-  addVoice("snip", 0.3, function (output, frequency, t) {
-    [0, 0.1].forEach(function (delay) {
+  addVoice("snip", 0.3, (output, frequency, t) => {
+    [0, 0.1].forEach((delay) => {
       tone(output, "square", near(frequency, 2400), t + delay, 0.001, 0.15, 0.01);
     });
   });
@@ -5645,7 +5645,7 @@
       let leaf = emoji.leaf,
         tucker;
       if (emoji.mode !== "tuck" && !(t - emoji.tuckAt < 4)) {
-        tucker = others(emoji).filter(function (x) {
+        tucker = others(emoji).filter((x) => {
           return Math.hypot(x.x - emoji.x, x.y - emoji.y) < (x.size + emoji.size) * 0.5;
         })[0];
         if (tucker) {
@@ -5850,7 +5850,7 @@
   });
 
   // ---- Cricket: chirps, and the other crickets answer, then springs away ----
-  addVoice("cricket", 0.5, function (output, frequency, t) {
+  addVoice("cricket", 0.5, (output, frequency, t) => {
     for (let k = 0; k < 6; k++) tone(output, "square", near(frequency, 3200), t + k * 0.045, 0.002, 0.08, 0.012);
   });
   act("cricket", "🦗", {
@@ -5865,7 +5865,7 @@
           emoji.scaleX = 1 + 0.05 * Math.sin(modeTime * 50) * (modeTime < 0.4 ? 1 : 0);
           if (counts(emoji, 0)) {
             say(emoji, "cricket", 0.6);
-            others(emoji, "cricket").forEach(function (other, index) {
+            others(emoji, "cricket").forEach((other, index) => {
               say(other, "cricket", 0.45, 0.5 * (index + 1));
               other.pokeAt = t + 0.5 * (index + 1);
             });
@@ -5893,8 +5893,8 @@
   // The animals keep their turns in the share of taps that brings one;
   // people and things turn up often enough on their own.
   const ANIMAL_ACTS = Object.keys(ACTS);
-  addVoice("heartbeat", 0.6, function (output, frequency, t) {
-    [0, 0.22].forEach(function (delay, index) {
+  addVoice("heartbeat", 0.6, (output, frequency, t) => {
+    [0, 0.22].forEach((delay, index) => {
       tone(output, "sine", 70 + index * 8, t + delay, 0.005, 1, 0.05, [1.4, 0.9, 0.05]);
     });
   });
@@ -5977,7 +5977,7 @@
     emoji.done[name] = emoji.modeNumber;
     return true;
   }
-  addVoice("page", 0.3, function (output, frequency, t) {
+  addVoice("page", 0.3, (output, frequency, t) => {
     hiss(output, t, 0.06, 0.25, "highpass", 3000);
   });
   function hissPage(emoji) {
@@ -6173,7 +6173,7 @@
               radius: shortSide * 0.007,
               color: "#8fd8ff",
             });
-          emoji.row.forEach(function (plant) {
+          emoji.row.forEach((plant) => {
             // each one it passes comes up
             if (!plant.grown && Math.abs(plant.x - emoji.x) < shortSide * 0.08) {
               plant.grown = true;
@@ -6199,7 +6199,7 @@
   });
 
   // ---- Cook: flips a pancake high out of the pan, then serves it to someone ----
-  addVoice("sizzle", 0.6, function (output, frequency, t) {
+  addVoice("sizzle", 0.6, (output, frequency, t) => {
     hiss(output, t, 0.15, 0.3, "highpass", 5000);
     hiss(output, t + 0.15, 0.12, 0.2, "highpass", 6000);
   });
@@ -6387,7 +6387,7 @@
   });
 
   // ---- Office worker: types away, then sends a letter floating to someone ----
-  addVoice("type", 0.5, function (output, frequency, t) {
+  addVoice("type", 0.5, (output, frequency, t) => {
     for (let k = 0; k < 6; k++)
       tone(output, "square", 1800 + (k % 3) * 300, t + k * 0.07 + Math.random() * 0.02, 0.001, 0.12, 0.006);
   });
@@ -6449,7 +6449,7 @@
   });
 
   // ---- Scientist: shakes a test tube until it bubbles over in rainbow colors ----
-  addVoice("fizz", 0.9, function (output, frequency, t) {
+  addVoice("fizz", 0.9, (output, frequency, t) => {
     for (let k = 0; k < 10; k++)
       tone(output, "sine", near(frequency, 900) * rand(1, 2.5), t + k * 0.07, 0.002, 0.2, 0.03, [0.8, 1.5, 0.05]);
   });
@@ -6539,7 +6539,7 @@
             );
             if (step % 3 === 0) puff(emoji, pick(["🎵", "🎶"]), 1);
             if (step % 2 === 0)
-              others(emoji).forEach(function (other) {
+              others(emoji).forEach((other) => {
                 if (Math.hypot(other.x - emoji.x, other.y - emoji.y) < shortSide * 0.5) other.joltAt = t;
               });
           }
@@ -6558,7 +6558,7 @@
   });
 
   // ---- Artist: paints a rainbow across the air with a brush ----
-  addVoice("swish", 0.5, function (output, frequency, t) {
+  addVoice("swish", 0.5, (output, frequency, t) => {
     hiss(output, t, 0.12, 0.3, "bandpass", 2500);
   });
   act("artist", "🧑~🎨 👨~🎨 👩~🎨", {
@@ -6589,7 +6589,7 @@
           emoji.face = Math.cos(angle) > 0 ? 1 : -1;
           emoji.rotation = 0.15 * Math.sin(modeTime * 6);
           if (progress < 1 && counts(emoji, Math.floor(modeTime / 0.05)))
-            RAINBOW.forEach(function (color, index) {
+            RAINBOW.forEach((color, index) => {
               const bandRadius = radius - index * shortSide * 0.022;
               bits.push({
                 x: cx + Math.cos(angle) * bandRadius,
@@ -6867,7 +6867,7 @@
   });
 
   // ---- Police officer: whistles the cars to a stop and leads ducklings across ----
-  addVoice("whistle", 0.6, function (output, frequency, t) {
+  addVoice("whistle", 0.6, (output, frequency, t) => {
     const pitch = near(frequency, 2600),
       oscillator = cry(output, "sine", t, 0.45, 0.25, [pitch, pitch, pitch * 0.98]);
     const lfo = audioContext.createOscillator(),
@@ -6919,7 +6919,7 @@
                 emoji.brood.push(thing);
               }
             }
-            emoji.brood.forEach(function (chick, index) {
+            emoji.brood.forEach((chick, index) => {
               chick.also = function (thing, t, dt) {
                 follow(thing, index > 0 && there(emoji.brood[index - 1]) ? emoji.brood[index - 1] : emoji, t, dt);
               };
@@ -6944,7 +6944,7 @@
           emoji.rotation = 0.2 * Math.sin(modeTime * 9);
           if (there(car) && !car.toss) car.left = 0;
           if (modeTime > 1.8) {
-            emoji.brood.forEach(function (chick) {
+            emoji.brood.forEach((chick) => {
               if (there(chick)) chick.left = 0;
             });
             does(emoji, "stop");
@@ -6987,7 +6987,7 @@
           emoji.rotation = emoji.face * 0.15;
           emoji.lift = Math.abs(Math.sin(modeTime * 6)) * emoji.size * 0.03;
           if (emoji.prints)
-            emoji.prints.forEach(function (print) {
+            emoji.prints.forEach((print) => {
               if (
                 there(print) &&
                 Math.hypot(print.x - emoji.x, print.y - emoji.y - emoji.size * 0.35) < shortSide * 0.08 &&
@@ -7020,7 +7020,7 @@
           }
           emoji.lift = Math.abs(Math.sin(modeTime * 7)) * emoji.size * 0.06 * Math.max(0, 1.5 - modeTime);
           if (modeTime > 2.5) {
-            (emoji.prints || []).forEach(function (print) {
+            (emoji.prints || []).forEach((print) => {
               if (there(print)) print.left = 0;
             });
             does(emoji, "search");
@@ -7031,7 +7031,7 @@
   });
 
   // ---- Guard: marches stiffly back and forth to a drumbeat, and turns smartly ----
-  addVoice("drum", 0.4, function (output, frequency, t) {
+  addVoice("drum", 0.4, (output, frequency, t) => {
     tone(output, "triangle", 180, t, 0.002, 0.7, 0.05, [1.3, 0.9, 0.04]);
     hiss(output, t, 0.03, 0.4, "bandpass", 1800);
   });
@@ -7064,7 +7064,7 @@
   });
 
   // ---- Ninja: tiptoes, does a flip, and vanishes in a puff to pop up somewhere else ----
-  addVoice("whoosh", 0.4, function (output, frequency, t) {
+  addVoice("whoosh", 0.4, (output, frequency, t) => {
     hiss(output, t, 0.08, 0.4, "bandpass", 1200);
   });
   act("ninja", "🥷", {
@@ -7142,7 +7142,7 @@
           break;
         case "house": // ta-da
           if (once(emoji, "house")) {
-            emoji.bricks.forEach(function (brick, k) {
+            emoji.bricks.forEach((brick, k) => {
               if (!there(brick)) return;
               if (k) brick.left = 0;
               else {
@@ -7156,7 +7156,7 @@
           }
           emoji.lift = Math.abs(Math.sin(modeTime * 7)) * emoji.size * 0.05 * Math.max(0, 1.4 - modeTime);
           if (modeTime > 2.4) {
-            emoji.bricks.forEach(function (brick) {
+            emoji.bricks.forEach((brick) => {
               if (there(brick)) brick.left = 0;
             });
             stroll(emoji, modeTime, dt);
@@ -7168,7 +7168,7 @@
   });
 
   // ---- Baby: crawls about, claps, and giggles at a teddy ----
-  addVoice("giggle", 0.7, function (output, frequency, t) {
+  addVoice("giggle", 0.7, (output, frequency, t) => {
     const pitch = near(frequency, 900);
     for (let k = 0; k < 5; k++) cry(output, "sine", t + k * 0.11, 0.08, 0.35, [pitch * (1.2 - k * 0.05), pitch * 0.95]);
   });
@@ -7340,7 +7340,7 @@
             if (modeTime > 1.4) {
               pal = nearest(
                 emoji,
-                others(emoji, "grownup").filter(function (x) {
+                others(emoji, "grownup").filter((x) => {
                   return !x.pal;
                 })
               );
@@ -7457,7 +7457,7 @@
             sound("chirp", randInt(5, 9), 0.25 * emoji.loud, panAt(emoji.x), 0, true);
           }
           if (modeTime > 4) {
-            emoji.flock.forEach(function (bird) {
+            emoji.flock.forEach((bird) => {
               if (there(bird)) bird.left = 0;
             });
             does(emoji, "amble");
@@ -7735,7 +7735,7 @@
   });
 
   // ---- Santa: jingle bells, a jolly bounce, and a present for everyone ----
-  addVoice("jingle", 0.7, function (output, frequency, t) {
+  addVoice("jingle", 0.7, (output, frequency, t) => {
     for (let k = 0; k < 8; k++)
       tone(output, "sine", 2600 + (k % 3) * 400, t + k * 0.05 + Math.random() * 0.02, 0.002, 0.15, 0.05);
   });
@@ -7818,7 +7818,7 @@
           emoji.rotation = ((emoji.direction * Math.PI) / 2) * Math.max(0, 1 - modeTime / 0.3);
           if (modeTime > 0.3 && once(emoji, "thud")) {
             say(emoji, "stomp", 0.6);
-            others(emoji).forEach(function (other) {
+            others(emoji).forEach((other) => {
               if (Math.hypot(other.x - emoji.x, other.y - emoji.y) < shortSide * 0.4) other.joltAt = t;
             });
             puff(emoji, "👍", 1);
@@ -7866,7 +7866,7 @@
           if (modeTime > 1 && once(emoji, "poof")) {
             // ...the little things nearby change
             say(emoji, "shimmer", 0.6);
-            smalls.forEach(function (small) {
+            smalls.forEach((small) => {
               if (small.step || small.show || Math.hypot(small.x - emoji.x, small.y - emoji.y) > shortSide * 0.45)
                 return;
               turnInto(small, pick(["🌸", "🌼", "🦋", "⭐", "🌷"]));
@@ -7912,7 +7912,7 @@
         case "flit":
           bud = emoji.bud = nearest(
             emoji,
-            emoji.buds.filter(function (bud) {
+            emoji.buds.filter((bud) => {
               return there(bud) && !bud.grown;
             })
           );
@@ -8236,7 +8236,7 @@
               radius: shortSide * 0.008,
               color: "#e8d2a6",
             });
-          obstacle = others(emoji).filter(function (x) {
+          obstacle = others(emoji).filter((x) => {
             return (
               (x.x - emoji.x) * emoji.direction > 0 &&
               (x.x - emoji.x) * emoji.direction < shortSide * 0.25 &&
@@ -8331,7 +8331,7 @@
   });
 
   // ---- White cane: walks steadily along, the cane tapping out the way ----
-  addVoice("tap", 0.2, function (output, frequency, t) {
+  addVoice("tap", 0.2, (output, frequency, t) => {
     tone(output, "triangle", 1500, t, 0.001, 0.4, 0.015);
   });
   act("cane", "🧑~🦯 🧑~🦯~➡! 👨~🦯 👨~🦯~➡! 👩~🦯 👩~🦯~➡!", {
@@ -8521,8 +8521,8 @@
   });
 
   // ---- Riding: gallops or pedals across the screen, with a clip-clop or a ring of the bell ----
-  addVoice("ding", 0.5, function (output, frequency, t) {
-    [0, 0.16].forEach(function (delay) {
+  addVoice("ding", 0.5, (output, frequency, t) => {
+    [0, 0.16].forEach((delay) => {
       tone(output, "sine", 2400, t + delay, 0.002, 0.4, 0.08);
       tone(output, "sine", 3300, t + delay, 0.002, 0.15, 0.05);
     });
@@ -8961,7 +8961,7 @@
   );
 
   // ---- A hug that squeezes tight, and a head that chatters away ----
-  addVoice("chatter", 0.9, function (output, frequency, t) {
+  addVoice("chatter", 0.9, (output, frequency, t) => {
     const pitch = near(frequency, 330);
     for (let k = 0; k < 6; k++)
       cry(through(output, "lowpass", 1400), "triangle", t + k * 0.13, 0.1, 0.5, [
@@ -9011,13 +9011,13 @@
   //  another emoji or make effects around themselves, but they're never
   //  drawn differently.
   // ==================================================================
-  addVoice("choo", 0.8, function (output, frequency, t) {
-    [0, 0.3].forEach(function (delay) {
+  addVoice("choo", 0.8, (output, frequency, t) => {
+    [0, 0.3].forEach((delay) => {
       hiss(output, t + delay, 0.08, 0.5, "bandpass", 900);
       tone(output, "triangle", near(frequency, 500), t + delay, 0.01, 0.3, 0.1);
     });
   });
-  addVoice("horn", 0.9, function (output, frequency, t) {
+  addVoice("horn", 0.9, (output, frequency, t) => {
     const filter = through(output, "lowpass", 700);
     tone(filter, "sawtooth", 110, t, 0.05, 0.7, 0.25);
     tone(filter, "sawtooth", 138, t, 0.05, 0.5, 0.25);
@@ -9027,7 +9027,7 @@
     const x = emoji.x + emoji.direction * emoji.size * 0.5,
       y = emoji.y + emoji.size * 0.45;
     if (rails) {
-      [-1, 1].forEach(function (side) {
+      [-1, 1].forEach((side) => {
         bits.push({
           x: x,
           y: y + side * shortSide * 0.012,
@@ -9198,7 +9198,7 @@
   });
 
   // ---- Things that fly: take off, loop, hover or drift, with a trail behind ----
-  addVoice("whirr", 0.8, function (output, frequency, t) {
+  addVoice("whirr", 0.8, (output, frequency, t) => {
     for (let k = 0; k < 10; k++) hiss(output, t + k * 0.07, 0.02, 0.35, "lowpass", 600);
   });
   act("flyer", "✈! 🛩! 🛫 🛬 🚁 🚀 🛸 🛰! 🎈 🪂", {
@@ -9339,11 +9339,11 @@
   }
 
   // ---- Weather: the sky changes color; rain falls and opens umbrellas; snow drifts down ----
-  addVoice("rain", 1.2, function (output, frequency, t) {
+  addVoice("rain", 1.2, (output, frequency, t) => {
     for (let k = 0; k < 20; k++)
       hiss(output, t + k * 0.05 + Math.random() * 0.03, 0.01, 0.25, "highpass", 3000 + Math.random() * 2000);
   });
-  addVoice("whoo", 1, function (output, frequency, t) {
+  addVoice("whoo", 1, (output, frequency, t) => {
     hiss(output, t, 0.4, 0.3, "bandpass", 500);
     hiss(output, t + 0.3, 0.3, 0.2, "bandpass", 700);
   });
@@ -9352,7 +9352,7 @@
     drop.y += drop.vy * dt;
     drop.x += drop.vx * dt + (drop.snow ? Math.sin(t * 2 + drop.born * 5) * shortSide * 0.04 * dt : 0);
     if (drop.snow) drop.rotation += dt;
-    bigs.forEach(function (other) {
+    bigs.forEach((other) => {
       if (other.end || Math.abs(other.x - drop.x) > other.size * 0.4 || Math.abs(other.y - drop.y) > other.size * 0.4)
         return;
       if (plain(ALL[other.index].glyph) === "🌂") {
@@ -9461,10 +9461,10 @@
         case "wind": // whoosh: everything leans and slides along
           emoji.dx = Math.sin(t * 3) * shortSide * 0.02;
           if (counts(emoji, Math.floor(modeTime / 2))) say(emoji, "whoo", 0.5);
-          others(emoji).forEach(function (other) {
+          others(emoji).forEach((other) => {
             other.x += Math.sin(t * 0.7) * shortSide * 0.08 * dt;
           });
-          smalls.forEach(function (small) {
+          smalls.forEach((small) => {
             if (!small.step && !small.show) small.x += shortSide * 0.15 * dt * Math.sin(t * 0.7);
           });
           if (Math.random() < 0.3)
@@ -9481,14 +9481,14 @@
           break;
         case "spin":
           emoji.rotation += dt * 4;
-          others(emoji).forEach(function (other) {
+          others(emoji).forEach((other) => {
             if (Math.hypot(other.x - emoji.x, other.y - emoji.y) < shortSide * 0.4)
               other.rotation = (other.rotation || 0) + 0.15 * Math.sin(t * 6);
           });
           break;
         case "rainbow": // an arc of colors that shimmers
           if (counts(emoji, Math.floor(modeTime / 0.3)))
-            RAINBOW.forEach(function (color, index) {
+            RAINBOW.forEach((color, index) => {
               const angle = Math.PI + rand(0, Math.PI);
               bits.push({
                 x: emoji.x + Math.cos(angle) * (emoji.size * 0.7 - index * shortSide * 0.012),
@@ -9609,7 +9609,7 @@
   });
 
   // ---- Food: a little animal comes along to share it, and it shrinks bite by bite ----
-  addVoice("slurp", 0.5, function (output, frequency, t) {
+  addVoice("slurp", 0.5, (output, frequency, t) => {
     const pitch = near(frequency, 500);
     cry(output, "sine", t, 0.35, 0.4, [pitch * 0.7, pitch * 1.3]);
     hiss(output, t, 0.1, 0.15, "bandpass", 1200);
@@ -9888,7 +9888,7 @@
             }
             emoji.broken = false;
           }
-          others(emoji, "heart").forEach(function (other) {
+          others(emoji, "heart").forEach((other) => {
             // the other hearts drift over and join it
             if (other.born < emoji.born || other.joined) return;
             other.x += (emoji.x - other.x) * Math.min(1, dt * 1.2);
@@ -9931,20 +9931,20 @@
   });
 
   // ---- Instruments: each plays its own sound, on a shared beat, so two play in time ----
-  addVoice("sax", 0.5, function (output, frequency, t) {
+  addVoice("sax", 0.5, (output, frequency, t) => {
     const filter = through(output, "lowpass", 1600);
     tone(filter, "sawtooth", frequency / 2, t, 0.03, 0.5, 0.15);
   });
-  addVoice("brass", 0.5, function (output, frequency, t) {
+  addVoice("brass", 0.5, (output, frequency, t) => {
     const filter = through(output, "lowpass", 2400);
     tone(filter, "square", frequency, t, 0.02, 0.35, 0.12);
   });
-  addVoice("reed", 0.5, function (output, frequency, t) {
+  addVoice("reed", 0.5, (output, frequency, t) => {
     const filter = through(output, "lowpass", 1800);
     tone(filter, "sawtooth", frequency, t, 0.02, 0.3, 0.15);
     tone(filter, "sawtooth", frequency * 1.006, t, 0.02, 0.3, 0.15);
   });
-  addVoice("bow", 0.6, function (output, frequency, t) {
+  addVoice("bow", 0.6, (output, frequency, t) => {
     const filter = through(output, "lowpass", 2200);
     const note = tone(filter, "sawtooth", frequency, t, 0.08, 0.35, 0.18);
     const vibrato = audioContext.createOscillator(),
@@ -9956,14 +9956,14 @@
     vibrato.start(t);
     vibrato.stop(t + 1.2);
   });
-  addVoice("flute", 0.5, function (output, frequency, t) {
+  addVoice("flute", 0.5, (output, frequency, t) => {
     tone(output, "sine", frequency * 2, t, 0.04, 0.5, 0.15);
     hiss(output, t, 0.05, 0.05, "bandpass", frequency * 2);
   });
-  addVoice("shaker", 0.2, function (output, frequency, t) {
+  addVoice("shaker", 0.2, (output, frequency, t) => {
     hiss(output, t, 0.03, 0.5, "highpass", 5000);
   });
-  addVoice("bongo", 0.3, function (output, frequency, t) {
+  addVoice("bongo", 0.3, (output, frequency, t) => {
     tone(output, "sine", 220 + (frequency % 3) * 40, t, 0.002, 0.8, 0.06, [1.3, 1, 0.03]);
   });
   const BEAT = 0.32,
@@ -10041,7 +10041,7 @@
           if (emoji.mode === "hello" || emoji.mode === "wait") {
             if (modeTime < 0.4) break;
             visited = pick(
-              others(emoji).filter(function (x) {
+              others(emoji).filter((x) => {
                 return x !== emoji.last && Math.hypot(x.x - emoji.x, x.y - emoji.y) > shortSide * 0.15;
               })
             );
@@ -10524,7 +10524,7 @@
           }
           break;
         case "gear": // turning, and any gear next to it turns the other way
-          gear = others(emoji, "tool").filter(function (other) {
+          gear = others(emoji, "tool").filter((other) => {
             return (
               other.kind === "gear" &&
               other.born < emoji.born &&
@@ -10537,7 +10537,7 @@
           break;
         case "magnet": // little things slide over and stick
           emoji.rotation = 0.1 * Math.sin(t * 3);
-          smalls.forEach(function (small) {
+          smalls.forEach((small) => {
             if (small.step || small.show || small.owner) return;
             const distance = Math.hypot(small.x - emoji.x, small.y - emoji.y);
             if (distance < shortSide * 0.5 && distance > emoji.size * 0.4) {
@@ -10710,7 +10710,7 @@
           winner = emoji.winner;
           if (!winner || winner.end || winner.gone) {
             winner = emoji.winner = pick(
-              others(emoji).filter(function (x) {
+              others(emoji).filter((x) => {
                 return x.act && x.act.name !== "party";
               })
             );
@@ -10771,7 +10771,7 @@
           emoji.x += emoji.direction * shortSide * 0.2 * dt;
           emoji.rotation = -emoji.direction * 0.1 + 0.08 * Math.sin(t * 3);
           emoji.lift = Math.abs(Math.sin(t * 3)) * emoji.size * 0.05;
-          others(emoji).forEach(function (other) {
+          others(emoji).forEach((other) => {
             if (
               Math.abs(other.x - emoji.x) < (other.size + emoji.size) * 0.4 &&
               Math.abs(other.y - emoji.y) < shortSide * 0.2
@@ -10856,7 +10856,7 @@
     // the nearest face seen from the front, not already wearing one
     return nearest(
       emoji,
-      others(emoji).filter(function (other) {
+      others(emoji).filter((other) => {
         if (!other.act || !other.head || other.act.name === "dressup" || other.wearing) return false;
         return glasses ? other.act.name === "face" : true;
       })
@@ -10961,7 +10961,7 @@
 
   // ---- Clocks: tick round the hours and chime; an alarm rings; an hourglass flips ----
   const HOURS = ["🕛", "🕐", "🕑", "🕒", "🕓", "🕔", "🕕", "🕖", "🕗", "🕘", "🕙", "🕚"];
-  addVoice("tick", 0.15, function (output, frequency, t) {
+  addVoice("tick", 0.15, (output, frequency, t) => {
     tone(output, "square", 2000, t, 0.001, 0.1, 0.006);
   });
   act("clock", "⌚ ⏰ ⏱! ⏲! 🕰! 🕛 🕧 🕐 🕜 🕑 🕝 🕒 🕞 🕓 🕟 🕔 🕠 🕕 🕡 🕖 🕢 🕗 🕣 🕘 🕤 🕙 🕥 🕚 🕦 ⌛ ⏳", {
@@ -11045,7 +11045,7 @@
   // pops out. The letters are the emoji letter tiles, so they're added to
   // the list of emoji, but never dealt out by themselves.
   const LETTER = {};
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(function (letter) {
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach((letter) => {
     LETTER[letter] = ALL.length;
     ALL.push({ glyph: decode(letter), family: 0 });
   });
@@ -11098,11 +11098,11 @@
           case "word": // C... A... T... CAT!
             if (once(emoji, "pick")) {
               emoji.word = pick(WORDS);
-              emoji.letters = Array.from(emoji.word).filter(function (character) {
+              emoji.letters = Array.from(emoji.word).filter((character) => {
                 return character >= "A" && character <= "Z";
               });
               emoji.thing = emoji.word.slice(emoji.letters.length);
-              emoji.spellable = emoji.letters.every(function (letter) {
+              emoji.spellable = emoji.letters.every((letter) => {
                 return drawable(LETTER[letter]);
               });
               emoji.y = clamp(emoji.y, shortSide * 0.25, H - shortSide * 0.35);
@@ -11135,12 +11135,12 @@
               }
               sound("fanfare", 5, 0.5 * emoji.loud, panAt(emoji.x), 0, true);
               sparkle(emoji.x, emoji.y + emoji.size * 0.9, "#ffe07a", 14);
-              emoji.tiles.forEach(function (letterTile, k) {
+              emoji.tiles.forEach((letterTile, k) => {
                 letterTile.pokeAt = t + k * 0.1;
               });
             }
             if (modeTime > 4.5 + emoji.letters.length * 0.6) {
-              emoji.tiles.forEach(function (letterTile) {
+              emoji.tiles.forEach((letterTile) => {
                 letterTile.left = 0;
               });
               emoji.tiles = [];
@@ -11168,11 +11168,11 @@
               }
               sound("kalimba", step * 2, 0.5 * emoji.loud, panAt(x0 + step * gap), 0, true);
             }
-            emoji.tiles.forEach(function (letterTile, k) {
+            emoji.tiles.forEach((letterTile, k) => {
               letterTile.lift = Math.abs(Math.sin(t * 6 + k * 0.7)) * shortSide * 0.03;
             });
             if (modeTime > 5) {
-              emoji.tiles.forEach(function (letterTile) {
+              emoji.tiles.forEach((letterTile) => {
                 letterTile.left = 0;
               });
               emoji.tiles = [];
@@ -11186,7 +11186,7 @@
               list = pick(SHAPES);
               gap = shortSide * 0.1;
               x0 = clamp(emoji.x - ((list.length - 1) * gap) / 2, gap, W - gap * list.length);
-              list.forEach(function (glyph, k) {
+              list.forEach((glyph, k) => {
                 const thing = tile(
                   emoji,
                   placeOf[plain(glyph)],
@@ -11201,7 +11201,7 @@
               });
             }
             step = Math.floor(modeTime / 0.35);
-            emoji.tiles.forEach(function (letterTile, k) {
+            emoji.tiles.forEach((letterTile, k) => {
               if (k <= step && letterTile.left < 1) {
                 letterTile.left = 1;
                 poke(letterTile);
@@ -11221,9 +11221,9 @@
     start: function (emoji) {
       emoji.direction = emoji.x < W / 2 ? 1 : -1;
       emoji.line = [];
-      const flags = FAMILIES.filter(function (family) {
+      const flags = FAMILIES.filter((family) => {
         return family.group === "flags";
-      }).reduce(function (list, family) {
+      }).reduce((list, family) => {
         return list.concat(family.items);
       }, []);
       for (let k = 0; k < 4; k++) {
@@ -11253,9 +11253,9 @@
       }
     },
   });
-  FAMILIES.forEach(function (family) {
+  FAMILIES.forEach((family) => {
     if (family.group === "flags")
-      family.items.forEach(function (i) {
+      family.items.forEach((i) => {
         actOf[i] = ACTS.flag;
         ACTS.flag.items.push(i);
       });
@@ -11271,7 +11271,7 @@
     // where an emoji is in ALL, or -1 if the device can't draw it
     if (!indexByGlyph) {
       indexByGlyph = {};
-      ALL.forEach(function (entry, i) {
+      ALL.forEach((entry, i) => {
         indexByGlyph[entry.glyph] = i;
       });
     }
@@ -11322,7 +11322,7 @@
     // the nearest other emoji from the same group
     let best = null,
       bestDistance = Infinity;
-    bigs.forEach(function (other) {
+    bigs.forEach((other) => {
       if (other === emoji || other.end || other.group !== emoji.group) return;
       const distance = Math.hypot(other.x - emoji.x, other.y - emoji.y);
       if (distance < bestDistance) {
@@ -11330,7 +11330,7 @@
         best = other;
       }
     });
-    smalls.forEach(function (small) {
+    smalls.forEach((small) => {
       if (small.gone || small.step || small.show || small.heldBy || groupOf(small.index) !== emoji.group) return;
       const distance = Math.hypot(small.x - emoji.x, small.y - emoji.y);
       if (distance < bestDistance) {
@@ -11913,7 +11913,7 @@
   function some(list) {
     // these emoji, with their skin tones
     let out = [];
-    list.split(" ").forEach(function (glyph) {
+    list.split(" ").forEach((glyph) => {
       const versions = versionsOf[bare(glyph)];
       if (versions) out = out.concat(versions);
       else adjectiveMissing.push(glyph);
@@ -11923,14 +11923,14 @@
   function families(list) {
     // the whole families of these emoji
     let out = [];
-    some(list).forEach(function (i) {
+    some(list).forEach((i) => {
       if (out.indexOf(FAMILIES[ALL[i].family].items[0]) < 0) out = out.concat(FAMILIES[ALL[i].family].items);
     });
     return out;
   }
   function but(list, not) {
     const no = new Set(some(not));
-    return list.filter(function (i) {
+    return list.filter((i) => {
       return !no.has(i);
     });
   }
@@ -12042,7 +12042,7 @@
   }
   function tune(emoji, notes, gap, loud) {
     const voiceName = emoji.group.voice === "block" ? "bell" : emoji.group.voice;
-    notes.forEach(function (note, k) {
+    notes.forEach((note, k) => {
       sound(voiceName, note + emoji.pitch, loud * emoji.loud, panAt(emoji.x), k * gap, true);
     });
   }
@@ -12054,7 +12054,7 @@
   function foodFor(emoji) {
     let best = null,
       bestDistance = shortSide * 0.7;
-    smalls.forEach(function (small) {
+    smalls.forEach((small) => {
       // a bit of food floating nearby
       if (small.gone || small.step || small.show || small.heldBy || !ADJECTIVE_FOOD.has(small.index)) return;
       const distance = Math.hypot(small.x - emoji.x, small.y - emoji.y);
@@ -12115,7 +12115,7 @@
       any = null,
       bigDistance = Infinity,
       anyDistance = Infinity;
-    bigs.forEach(function (other) {
+    bigs.forEach((other) => {
       if (other === emoji || other.end || other.held) return;
       const distance = Math.hypot(other.x - emoji.x, other.y - emoji.y);
       if (distance < anyDistance) {
@@ -12238,17 +12238,15 @@
       // sprouts a pair of 🪽 and flutters up and away
       fits: function (KINDS) {
         return but(
-          all(KINDS.animals, KINDS.food, KINDS.cars, KINDS.boats, KINDS.toys, KINDS.balls, KINDS.things).filter(
-            function (i) {
-              return KINDS.flyers.indexOf(i) < 0;
-            }
-          ),
+          all(KINDS.animals, KINDS.food, KINDS.cars, KINDS.boats, KINDS.toys, KINDS.balls, KINDS.things).filter((i) => {
+            return KINDS.flyers.indexOf(i) < 0;
+          }),
           "🐦 🕊️ 🦅 🦆 🦢 🦉 🦩 🦚 🦜 🐦‍⬛ 🪿 🐦‍🔥 🪁 🎈"
         );
       },
       start: function (emoji) {
-        [-1, 1].forEach(function (side) {
-          tag(emoji, "\uD83E\uDEBD", emoji.size * 0.38, function (tag, emoji, t) {
+        [-1, 1].forEach((side) => {
+          tag(emoji, "\uD83E\uDEBD", emoji.size * 0.38, (tag, emoji, t) => {
             // 🪽
             const flap = emoji.held ? Math.abs(Math.sin(t * 14)) : 0.5 + 0.2 * Math.sin(t * 4);
             tag.x = emoji.x + side * emoji.size * 0.42;
@@ -12510,7 +12508,7 @@
       },
       step: function (emoji, modeTime, dt, t) {
         if (!every(emoji, 1.4, t, 0.5)) return;
-        bigs.forEach(function (other) {
+        bigs.forEach((other) => {
           if (within(emoji, other, shortSide * 0.8)) other.joltAt = t;
         });
         emoji.joltAt = t;
@@ -12557,7 +12555,7 @@
           0,
           0.5
         ); // ♨️
-        bigs.forEach(function (other) {
+        bigs.forEach((other) => {
           if (
             other.held &&
             other.adjective === ADJECTIVES.frozen &&
@@ -12585,7 +12583,7 @@
             0,
             0.3
           ); // 💨
-        bigs.forEach(function (other) {
+        bigs.forEach((other) => {
           if (
             !within(emoji, other, shortSide * 0.45) ||
             !ADJECTIVE_NOSES.has(other.index) ||
@@ -12637,7 +12635,7 @@
         return all(KINDS.plants, KINDS.faces, some("☂️ ☔ 🌂 🐸 🐌 🦆 🪿"));
       },
       start: function (emoji) {
-        emoji.cloud = tag(emoji, "\uD83C\uDF27\uFE0F", emoji.size * 0.55, function (tag, emoji, t) {
+        emoji.cloud = tag(emoji, "\uD83C\uDF27\uFE0F", emoji.size * 0.55, (tag, emoji, t) => {
           // 🌧️
           tag.x = emoji.x + Math.sin(t * 1.3) * emoji.size * 0.05;
           tag.y = Math.max(tag.size * 0.5, emoji.y - emoji.size * 0.85);
@@ -12706,7 +12704,7 @@
             ); // 💨
           sound("block", 0, 0.3 * emoji.loud, panAt(emoji.x), 0, true);
         }
-        const bumped = bigs.some(function (other) {
+        const bumped = bigs.some((other) => {
           return within(emoji, other, (emoji.size + other.size) * 0.42);
         });
         if ((bumped && t > (emoji.grrAt || 0) + 1.5) || (!emoji.grrAt && modeTime > 2.5)) {
@@ -12733,7 +12731,7 @@
         return all(KINDS.metal, KINDS.cars);
       },
       start: function (emoji) {
-        tag(emoji, "\uD83E\uDDF2", emoji.size * 0.3, function (tag, emoji, t) {
+        tag(emoji, "\uD83E\uDDF2", emoji.size * 0.3, (tag, emoji, t) => {
           // 🧲
           const angle = (t - emoji.t0) * 2.2;
           tag.x = emoji.x + Math.cos(angle) * emoji.size * 0.62;
@@ -12743,7 +12741,7 @@
       },
       step: function (emoji, modeTime, dt, t) {
         emoji.adjectiveRotation = 0.2 * Math.sin(modeTime * 2);
-        bigs.forEach(function (other) {
+        bigs.forEach((other) => {
           if (!within(emoji, other, shortSide * 0.7) || other.group !== emoji.group || other.held) return;
           const dx = emoji.x - other.x,
             dy = emoji.y - other.y,
@@ -12758,7 +12756,7 @@
             other.ground += dy * stepSize;
           }
         });
-        smalls.forEach(function (small) {
+        smalls.forEach((small) => {
           if (small.gone || small.step || small.show || small.heldBy || groupOf(small.index) !== emoji.group) return;
           const dx = emoji.x - small.x,
             dy = emoji.y - small.y,
@@ -12783,9 +12781,9 @@
     if (!adjectiveOf) {
       const KINDS = kinds();
       adjectiveOf = {};
-      Object.keys(ADJECTIVES).forEach(function (name) {
+      Object.keys(ADJECTIVES).forEach((name) => {
         ADJECTIVES[name].name = name;
-        new Set(ADJECTIVES[name].fits(KINDS)).forEach(function (j) {
+        new Set(ADJECTIVES[name].fits(KINDS)).forEach((j) => {
           (adjectiveOf[j] = adjectiveOf[j] || []).push(name);
         });
       });
@@ -12836,14 +12834,14 @@
   function bigAt(x, y) {
     // the emoji on top at this spot, if any, in the order they're drawn
     const order = bigs
-      .filter(function (other) {
+      .filter((other) => {
         return other.under;
       })
       .concat(
-        bigs.filter(function (other) {
+        bigs.filter((other) => {
           return !other.under && !other.top;
         }),
-        bigs.filter(function (other) {
+        bigs.filter((other) => {
           return other.top;
         })
       );
@@ -12892,7 +12890,7 @@
   // When an emoji pops, the others of its group turn to see it and give
   // a little hop, the nearest first.
   function lookAt(emoji, t) {
-    bigs.forEach(function (other) {
+    bigs.forEach((other) => {
       if (other.end || other.group !== emoji.group || other.grab) return;
       const dx = emoji.x - other.x,
         distance = Math.hypot(dx, emoji.y - other.y);
@@ -12915,7 +12913,7 @@
   function shove(emoji, dx, dy) {
     emoji.x += dx;
     emoji.y += dy;
-    ANCHORS.forEach(function (anchor) {
+    ANCHORS.forEach((anchor) => {
       if (emoji[anchor[0]] !== undefined) {
         emoji[anchor[0]] += dx;
         emoji[anchor[1]] += dy;
@@ -12972,7 +12970,7 @@
     [
       [emoji, -massOfSecond / (massOfFirst + massOfSecond)],
       [other, massOfFirst / (massOfFirst + massOfSecond)],
-    ].forEach(function (pair) {
+    ].forEach((pair) => {
       let body = pair[0],
         glide = body.glide || { vx: 0, vy: 0, spin: 0 },
         distance;
@@ -13092,7 +13090,7 @@
     hand.grab = null;
     if (!grabbed || grabbed.grab !== hand) return;
     grabbed.grab = null;
-    const recent = hand.trail.filter(function (point) {
+    const recent = hand.trail.filter((point) => {
       return now - point.at <= 120;
     }); // how the finger moved just now
     if (recent.length > 1 && now - recent[recent.length - 1].at < 80) {
@@ -13161,7 +13159,7 @@
   // slowly, jumping over, or meant to be together (a bird on a head, a
   // mouse hiding behind, a hug).
   function bumps(t) {
-    const list = bigs.filter(function (other) {
+    const list = bigs.filter((other) => {
       return !other.end && !other.under && !other.top && !other.onHand && !(other.lift > other.size * 0.2);
     });
     const seen = list.map(seenAt);
@@ -13319,7 +13317,7 @@
     // A resting hand nudges it aside. Animals and people come over first
     // for a sniff, and stay close.
     if (!emoji.onHand && !emoji.grab)
-      hands.forEach(function (hand) {
+      hands.forEach((hand) => {
         // a butterfly may sit on it
         const dx = emoji.x - hand.x,
           dy = emoji.y - hand.y,
@@ -13390,7 +13388,7 @@
     emoji.x += emoji.vx * dt;
     emoji.y += emoji.vy * dt;
     emoji.rotation += emoji.spin * dt;
-    hands.forEach(function (hand) {
+    hands.forEach((hand) => {
       const dx = emoji.x - hand.x,
         dy = emoji.y - hand.y,
         distance = Math.hypot(dx, dy) || 1,
@@ -13545,7 +13543,7 @@
     while (performance.now() < until && ahead < ALL.length) drawable(ahead++);
   }
   function keep(list, stays) {
-    list.slice().forEach(function (small) {
+    list.slice().forEach((small) => {
       maker = small;
       if (small.gone || stays(small)) return;
       small.gone = true;
@@ -13561,7 +13559,7 @@
     const nowMs = performance.now(),
       t = nowMs / 1000;
     hands = [];
-    touches.forEach(function (touch, id) {
+    touches.forEach((touch, id) => {
       touch.resting = !touch.grab && nowMs - touch.since > REST_MS; // not a finger holding an emoji
       if (touch.resting)
         hands.push({ x: touch.x, y: touch.y, radius: shortSide * HAND_RADIUS, id: id + ":" + touch.since });
@@ -13575,17 +13573,17 @@
     }
 
     // They can add to these lists as they go, so the lists are kept as they are.
-    keep(bigs, function (emoji) {
+    keep(bigs, (emoji) => {
       return updateBig(emoji, t, dt);
     });
-    bigs.forEach(function (other) {
+    bigs.forEach((other) => {
       track(other, dt);
     });
     bumps(t);
-    keep(smalls, function (small) {
+    keep(smalls, (small) => {
       return updateSmall(small, t, dt);
     });
-    bits = bits.filter(function (bit) {
+    bits = bits.filter((bit) => {
       bit.age += dt;
       bit.x += bit.vx * dt;
       bit.y += bit.vy * dt;
@@ -13604,23 +13602,23 @@
       "rgb(" + Math.round(background[0]) + "," + Math.round(background[1]) + "," + Math.round(background[2]) + ")";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    bits.forEach(function (bit) {
+    bits.forEach((bit) => {
       const look = bitEmoji(bit.color);
       if (look[0] >= 0) drawEmoji(look[0], bit.x, bit.y, bit.radius * look[1], 1, 0, 1 - bit.age / bit.life);
     });
-    smalls.forEach(function (small) {
+    smalls.forEach((small) => {
       if (!small.heldBy) drawSmall(small, t);
     });
-    bigs.forEach(function (other) {
+    bigs.forEach((other) => {
       if (other.under) drawBig(other, t);
     }); // hiding behind the others
-    bigs.forEach(function (other) {
+    bigs.forEach((other) => {
       if (!other.under && !other.top) drawBig(other, t);
     });
-    bigs.forEach(function (other) {
+    bigs.forEach((other) => {
       if (other.top) drawBig(other, t);
     }); // sitting on top of another
-    smalls.forEach(function (small) {
+    smalls.forEach((small) => {
       if (small.heldBy) drawSmall(small, t);
     }); // in front of whoever carries it
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -13637,7 +13635,7 @@
       same = false;
     // A hand lands as several touches at once, and shifts as it rests.
     // Those near one that's still down are part of it, not new taps.
-    touches.forEach(function (touch) {
+    touches.forEach((touch) => {
       const distance = Math.hypot(touch.x - x, touch.y - y),
         landing = nowMs - touch.since < LAND_MS;
       if (distance < shortSide * (landing ? 0.3 : 0.12)) {
@@ -13672,13 +13670,13 @@
     touches.delete(event.pointerId);
   }
   function letGoAll() {
-    touches.forEach(function (touch) {
+    touches.forEach((touch) => {
       if (touch.grab) release(touch, false);
     });
     touches.clear();
   }
   window.addEventListener("pointerdown", down);
-  window.addEventListener("pointermove", function (event) {
+  window.addEventListener("pointermove", (event) => {
     const touch = touches.get(event.pointerId);
     if (!touch) return;
     touch.x = event.clientX;
@@ -13688,10 +13686,10 @@
       if (touch.trail.length > 10) touch.trail.shift();
     }
   });
-  window.addEventListener("pointerup", function (event) {
+  window.addEventListener("pointerup", (event) => {
     up(event, true);
   });
-  window.addEventListener("pointercancel", function (event) {
+  window.addEventListener("pointercancel", (event) => {
     up(event, false);
   });
   // In case an "up" was missed: no fingers left means no touches.
@@ -13706,15 +13704,15 @@
   // Stop Safari scrolling, zooming or opening menus under small hands.
   document.addEventListener(
     "touchmove",
-    function (event) {
+    (event) => {
       event.preventDefault();
     },
     { passive: false }
   );
-  document.addEventListener("gesturestart", function (event) {
+  document.addEventListener("gesturestart", (event) => {
     event.preventDefault();
   });
-  document.addEventListener("contextmenu", function (event) {
+  document.addEventListener("contextmenu", (event) => {
     event.preventDefault();
   });
 
