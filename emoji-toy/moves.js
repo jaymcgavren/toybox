@@ -822,7 +822,7 @@ function foodFor(emoji) {
     // it's ours now, and stays put
     best.owner = emoji;
     best.step = stepThing;
-    best.left = 1;
+    best.left = best.left ?? 1; // a child may have had a bite already
     best.lift = 0;
     best.toss = null;
     best.vy = 0;
